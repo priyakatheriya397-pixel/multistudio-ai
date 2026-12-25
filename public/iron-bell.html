@@ -1,0 +1,1050 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>Iron Bell — 3D Underground Fighting Game</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Cinzel:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --gold: #f4c663;
+      --gold-dim: rgba(226, 182, 96, 0.45);
+      --bg: #0c090b;
+      --panel: rgba(20, 15, 19, 0.94);
+      --text: #f7efe1;
+      --muted: #cbbda4;
+      --crimson: #c8312b;
+      --font-display: 'Cinzel', Georgia, serif;
+      --font-cond: 'Barlow Condensed', sans-serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text); font-family: var(--font-body);
+      touch-action: none;
+    }
+    #app {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; overflow: hidden;
+      background: var(--bg); transform-origin: center center;
+    }
+    #app.force-landscape {
+      width: 100vh; height: 100vw; left: 50%; top: 50%;
+      transform: translate(-50%, -50%) rotate(90deg);
+    }
+    #canvas-host { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .hidden { display: none !important; }
+    .overlay { position: absolute; inset: 0; z-index: 10; pointer-events: none; }
+    .pe-auto { pointer-events: auto; }
+    button { font-family: inherit; cursor: pointer; color: inherit; }
+    .btn-gold {
+      background: linear-gradient(180deg, #e0aa42, #b87b22 55%, #875214);
+      border: 2px solid #ffe29b; color: #1a1106; font-weight: 800;
+      letter-spacing: 0.14em; font-family: var(--font-display);
+      box-shadow: 0 10px 26px rgba(0,0,0,0.72), inset 0 1px 0 rgba(255,248,220,0.6);
+      border-radius: 10px;
+    }
+    .btn-gold:active { transform: scale(0.97); }
+    .btn-dark {
+      background: var(--panel); border: 1px solid var(--gold-dim);
+      color: var(--text); border-radius: 10px; font-weight: 700; letter-spacing: 0.12em;
+    }
+    .btn-dark:hover { border-color: var(--gold); }
+    .btn-red {
+      background: linear-gradient(180deg, #d8473a, #98231c);
+      border: 1px solid #f7ca70; color: #fff9ee; font-weight: 800;
+      letter-spacing: 0.14em; border-radius: 8px;
+    }
+    .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 14px 18px; }
+    .brand-title {
+      font-family: var(--font-display); font-size: clamp(22px, 3.6vw, 40px);
+      font-weight: 900; letter-spacing: 0.14em; color: #fcf4e6; line-height: 1;
+      text-shadow: 0 6px 20px rgba(0,0,0,0.9);
+    }
+    .brand-sub { font-size: 10px; letter-spacing: 0.22em; color: var(--gold); font-weight: 700; margin-top: 4px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px;
+      border-radius: 9px; background: var(--panel); border: 1px solid var(--gold-dim);
+      font-size: 12px; font-weight: 700; white-space: nowrap;
+    }
+    .chip-gold { border-color: rgba(244,198,99,0.75); color: #ffd87a; }
+    .bottom-bar {
+      position: absolute; inset-inline: 0; bottom: 0; padding: 14px 18px 18px;
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .menu-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .modal-bg {
+      position: absolute; inset: 0; z-index: 25; background: rgba(12,9,11,0.92);
+      display: flex; flex-direction: column; padding: 16px 20px; pointer-events: auto;
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding-bottom: 10px; border-bottom: 1px solid rgba(226,182,96,0.32);
+    }
+    .modal-head h2 { margin: 0; font-family: var(--font-display); font-size: clamp(20px, 2.8vw, 28px); letter-spacing: 0.08em; color: #fff7e8; }
+    .close-btn { width: 36px; height: 36px; border-radius: 8px; background: #1c151b; border: 1px solid var(--gold-dim); font-size: 18px; font-weight: 700; }
+    .modes-grid {
+      flex: 1; overflow-y: auto; padding: 16px 0;
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; align-content: start;
+    }
+    @media (max-width: 960px) { .modes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .mode-card {
+      background: #151014; border: 1px solid rgba(226,182,96,0.28); border-radius: 12px;
+      padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+    }
+    .mode-card.active { border-color: var(--gold); background: #21171b; box-shadow: 0 0 0 1px rgba(244,198,99,0.45); }
+    .mode-badge { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 9px; font-weight: 800; letter-spacing: 0.1em; color: #181007; }
+    .mode-card h3 { margin: 8px 0 3px; font-family: var(--font-cond); font-size: 19px; color: #fff6e5; }
+    .mode-card p { margin: 6px 0 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
+    .store-grid {
+      flex: 1; overflow-y: auto; padding: 12px 2px;
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; align-content: start;
+    }
+    @media (max-width: 780px) { .store-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 480px) { .store-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .fighter-card {
+      background: #140f13; border: 1px solid rgba(255,255,255,0.14); border-radius: 12px;
+      overflow: hidden; text-align: left; padding: 0; display: flex; flex-direction: column;
+    }
+    .fighter-card.unlocked { border-color: rgba(226,182,96,0.38); background: #181216; }
+    .fighter-card.equipped { border-color: var(--gold); background: #22181a; box-shadow: 0 0 0 1px rgba(244,198,99,0.55); }
+    .fighter-card.affordable { border-color: rgba(242,196,100,0.75); }
+    .portrait-wrap { position: relative; aspect-ratio: 5 / 6; width: 100%; background: #0a0709; overflow: hidden; }
+    .portrait-wrap img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+    .fighter-card.locked .portrait-wrap img { filter: brightness(0.56) saturate(0.58); }
+    .rank-tag { position: absolute; top: 6px; left: 6px; background: rgba(0,0,0,0.76); border: 1px solid rgba(255,255,255,0.16); border-radius: 4px; padding: 2px 5px; font-size: 9px; font-weight: 800; color: #e6c788; }
+    .eq-tag { position: absolute; top: 6px; right: 6px; background: var(--gold); color: #1a1106; border-radius: 4px; padding: 2px 6px; font-size: 9px; font-weight: 800; }
+    .lock-row { position: absolute; inset-inline: 6px; bottom: 6px; display: flex; align-items: center; justify-content: space-between; }
+    .padlock { width: 26px; height: 26px; border-radius: 50%; background: rgba(18,14,11,0.92); border: 1px solid var(--gold); display: flex; align-items: center; justify-content: center; font-size: 12px; }
+    .price-tag { background: rgba(18,14,11,0.92); border: 1px solid rgba(245,199,93,0.75); border-radius: 5px; padding: 2px 6px; font-size: 10px; font-weight: 800; color: #ffd56e; }
+    .card-body { padding: 8px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 5px; }
+    .card-name { font-family: var(--font-cond); font-size: 16px; font-weight: 800; color: #fff6e5; line-height: 1; }
+    .card-title { font-size: 10px; color: #c7b698; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stat { display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 700; color: #cfc0a6; }
+    .stat-track { flex: 1; display: flex; gap: 2px; }
+    .stat-pip { height: 4px; flex: 1; background: rgba(255,255,255,0.12); border-radius: 1px; }
+    .stat-pip.on { background: #ebb958; }
+    .card-foot { border-top: 1px solid rgba(255,255,255,0.1); padding-top: 4px; font-size: 9px; font-weight: 800; letter-spacing: 0.08em; }
+    .notice { margin-top: 8px; padding: 6px 12px; border-radius: 8px; background: #241b17; border: 1px solid rgba(242,196,100,0.6); font-size: 12px; font-weight: 700; color: #ffe8ad; text-align: center; }
+    .center-modal { position: absolute; inset: 0; z-index: 35; background: rgba(0,0,0,0.82); display: flex; align-items: center; justify-content: center; padding: 18px; pointer-events: auto; }
+    .card-dialog { width: 100%; max-width: 390px; background: #181216; border: 1px solid rgba(230,185,96,0.72); border-radius: 14px; padding: 22px; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.85); }
+    .hud-top { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; max-width: 1280px; margin: 0 auto; }
+    .hud-side { flex: 1; min-width: 0; }
+    .hud-meta { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 4px; }
+    .hud-name { font-family: var(--font-cond); font-size: clamp(16px, 2.2vw, 22px); font-weight: 800; color: #fff7e8; }
+    .pips { display: flex; gap: 5px; }
+    .pip { width: 10px; height: 10px; transform: rotate(45deg); border: 1px solid rgba(169,141,89,0.55); background: rgba(23,18,23,0.85); }
+    .pip.on { background: var(--gold); border-color: #fff6da; box-shadow: 0 0 8px rgba(244,198,96,0.75); }
+    .hp-bar { position: relative; height: 18px; background: rgba(18,13,19,0.94); border: 1px solid rgba(232,190,104,0.82); border-radius: 2px; overflow: hidden; }
+    .hp-trail, .hp-fill { position: absolute; top: 0; bottom: 0; transition: width 0.12s linear; }
+    .hp-p1 .hp-trail, .hp-p1 .hp-fill { right: 0; }
+    .hp-p2 .hp-trail, .hp-p2 .hp-fill { left: 0; }
+    .hp-trail { background: linear-gradient(90deg, #fff6e0, #d94538); }
+    .hp-p1 .hp-fill { background: linear-gradient(270deg, #f06652, #c8312b, #8e1b1d); }
+    .hp-p2 .hp-fill { background: linear-gradient(90deg, #2c6f7a, #40929d, #63bdc6); }
+    .hp-num { position: absolute; top: 50%; transform: translateY(-50%); font-size: 11px; font-weight: 800; text-shadow: 0 1px 3px #000; }
+    .hp-p1 .hp-num { left: 6px; }
+    .hp-p2 .hp-num { right: 6px; }
+    .en-bar { margin-top: 4px; width: 64%; height: 7px; background: rgba(18,13,19,0.92); border: 1px solid rgba(214,174,94,0.55); border-radius: 2px; overflow: hidden; }
+    .en-p1 { margin-left: auto; }
+    .en-fill { height: 100%; background: linear-gradient(90deg, #3f9188, #7de0cf); }
+    .en-fill.ready { background: linear-gradient(90deg, #d98524, #f4bf4e, #fff0a6); }
+    .timer-box { min-width: 72px; padding: 6px 10px; border-radius: 8px; background: rgba(25,18,22,0.95); border: 1px solid rgba(232,190,104,0.82); text-align: center; }
+    .timer-val { font-family: var(--font-cond); font-size: 28px; font-weight: 800; line-height: 1; }
+    .timer-sub { font-size: 9px; letter-spacing: 0.1em; color: #e8ca90; font-weight: 700; margin-top: 2px; }
+    .callout { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; z-index: 15; }
+    .callout-main { font-family: var(--font-display); font-size: clamp(36px, 7vw, 68px); font-weight: 900; letter-spacing: 0.14em; color: var(--gold); text-shadow: 0 6px 24px #000; }
+    .callout-sub { font-family: var(--font-cond); font-size: 20px; letter-spacing: 0.2em; color: #fff5e2; text-shadow: 0 3px 12px #000; }
+    .pop { position: absolute; pointer-events: none; z-index: 18; font-family: var(--font-cond); font-weight: 900; font-size: 28px; text-shadow: 0 3px 10px #000; transform: translate(-50%, -50%); animation: popUp 0.72s ease-out forwards; }
+    @keyframes popUp {
+      0% { opacity: 0; transform: translate(-50%, -40%) scale(0.7); }
+      20% { opacity: 1; transform: translate(-50%, -70%) scale(1.12); }
+      100% { opacity: 0; transform: translate(-50%, -140%) scale(0.92); }
+    }
+    .ctrl-wrap { position: fixed; z-index: 16; pointer-events: auto; touch-action: none; }
+    .ctrl-wrap.editing { outline: 2px dashed var(--gold); border-radius: 14px; padding: 3px; cursor: grab; }
+    .dpad { display: grid; grid-template-columns: repeat(3, 42px); gap: 4px; }
+    .pad-btn { width: 42px; height: 42px; border-radius: 50%; background: rgba(22,17,23,0.78); border: 1px solid rgba(230,189,107,0.58); font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+    .pad-btn:active, .act-btn:active { background: rgba(226,180,90,0.45); transform: scale(0.94); }
+    .act-btn { min-width: 74px; height: 46px; padding: 0 10px; border-radius: 12px; font-family: var(--font-cond); font-weight: 800; font-size: 13px; letter-spacing: 0.08em; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(34,26,24,0.82); border: 1px solid rgba(232,195,118,0.7); box-shadow: 0 6px 16px rgba(0,0,0,0.55); }
+    .act-heavy { background: rgba(125,35,29,0.86); border-color: rgba(242,192,107,0.8); }
+    .act-parry { background: rgba(31,59,70,0.86); border-color: rgba(132,205,212,0.75); }
+    .act-spec.ready { background: rgba(201,136,36,0.92); border-color: #fff0b8; box-shadow: 0 0 18px rgba(244,193,82,0.72); }
+    .toolbar { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 40; background: rgba(22,16,21,0.96); border: 1px solid var(--gold); border-radius: 12px; padding: 8px 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 11px; max-width: 96vw; }
+    .toolbar input[type=range] { width: 82px; accent-color: #eab958; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.170.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <div id="canvas-host"></div>
+
+    <div id="screen-title" class="overlay">
+      <div class="topbar pe-auto">
+        <div>
+          <div class="brand-title">IRON BELL</div>
+          <div class="brand-sub">UNDERGROUND FIGHT CLUB</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+          <button id="btn-top-fighter" class="chip" type="button">
+            <img id="top-fighter-img" alt="" style="width:28px;height:32px;object-fit:cover;object-position:top;border-radius:4px;border:1px solid var(--gold-dim);" />
+            <span id="top-fighter-name">Kaze</span>
+          </button>
+          <div class="chip chip-gold">&#129689; <span id="top-coins">0</span></div>
+          <button id="btn-landscape" class="chip chip-gold" type="button">&#9974; FULLSCREEN LANDSCAPE</button>
+          <button id="btn-mute-title" class="chip" type="button">&#128266;</button>
+        </div>
+      </div>
+      <div class="bottom-bar pe-auto">
+        <div class="chip" style="font-size:11px;color:var(--muted);">
+          Win any match to earn <strong style="color:var(--gold);">+250 Coins</strong>
+        </div>
+        <div class="menu-actions">
+          <button id="btn-about" class="btn-dark" style="padding:12px 20px;font-size:13px;" type="button">ABOUT</button>
+          <button id="btn-store" class="btn-dark" style="padding:12px 24px;font-size:14px;border-color:rgba(244,198,99,0.75);" type="button">STORE</button>
+          <button id="btn-play-games" class="btn-gold" style="padding:14px 32px;font-size:16px;" type="button">&#9654; PLAY GAMES</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-modes" class="modal-bg hidden">
+      <div class="modal-head">
+        <div>
+          <div class="brand-sub" style="margin:0;">SELECT COMBAT MODE</div>
+          <h2>PLAY GAMES</h2>
+        </div>
+        <button id="close-modes" class="close-btn" type="button">&times;</button>
+      </div>
+      <div id="modes-grid" class="modes-grid"></div>
+    </div>
+
+    <div id="modal-store" class="modal-bg hidden">
+      <div class="modal-head">
+        <div>
+          <div class="brand-sub" style="margin:0;">10 HUMANOID FIGHTERS · +250 COINS PER WIN</div>
+          <h2>FIGHTER STORE</h2>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="chip chip-gold">&#129689; <span id="store-coins">0</span></div>
+          <button id="close-store" class="close-btn" type="button">&times;</button>
+        </div>
+      </div>
+      <div id="store-notice" class="notice hidden"></div>
+      <div id="store-grid" class="store-grid"></div>
+    </div>
+
+    <div id="modal-about" class="center-modal hidden">
+      <div class="card-dialog">
+        <div class="brand-title" style="font-size:30px;">IRON BELL</div>
+        <div class="brand-sub">VERSION 2.1 · LANDSCAPE EDITION</div>
+        <div style="margin:16px 0;padding:14px 0;border-block:1px solid rgba(226,182,96,0.28);">
+          <div style="font-size:10px;letter-spacing:0.2em;color:var(--muted);">CREATOR</div>
+          <div style="font-family:var(--font-display);font-size:22px;font-weight:800;color:#fff6e5;margin-top:4px;">Developed by Prateek</div>
+        </div>
+        <p style="font-size:12px;color:var(--muted);line-height:1.5;margin:0 0 18px;">
+          Widescreen 3D underground martial arts game with rigged PBR humanoid fighters, 5 combat modes including Katana Duels, live 3D rendered Store portraits, and customizable touch controls.
+        </p>
+        <button id="close-about" class="btn-gold" style="width:100%;padding:11px;font-size:13px;" type="button">CLOSE</button>
+      </div>
+    </div>
+
+    <div id="modal-unlock" class="center-modal hidden">
+      <div class="card-dialog" style="display:flex;align-items:center;gap:16px;text-align:left;max-width:430px;">
+        <img id="unlock-img" alt="" style="width:108px;height:132px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid var(--gold);" />
+        <div style="flex:1;">
+          <div class="brand-sub" style="margin:0;">UNLOCK FIGHTER</div>
+          <div id="unlock-name" style="font-family:var(--font-display);font-size:24px;font-weight:800;"></div>
+          <div id="unlock-title" style="font-size:12px;color:var(--muted);margin-bottom:8px;"></div>
+          <div id="unlock-price" class="chip chip-gold" style="padding:4px 10px;font-size:12px;"></div>
+          <div style="display:flex;gap:8px;margin-top:14px;">
+            <button id="confirm-unlock" class="btn-gold" style="flex:1;padding:9px;font-size:11px;" type="button">UNLOCK</button>
+            <button id="cancel-unlock" class="btn-dark" style="padding:9px 12px;font-size:11px;" type="button">CANCEL</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="screen-hud" class="overlay hidden">
+      <div class="hud-top">
+        <div class="hud-side hp-p1">
+          <div class="hud-meta"><span id="hud-p1-name" class="hud-name">Kaze</span><div id="hud-p1-pips" class="pips"></div></div>
+          <div class="hp-bar"><div id="hud-p1-trail" class="hp-trail" style="width:100%"></div><div id="hud-p1-fill" class="hp-fill" style="width:100%"></div><span id="hud-p1-hp" class="hp-num">1000</span></div>
+          <div class="en-bar en-p1"><div id="hud-p1-en" class="en-fill" style="width:25%"></div></div>
+        </div>
+        <div class="timer-box"><div id="hud-timer" class="timer-val">99</div><div id="hud-round" class="timer-sub">B1/3 · R1</div></div>
+        <div class="hud-side hp-p2">
+          <div class="hud-meta"><div id="hud-p2-pips" class="pips"></div><span id="hud-p2-name" class="hud-name">Akira</span></div>
+          <div class="hp-bar"><div id="hud-p2-trail" class="hp-trail" style="width:100%"></div><div id="hud-p2-fill" class="hp-fill" style="width:100%"></div><span id="hud-p2-hp" class="hp-num">1060</span></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px;">
+            <div class="en-bar" style="margin-top:0;"><div id="hud-p2-en" class="en-fill" style="width:25%"></div></div>
+            <span id="hud-coins" style="font-size:11px;font-weight:800;color:#ffd56e;">&#129689; 0</span>
+          </div>
+        </div>
+        <div class="pe-auto" style="display:flex;flex-direction:column;gap:4px;">
+          <button id="btn-pause" class="chip" style="padding:6px 9px;" type="button">&#10074;&#10074;</button>
+          <button id="btn-mute-hud" class="chip" style="padding:6px 9px;" type="button">&#128266;</button>
+        </div>
+      </div>
+      <div id="hud-callout" class="callout hidden"><div id="callout-main" class="callout-main">ROUND 1</div><div id="callout-sub" class="callout-sub"></div></div>
+      <div id="pop-layer"></div>
+    </div>
+
+    <div id="controls-layer" class="hidden">
+      <div class="ctrl-wrap" data-ctrl="move">
+        <div class="dpad">
+          <div></div><button class="pad-btn" data-key="KeyW" type="button">&#9650;</button><div></div>
+          <button class="pad-btn" data-key="KeyA" type="button">&#9664;</button>
+          <button class="pad-btn" data-key="KeyS" type="button">&#9660;</button>
+          <button class="pad-btn" data-key="KeyD" type="button">&#9654;</button>
+        </div>
+      </div>
+      <div class="ctrl-wrap" data-ctrl="jump"><button class="act-btn" data-key="Space" type="button">JUMP</button></div>
+      <div class="ctrl-wrap" data-ctrl="dash"><button class="act-btn" data-key="ShiftLeft" type="button">DASH</button></div>
+      <div class="ctrl-wrap" data-ctrl="light"><button class="act-btn" data-key="KeyJ" type="button">LIGHT</button></div>
+      <div class="ctrl-wrap" data-ctrl="heavy"><button class="act-btn act-heavy" data-key="KeyK" type="button">HEAVY</button></div>
+      <div class="ctrl-wrap" data-ctrl="parry"><button class="act-btn act-parry" data-key="KeyL" type="button">PARRY</button></div>
+      <div class="ctrl-wrap" data-ctrl="special"><button id="btn-spec" class="act-btn act-spec" data-key="KeyI" type="button">SPECIAL</button></div>
+    </div>
+
+    <div id="ctrl-toolbar" class="toolbar hidden">
+      <strong style="color:var(--gold);letter-spacing:0.1em;">DRAG BUTTONS</strong>
+      <label style="display:flex;align-items:center;gap:5px;">Size <input id="ctrl-scale" type="range" min="0.7" max="1.45" step="0.05" value="1" /></label>
+      <label style="display:flex;align-items:center;gap:5px;">Opacity <input id="ctrl-opacity" type="range" min="0.3" max="1" step="0.05" value="0.84" /></label>
+      <button id="ctrl-reset" class="btn-dark" style="padding:5px 10px;font-size:10px;" type="button">RESET</button>
+      <button id="ctrl-save" class="btn-gold" style="padding:5px 14px;font-size:10px;" type="button">SAVE</button>
+    </div>
+
+    <div id="modal-pause" class="center-modal hidden">
+      <div class="card-dialog" style="max-width:320px;">
+        <h2 style="font-family:var(--font-display);margin:0 0 6px;letter-spacing:0.12em;">PAUSED</h2>
+        <div id="pause-sub" style="font-size:12px;color:var(--muted);margin-bottom:16px;"></div>
+        <div style="display:flex;flex-direction:column;gap:9px;">
+          <button id="btn-resume" class="btn-red" style="padding:11px;" type="button">RESUME</button>
+          <button id="btn-customize" class="btn-dark" style="padding:11px;border-color:var(--gold);color:#ffd87a;" type="button">CUSTOMIZE CONTROLS</button>
+          <button id="btn-restart" class="btn-dark" style="padding:11px;" type="button">RESTART BOUT</button>
+          <button id="btn-main-menu" class="btn-dark" style="padding:10px;border-color:transparent;color:var(--muted);" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-result" class="center-modal hidden">
+      <div class="card-dialog" style="max-width:400px;">
+        <div id="res-sub" class="brand-sub" style="margin:0;">BOUT CLEARED</div>
+        <h2 id="res-title" style="font-family:var(--font-display);font-size:38px;margin:4px 0 10px;color:var(--gold);">VICTORY</h2>
+        <div id="res-coins" class="chip chip-gold" style="margin-bottom:16px;">+250 Coins</div>
+        <div style="display:flex;gap:8px;">
+          <button id="res-primary" class="btn-red" style="flex:1;padding:11px;" type="button">NEXT BOUT</button>
+          <button id="res-store" class="btn-dark" style="padding:11px 16px;color:#ffd56e;" type="button">STORE</button>
+          <button id="res-menu" class="btn-dark" style="padding:11px 12px;" type="button">MENU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    const SAVE_KEY = 'iron_bell_save_v3';
+    const CTRL_KEY = 'iron_bell_controls_v2';
+    const ARENA_RADIUS = 7.9;
+    const MATCH_WIN_COINS = 250;
+    const TOTAL_BOUTS = 3;
+
+    const MODES = [
+      { id: 'boxing', name: 'Street Boxing', badge: 'FISTS', color: '#e6b85a', desc: 'Pure fists, jabs, hooks, uppercuts & head movement.', useWeapon: false, range: 0.94, speed: 1.12, dmg: 0.96, arc: 0xffe4ad },
+      { id: 'sword', name: 'Sword Fighting', badge: 'BLADES', color: '#8bc8f5', desc: 'Katana & blade duels with metallic sparks & slash trails.', useWeapon: true, range: 1.24, speed: 1.02, dmg: 1.18, arc: 0xcbe8ff },
+      { id: 'mma', name: 'MMA / Cage Brawl', badge: 'MIXED', color: '#e87c4a', desc: 'Punches, kicks, knees & slamming knockdowns.', useWeapon: false, range: 1.0, speed: 1.0, dmg: 1.08, arc: 0xffa65c },
+      { id: 'kickboxing', name: 'Kickboxing & Muay Thai', badge: 'STRIKER', color: '#f0b848', desc: 'High kicks, elbows & relentless fast combos.', useWeapon: false, range: 1.08, speed: 1.16, dmg: 1.02, arc: 0xffcf6a },
+      { id: 'underground', name: 'Underground No-Rules Club', badge: 'NO RULES', color: '#e25343', desc: 'Weapons & martial arts unrestricted inside the pit.', useWeapon: true, range: 1.2, speed: 1.08, dmg: 1.22, arc: 0xff6e54 },
+    ];
+
+    const FIGHTERS = [
+      { id: 'kaze', name: 'Kaze', title: 'Crimson Wind', cost: 0, hp: 1000, spd: 1.0, dmg: 1.0, bulk: 1.0, scale: 1.0, primary: 0x942428, secondary: 0x1e1b22, trim: 0xe6b85a, skin: 0xd2a984, hair: 0x1b1615, energy: 0xff8f40, style: 'headband', bare: true, pwr: 3, stSpd: 4, stHp: 3 },
+      { id: 'akira', name: 'Akira', title: 'Sunlit Shogun', cost: 300, hp: 1060, spd: 1.02, dmg: 1.08, bulk: 1.08, scale: 1.03, primary: 0x6e4e20, secondary: 0x18161d, trim: 0xf6cb63, skin: 0xd4ae8c, hair: 0x181414, energy: 0xffd564, style: 'kabuto', bare: false, pwr: 4, stSpd: 3, stHp: 3 },
+      { id: 'gorin', name: 'Gorin', title: 'Iron Bell Monk', cost: 500, hp: 1180, spd: 0.94, dmg: 1.15, bulk: 1.24, scale: 1.09, primary: 0x263a57, secondary: 0x191820, trim: 0xdcb056, skin: 0xcba17f, hair: 0x2a211b, energy: 0x70b8ff, style: 'monk', bare: true, pwr: 4, stSpd: 2, stHp: 4 },
+      { id: 'raiden', name: 'Raiden', title: 'Storm Striker', cost: 750, hp: 1100, spd: 1.08, dmg: 1.16, bulk: 1.12, scale: 1.05, primary: 0x3b2a52, secondary: 0x15121b, trim: 0xf4c45c, skin: 0xc49c82, hair: 0x161419, energy: 0xb985ff, style: 'oni', bare: false, pwr: 4, stSpd: 4, stHp: 3 },
+      { id: 'viktor', name: 'Viktor', title: 'Iron Hammer', cost: 1000, hp: 1220, spd: 0.96, dmg: 1.2, bulk: 1.22, scale: 1.08, primary: 0x3e4247, secondary: 0x1b1d20, trim: 0xc9a058, skin: 0xd9b394, hair: 0x4b3b2e, energy: 0xffb366, style: 'buzz', bare: true, pwr: 5, stSpd: 3, stHp: 4 },
+      { id: 'sora', name: 'Sora', title: 'Jade Viper', cost: 1250, hp: 1020, spd: 1.18, dmg: 1.12, bulk: 0.9, scale: 0.96, primary: 0x1c5459, secondary: 0x141d20, trim: 0xebbf5b, skin: 0xd9b390, hair: 0x171414, energy: 0x62f0e2, style: 'ponytail', bare: false, pwr: 4, stSpd: 5, stHp: 3 },
+      { id: 'dante', name: 'Dante', title: 'Velvet Knuckle', cost: 1500, hp: 1120, spd: 1.09, dmg: 1.22, bulk: 1.06, scale: 1.03, primary: 0x631e2c, secondary: 0x181418, trim: 0xe8bc64, skin: 0xc99c7b, hair: 0x1d1614, energy: 0xff6e7f, style: 'slick', bare: true, pwr: 4, stSpd: 4, stHp: 4 },
+      { id: 'kenji', name: 'Kenji', title: 'Steel Ronin', cost: 2000, hp: 1160, spd: 1.14, dmg: 1.28, bulk: 1.05, scale: 1.04, primary: 0x2e3942, secondary: 0x14171c, trim: 0xd0d8e0, skin: 0xd4aa87, hair: 0x141316, energy: 0xaee0ff, style: 'ronin', bare: false, pwr: 5, stSpd: 5, stHp: 4 },
+      { id: 'marcus', name: 'Marcus', title: 'Gold Titan', cost: 2500, hp: 1300, spd: 1.05, dmg: 1.32, bulk: 1.26, scale: 1.1, primary: 0x3b3d28, secondary: 0x161614, trim: 0xf2c65a, skin: 0x6f4a33, hair: 0x13100e, energy: 0xffd15c, style: 'fade', bare: true, pwr: 5, stSpd: 4, stHp: 5 },
+      { id: 'ryuji', name: 'Ryuji', title: 'Grand Champion', cost: 3000, hp: 1380, spd: 1.16, dmg: 1.38, bulk: 1.15, scale: 1.07, primary: 0x171419, secondary: 0x0e0c10, trim: 0xffcf5a, skin: 0xd1a782, hair: 0x262426, energy: 0xffd86b, style: 'champion', bare: false, pwr: 5, stSpd: 5, stHp: 5 },
+    ];
+
+    const MOVE_SPECS = {
+      light_1: { dur: 0.28, dmg: 58, range: 2.38, kb: 2.3, hs: 0.036, shake: 0.18, eng: 12, cost: 0 },
+      light_2: { dur: 0.32, dmg: 76, range: 2.5, kb: 3.2, hs: 0.044, shake: 0.26, eng: 14, cost: 0 },
+      light_3: { dur: 0.42, dmg: 102, range: 2.78, kb: 6.0, hs: 0.056, shake: 0.42, eng: 18, cost: 0 },
+      heavy:   { dur: 0.64, dmg: 172, range: 3.0, kb: 7.6, hs: 0.058, shake: 0.68, eng: 24, cost: 0 },
+      special: { dur: 0.72, dmg: 248, range: 3.22, kb: 10.2, hs: 0.088, shake: 0.96, eng: 0, cost: 50, launch: true },
+    };
+
+    const DEFAULT_CTRL = {
+      positions: { move: { x: 11, y: 74 }, jump: { x: 26, y: 69 }, dash: { x: 26, y: 86 }, light: { x: 76, y: 69 }, heavy: { x: 90, y: 69 }, parry: { x: 76, y: 86 }, special: { x: 90, y: 86 } },
+      scale: 1.0, opacity: 0.84,
+    };
+
+    function loadSave() {
+      try {
+        const s = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+        const unlocked = Array.isArray(s.unlockedFighters) && s.unlockedFighters.length ? [...new Set(['kaze', ...s.unlockedFighters])] : ['kaze'];
+        return { coins: Math.max(0, Number(s.coins) || 0), unlockedFighters: unlocked, equippedFighter: unlocked.includes(s.equippedFighter) ? s.equippedFighter : 'kaze', muted: Boolean(s.muted) };
+      } catch { return { coins: 0, unlockedFighters: ['kaze'], equippedFighter: 'kaze', muted: false }; }
+    }
+    function writeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch {} }
+    function loadCtrl() {
+      try {
+        const c = JSON.parse(localStorage.getItem(CTRL_KEY) || '{}');
+        return { positions: { ...DEFAULT_CTRL.positions, ...(c.positions || {}) }, scale: Number(c.scale) || 1.0, opacity: Number(c.opacity) || 0.84 };
+      } catch { return structuredClone(DEFAULT_CTRL); }
+    }
+    function writeCtrl(c) { try { localStorage.setItem(CTRL_KEY, JSON.stringify(c)); } catch {} }
+
+    const save = loadSave();
+    let ctrl = loadCtrl();
+    let mode = MODES[2];
+    let phase = 'title';
+    let bout = 1, round = 1, timer = 99, phaseTimer = 0, hitstop = 0, slowMo = 0, shake = 0;
+    let crowdEnergy = 0.25, elapsed = 0, customizing = false, pendingUnlock = null;
+    const portraits = {};
+
+    let audioCtx = null;
+    const unlockAudio = () => {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    };
+    const tone = (f1, f2, d, g = 0.2, t = 'triangle') => {
+      if (save.muted || !audioCtx) return;
+      const now = audioCtx.currentTime, o = audioCtx.createOscillator(), ga = audioCtx.createGain();
+      o.type = t; o.frequency.setValueAtTime(f1, now); o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), now + d);
+      ga.gain.setValueAtTime(g, now); ga.gain.exponentialRampToValueAtTime(0.001, now + d);
+      o.connect(ga); ga.connect(audioCtx.destination); o.start(now); o.stop(now + d + 0.02);
+    };
+    const playHit = (heavy) => tone(heavy ? 180 : 280, 48, heavy ? 0.22 : 0.12, heavy ? 0.3 : 0.18, 'sawtooth');
+    const playBell = (p = 1) => { tone(520 * p, 510 * p, 1.1, 0.2, 'sine'); tone(1040 * p, 990 * p, 0.7, 0.1, 'triangle'); };
+    const playClash = () => { tone(1900, 920, 0.26, 0.16, 'square'); tone(2800, 1400, 0.18, 0.1, 'sine'); };
+
+    const hash = (x, y, s) => { const n = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return n - Math.floor(n); };
+
+    function makeTextures(maxAniso) {
+      const reg = (c, srgb, rx = 1, ry = 1) => {
+        const t = new THREE.CanvasTexture(c);
+        if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = maxAniso;
+        if (rx !== 1 || ry !== 1) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); }
+        return t;
+      };
+      const rc = document.createElement('canvas'); rc.width = rc.height = 512;
+      const rx = rc.getContext('2d');
+      const rg = rx.createRadialGradient(256, 256, 20, 256, 256, 256);
+      rg.addColorStop(0, '#5a4a3c'); rg.addColorStop(0.65, '#3b3028'); rg.addColorStop(1, '#241d19');
+      rx.fillStyle = rg; rx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 18; i++) { rx.fillStyle = 'rgba(12,8,6,0.45)'; rx.fillRect(0, i * 28.4, 512, 2); }
+      rx.strokeStyle = 'rgba(228,214,186,0.5)'; rx.lineWidth = 6; rx.beginPath(); rx.arc(256, 256, 212, 0, Math.PI * 2); rx.stroke();
+      rx.strokeStyle = 'rgba(166,48,38,0.58)'; rx.lineWidth = 10; rx.beginPath(); rx.arc(256, 256, 198, 0, Math.PI * 2); rx.stroke();
+      rx.strokeStyle = 'rgba(216,168,82,0.72)'; rx.lineWidth = 4; rx.beginPath(); rx.arc(256, 256, 74, 0, Math.PI * 2); rx.stroke();
+
+      const bc = document.createElement('canvas'); bc.width = bc.height = 256;
+      const bx = bc.getContext('2d'); bx.fillStyle = '#181414'; bx.fillRect(0, 0, 256, 256);
+      for (let r = 0; r < 8; r++) for (let c = -1; c < 5; c++) {
+        const n = hash(r, c, 12);
+        bx.fillStyle = `rgb(${42 + (n * 22 | 0)},${30 + (n * 14 | 0)},${28 + (n * 12 | 0)})`;
+        bx.fillRect(c * 64 + (r % 2 ? 32 : 0) + 2, r * 32 + 2, 60, 28);
+      }
+
+      const fc = document.createElement('canvas'); fc.width = fc.height = 64;
+      const fx = fc.getContext('2d'); fx.fillStyle = '#dadada'; fx.fillRect(0, 0, 64, 64);
+      for (let y = 0; y < 64; y += 2) for (let x = 0; x < 64; x += 2) {
+        fx.fillStyle = ((x + y) / 2) % 2 === 0 ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.12)'; fx.fillRect(x, y, 2, 1);
+      }
+
+      const cc = document.createElement('canvas'); cc.width = cc.height = 64;
+      const cx = cc.getContext('2d');
+      const cg = cx.createRadialGradient(32, 32, 2, 32, 32, 30);
+      cg.addColorStop(0, 'rgba(6,4,4,0.82)'); cg.addColorStop(1, 'rgba(6,4,4,0)');
+      cx.fillStyle = cg; cx.fillRect(0, 0, 64, 64);
+
+      return { ring: reg(rc, true), brick: reg(bc, true, 7, 2), fabric: reg(fc, true, 3, 3), shadow: reg(cc, true) };
+    }
+
+    const lathe = (pts, segs = 14, sx = 1, sz = 1) => {
+      const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(0.002, r), y)), segs);
+      if (sx !== 1 || sz !== 1) { g.scale(sx, 1, sz); g.computeVertexNormals(); }
+      return g;
+    };
+
+    function buildFighter(f, tex) {
+      const b = f.bulk;
+      const skinMat = new THREE.MeshPhysicalMaterial({
+        color: f.skin, roughness: 0.44, metalness: 0.03, clearcoat: 0.48, clearcoatRoughness: 0.24, sheen: 0.26,
+        sheenColor: new THREE.Color(f.skin).lerp(new THREE.Color(0xc9523e), 0.5),
+      });
+      const clothMat = new THREE.MeshPhysicalMaterial({ color: f.primary, map: tex.fabric, roughness: 0.9, sheen: 0.42 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: f.secondary, map: tex.fabric, roughness: 0.9 });
+      const armorMat = new THREE.MeshPhysicalMaterial({ color: f.primary, roughness: 0.25, metalness: 0.42, clearcoat: 0.8 });
+      const brassMat = new THREE.MeshPhysicalMaterial({ color: f.trim, roughness: 0.18, metalness: 0.96, clearcoat: 0.5 });
+      const leatherMat = new THREE.MeshStandardMaterial({ color: 0x35231b, roughness: 0.58 });
+      const wrapMat = new THREE.MeshStandardMaterial({ color: 0xe3dac7, map: tex.fabric, roughness: 0.92 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: f.hair, roughness: 0.68, metalness: 0.12 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0x120e0e, roughness: 0.2 });
+      const steelMat = new THREE.MeshPhysicalMaterial({ color: 0xe8eff5, roughness: 0.1, metalness: 0.98, clearcoat: 0.65 });
+
+      const root = new THREE.Group(); root.scale.setScalar(f.scale);
+      const body = new THREE.Group(); body.position.y = 0.96; root.add(body);
+      const pelvis = new THREE.Group(); body.add(pelvis);
+
+      pelvis.add(new THREE.Mesh(lathe([[0.14 * b, -0.12], [0.215 * b, -0.02], [0.2 * b, 0.1], [0.185 * b, 0.14]], 14, 1.12, 0.84), darkMat));
+      const belt = new THREE.Mesh(lathe([[0.2 * b, -0.04], [0.215 * b, 0], [0.2 * b, 0.04]], 16, 1.14, 0.88), leatherMat);
+      belt.position.y = 0.09; pelvis.add(belt);
+      const buckle = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.014, 8, 16), brassMat);
+      buckle.position.set(0, 0.09, 0.19 * b); pelvis.add(buckle);
+
+      const torso = new THREE.Group(); torso.position.y = 0.11; body.add(torso);
+      const tMesh = new THREE.Mesh(lathe([[0.175 * b, 0], [0.19 * b, 0.14], [0.228 * b, 0.28], [0.27 * b, 0.42], [0.248 * b, 0.52], [0.115 * b, 0.57]], 16, 1.16, 0.78), f.bare ? skinMat : clothMat);
+      tMesh.castShadow = true; torso.add(tMesh);
+
+      for (const sx of [-1, 1]) {
+        const pec = new THREE.Mesh(new THREE.SphereGeometry(0.102 * b, 10, 8), f.bare ? skinMat : clothMat);
+        pec.scale.set(1.15, 0.72, 0.56); pec.position.set(sx * 0.11 * b, 0.41, 0.155 * b); torso.add(pec);
+      }
+      if (!f.bare) {
+        const plate = new THREE.Mesh(lathe([[0.19 * b, 0.2], [0.246 * b, 0.36], [0.22 * b, 0.49]], 14, 1.18, 0.86), armorMat);
+        plate.position.z = 0.015; torso.add(plate);
+      }
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.245 * b, 0.02, 8, 20, Math.PI * 1.15), leatherMat);
+      strap.position.set(0, 0.32, 0.015); strap.rotation.set(0.32, -0.35, -0.78); strap.scale.set(0.95, 1.12, 0.78); torso.add(strap);
+
+      const head = new THREE.Group(); head.position.set(0, 0.61, 0.01); torso.add(head);
+      head.add(new THREE.Mesh(lathe([[0.098 * b, -0.02], [0.072 * b, 0.04], [0.075 * b, 0.095]], 10), skinMat));
+      head.add(new THREE.Mesh(lathe([[0.02, 0.055], [0.082, 0.085], [0.118, 0.155], [0.128, 0.225], [0.118, 0.288], [0.068, 0.325], [0.01, 0.338]], 14, 0.92, 1.08), skinMat));
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.064, 6), skinMat);
+      nose.rotation.x = 0.56; nose.position.set(0, 0.175, 0.132); head.add(nose);
+      for (const sx of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.027, 8, 8), skinMat);
+        ear.scale.set(0.42, 1, 0.7); ear.position.set(sx * 0.118, 0.185, -0.005); head.add(ear);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 8), eyeMat);
+        eye.position.set(sx * 0.044, 0.205, 0.114); head.add(eye);
+        const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.007, 0.036, 4, 6), hairMat);
+        brow.position.set(sx * 0.045, 0.228, 0.118); brow.rotation.z = Math.PI / 2 - sx * 0.14; head.add(brow);
+      }
+      const mouth = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.036, 4, 6), leatherMat);
+      mouth.rotation.z = Math.PI / 2; mouth.position.set(0, 0.122, 0.116); head.add(mouth);
+
+      if (['headband', 'ponytail', 'ronin', 'slick', 'champion', 'buzz', 'fade'].includes(f.style)) {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.136, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
+        cap.scale.set(0.95, 1.0, 1.08); cap.position.set(0, 0.215, -0.016); cap.rotation.x = -0.18; head.add(cap);
+        if (f.style === 'headband') {
+          const band = new THREE.Mesh(new THREE.TorusGeometry(0.128, 0.018, 8, 20), new THREE.MeshStandardMaterial({ color: 0xb82e28, roughness: 0.78 }));
+          band.rotation.x = Math.PI / 2 - 0.1; band.position.y = 0.25; head.add(band);
+        }
+        if (f.style === 'headband' || f.style === 'ronin') {
+          const bun = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), hairMat); bun.position.set(0, 0.345, -0.06); head.add(bun);
+        }
+        if (f.style === 'slick' || f.style === 'champion' || f.style === 'fade') {
+          const beard = new THREE.Mesh(lathe([[0.022, -0.055], [0.062, -0.018], [0.072, 0.032]], 10, 0.94, 0.62), hairMat);
+          beard.position.set(0, 0.086, 0.062); head.add(beard);
+        }
+        if (f.style === 'champion') {
+          const cr = new THREE.Mesh(new THREE.TorusGeometry(0.136, 0.016, 8, 20), brassMat);
+          cr.rotation.x = Math.PI / 2 - 0.14; cr.position.set(0, 0.258, -0.005); head.add(cr);
+        }
+      } else if (f.style === 'kabuto') {
+        const h = new THREE.Mesh(new THREE.SphereGeometry(0.155, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), armorMat);
+        h.position.set(0, 0.22, -0.01); head.add(h);
+        for (const sx of [-1, 1]) {
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.25, 6), brassMat);
+          horn.position.set(sx * 0.088, 0.36, 0.1); horn.rotation.set(0.18, 0, -sx * 0.52); head.add(horn);
+        }
+      } else if (f.style === 'oni') {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.64), hairMat);
+        m.position.set(0, 0.22, -0.025); head.add(m);
+        for (const sx of [-1, 1]) {
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.2, 6), wrapMat);
+          horn.position.set(sx * 0.09, 0.34, 0.07); horn.rotation.set(0.32, 0, -sx * 0.34); head.add(horn);
+        }
+      } else if (f.style === 'monk') {
+        const bd = new THREE.Mesh(lathe([[0.015, -0.072], [0.058, -0.02], [0.072, 0.042]], 10, 0.9, 0.64), hairMat);
+        bd.position.set(0, 0.075, 0.064); head.add(bd);
+        const bb = new THREE.Mesh(new THREE.TorusGeometry(0.124, 0.014, 8, 18), brassMat);
+        bb.rotation.x = Math.PI / 2 - 0.08; bb.position.y = 0.245; head.add(bb);
+      }
+
+      const makeBlade = () => {
+        const wg = new THREE.Group(); wg.position.set(0, -0.325, 0.045); wg.rotation.x = Math.PI * 0.44; wg.visible = false;
+        const h = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.28, 8), darkMat); h.position.y = -0.06; wg.add(h);
+        const g = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.054, 0.012, 12), brassMat); g.position.y = 0.082; wg.add(g);
+        const bl = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.72, 0.009), steelMat); bl.position.y = 0.46; wg.add(bl);
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.24, 4), steelMat); tip.scale.set(0.9, 1, 0.28); tip.position.y = 0.92; wg.add(tip);
+        return wg;
+      };
+
+      const makeArm = (side) => {
+        const arm = new THREE.Group(); arm.position.set(side * 0.315 * b, 0.46, 0); torso.add(arm);
+        const delt = new THREE.Mesh(new THREE.SphereGeometry(0.088 * b, 10, 8), f.bare ? skinMat : darkMat);
+        delt.scale.set(0.95, 1.15, 0.96); delt.position.y = -0.02; arm.add(delt);
+        arm.add(new THREE.Mesh(lathe([[0.056 * b, -0.3], [0.072 * b, -0.17], [0.068 * b, -0.05], [0.058 * b, 0]], 10), f.bare ? skinMat : darkMat));
+        const forearm = new THREE.Group(); forearm.position.y = -0.295; arm.add(forearm);
+        forearm.add(new THREE.Mesh(new THREE.SphereGeometry(0.052 * b, 8, 8), f.bare ? skinMat : darkMat));
+        forearm.add(new THREE.Mesh(lathe([[0.044 * b, -0.27], [0.058 * b, -0.15], [0.064 * b, -0.06], [0.052 * b, 0]], 10), skinMat));
+        forearm.add(new THREE.Mesh(lathe([[0.048 * b, -0.285], [0.06 * b, -0.13], [0.056 * b, -0.09]], 10), wrapMat));
+        const fist = new THREE.Mesh(new THREE.SphereGeometry(0.046 * b, 10, 8), leatherMat);
+        fist.position.set(0, -0.32, 0.012); forearm.add(fist);
+        const blade = makeBlade(); forearm.add(blade);
+        return { arm, forearm, blade };
+      };
+      const armL = makeArm(-1), armR = makeArm(1);
+
+      const makeLeg = (side) => {
+        const leg = new THREE.Group(); leg.position.set(side * 0.125 * b, -0.05, 0); body.add(leg);
+        leg.add(new THREE.Mesh(lathe([[0.08 * b, -0.44], [0.108 * b, -0.22], [0.118 * b, -0.05], [0.098 * b, 0.02]], 12), clothMat));
+        const shin = new THREE.Group(); shin.position.y = -0.44; leg.add(shin);
+        shin.add(new THREE.Mesh(new THREE.SphereGeometry(0.076 * b, 8, 8), darkMat));
+        shin.add(new THREE.Mesh(lathe([[0.056 * b, -0.43], [0.078 * b, -0.22], [0.082 * b, -0.08], [0.072 * b, 0]], 10), darkMat));
+        const sg = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * b, 0.064 * b, 0.25, 10, 1, false, -0.65, 1.3), brassMat);
+        sg.position.set(0, -0.23, 0.014 * b); shin.add(sg);
+        const boot = new THREE.Mesh(new THREE.CapsuleGeometry(0.052 * b, 0.14, 6, 8), leatherMat);
+        boot.rotation.x = Math.PI / 2; boot.scale.set(1.08, 1, 0.78); boot.position.set(0, -0.42, 0.068); shin.add(boot);
+        return { leg, shin };
+      };
+      const legL = makeLeg(-1), legR = makeLeg(1);
+
+      const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.6 * b, 1.6 * b), new THREE.MeshBasicMaterial({ map: tex.shadow, transparent: true, opacity: 0.85, depthWrite: false }));
+      shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; root.add(shadow);
+
+      return { root, body, torso, head, armL: armL.arm, foreL: armL.forearm, armR: armR.arm, foreR: armR.forearm, bladeR: armR.blade, legL: legL.leg, legR: legR.leg, shadow };
+    }
+
+    const host = document.getElementById('canvas-host');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setSize(host.clientWidth || window.innerWidth, host.clientHeight || window.innerHeight);
+    host.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0c090b);
+    scene.fog = new THREE.FogExp2(0x0d0a0c, 0.008);
+    const camera = new THREE.PerspectiveCamera(46, (host.clientWidth || 16) / Math.max(1, host.clientHeight || 9), 0.15, 90);
+    const tex = makeTextures(renderer.capabilities.getMaxAnisotropy());
+
+    const key = new THREE.DirectionalLight(0xffd08f, 3.0);
+    key.position.set(-3.2, 11.4, 4.6); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); scene.add(key);
+    const spot = new THREE.PointLight(0xffd28d, 22, 22, 1.4); spot.position.set(0, 7.2, 0.3); scene.add(spot);
+    scene.add(new THREE.HemisphereLight(0x4b6388, 0x1e1510, 0.52));
+    const rimW = new THREE.DirectionalLight(0xffb14e, 2.0); rimW.position.set(-9, 6, -9); scene.add(rimW);
+    const rimC = new THREE.DirectionalLight(0x6ea6ea, 1.5); rimC.position.set(10, 5.4, -8.5); scene.add(rimC);
+
+    const outerFloor = new THREE.Mesh(new THREE.CircleGeometry(20, 48), new THREE.MeshStandardMaterial({ color: 0x1d1919, roughness: 0.92 }));
+    outerFloor.rotation.x = -Math.PI / 2; outerFloor.position.y = -0.04; outerFloor.receiveShadow = true; scene.add(outerFloor);
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(ARENA_RADIUS + 0.6, ARENA_RADIUS + 0.8, 0.12, 48), new THREE.MeshStandardMaterial({ map: tex.ring, roughness: 0.58 }));
+    ring.position.y = -0.05; ring.receiveShadow = true; scene.add(ring);
+    const walls = new THREE.Mesh(new THREE.CylinderGeometry(19, 19, 12.6, 40, 1, true), new THREE.MeshStandardMaterial({ map: tex.brick, side: THREE.BackSide, roughness: 0.95 }));
+    walls.position.y = 6.2; scene.add(walls);
+
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x2c1c16, roughness: 0.72 });
+    const ropeMat = new THREE.MeshStandardMaterial({ color: 0xa6895a, roughness: 0.95 });
+    const posts = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const p = new THREE.Vector3(Math.cos(a) * (ARENA_RADIUS + 0.45), 0, Math.sin(a) * (ARENA_RADIUS + 0.45));
+      posts.push(p);
+      const pm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.35, 10), postMat);
+      pm.position.set(p.x, 0.65, p.z); scene.add(pm);
+    }
+    for (const ry of [0.46, 0.82]) {
+      for (let i = 0; i < posts.length; i++) {
+        const a = posts[i], b = posts[(i + 1) % posts.length];
+        scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(a.x, ry, a.z), new THREE.Vector3(b.x, ry, b.z)), 2, 0.032, 6, false), ropeMat));
+      }
+    }
+    const bell = new THREE.Mesh(lathe([[0.36, 0], [0.28, 0.26], [0.16, 0.56], [0.06, 0.66]], 16), new THREE.MeshStandardMaterial({ color: 0xd9a74a, metalness: 0.92, roughness: 0.24 }));
+    bell.position.set(0, 3.3, -ARENA_RADIUS - 1.2); scene.add(bell);
+
+    const crowd = [];
+    const cColors = [0x3c2c2c, 0x2a333d, 0x3b3528, 0x241f2a, 0x452b27];
+    for (let i = 0; i < 44; i++) {
+      const a = (i / 44) * Math.PI * 2 + (hash(i, 1, 2) - 0.5) * 0.08;
+      const r = 10.6 + (i % 3) * 1.45;
+      const grp = new THREE.Group(); grp.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); grp.lookAt(0, 0, 0);
+      const t = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.58, 4, 8), new THREE.MeshStandardMaterial({ color: cColors[i % cColors.length], roughness: 0.9 }));
+      t.position.y = 1.05; grp.add(t);
+      const hd = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshStandardMaterial({ color: 0x9b7a62, roughness: 0.78 }));
+      hd.position.y = 1.54; grp.add(hd); scene.add(grp); crowd.push({ grp, phase: i * 0.7 });
+    }
+
+    function renderAllPortraits() {
+      const w = 220, h = 264, rt = new THREE.WebGLRenderTarget(w, h);
+      const ps = new THREE.Scene(); ps.background = new THREE.Color(0x161013);
+      const pk = new THREE.DirectionalLight(0xffd699, 3.1); pk.position.set(-1.6, 2.5, 2.8); ps.add(pk);
+      const pr1 = new THREE.DirectionalLight(0xffa947, 2.2); pr1.position.set(-2.2, 2.2, -2.0); ps.add(pr1);
+      const pr2 = new THREE.DirectionalLight(0x7cb4f5, 1.8); pr2.position.set(2.2, 2.0, -1.8); ps.add(pr2);
+      ps.add(new THREE.HemisphereLight(0x556c91, 0x241914, 0.8));
+      const pc = new THREE.PerspectiveCamera(32, w / h, 0.1, 20);
+      const buf = new Uint8Array(w * h * 4), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const cx = cv.getContext('2d'), img = cx.createImageData(w, h), lut = new Uint8ClampedArray(256);
+      for (let i = 0; i < 256; i++) { const l = i / 255; lut[i] = Math.round((l <= 0.00313 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.25) - 0.055) * 255); }
+      for (const f of FIGHTERS) {
+        const rig = buildFighter(f, tex);
+        rig.root.rotation.y = 0.24; rig.torso.rotation.y = -0.14;
+        rig.armL.rotation.set(-0.48, 0.12, 0.26); rig.foreL.rotation.x = -0.95;
+        rig.armR.rotation.set(-0.42, -0.15, -0.26); rig.foreR.rotation.x = -1.05;
+        rig.shadow.visible = false; rig.bladeR.visible = f.id === 'kenji';
+        ps.add(rig.root);
+        const fy = 1.56 * f.scale;
+        pc.position.set(0.05, fy + 0.05, 1.88 * Math.max(0.96, f.scale * 0.96)); pc.lookAt(0, fy - 0.06, 0);
+        renderer.setRenderTarget(rt); renderer.clear(); renderer.render(ps, pc);
+        renderer.readRenderTargetPixels(rt, 0, 0, w, h, buf);
+        for (let y = 0; y < h; y++) {
+          const sr = (h - 1 - y) * w * 4, dr = y * w * 4;
+          for (let x = 0; x < w * 4; x += 4) {
+            img.data[dr + x] = lut[buf[sr + x]]; img.data[dr + x + 1] = lut[buf[sr + x + 1]];
+            img.data[dr + x + 2] = lut[buf[sr + x + 2]]; img.data[dr + x + 3] = 255;
+          }
+        }
+        cx.putImageData(img, 0, 0); portraits[f.id] = cv.toDataURL('image/jpeg', 0.88);
+        ps.remove(rig.root);
+      }
+      renderer.setRenderTarget(null); rt.dispose();
+    }
+    try { renderAllPortraits(); } catch {}
+
+    let p1, p2;
+    const held = new Set(), just = new Set(), sparks = [];
+    const sparkGeo = new THREE.SphereGeometry(0.045, 6, 6);
+    const spawnSparks = (pos, col, n = 14) => {
+      for (let i = 0; i < n; i++) {
+        const m = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: col }));
+        m.position.copy(pos);
+        scene.add(m); sparks.push({ m, vel: new THREE.Vector3((Math.random() - 0.5) * 9, Math.random() * 5 + 1, (Math.random() - 0.5) * 9), life: 0.35 });
+      }
+    };
+    const getF = (id) => FIGHTERS.find((x) => x.id === id) || FIGHTERS[0];
+    function makeEntity(f, isPlayer, x, yaw) {
+      const rig = buildFighter(f, tex); rig.bladeR.visible = mode.useWeapon;
+      rig.root.position.set(x, 0, 0); rig.root.rotation.y = yaw; scene.add(rig.root);
+      return { f, isPlayer, rig, pos: new THREE.Vector3(x, 0, 0), vel: new THREE.Vector3(), yaw, hp: f.hp, trail: f.hp, energy: 25, rounds: 0, act: 'idle', t: 0, dur: 0, hit: false, blockWin: 0 };
+    }
+    function spawnPair() {
+      if (p1) scene.remove(p1.rig.root); if (p2) scene.remove(p2.rig.root);
+      const others = FIGHTERS.filter((f) => f.id !== save.equippedFighter);
+      const enemy = bout === TOTAL_BOUTS ? getF('ryuji') : others[(bout * 2) % (others.length - 1)];
+      p1 = makeEntity(getF(save.equippedFighter), true, -2.2, Math.PI / 2);
+      p2 = makeEntity(enemy.id === save.equippedFighter ? getF('akira') : enemy, false, 2.2, -Math.PI / 2);
+    }
+    spawnPair();
+
+    function popDmg(worldPos, text, col) {
+      const v = worldPos.clone().project(camera), el = document.createElement('div'); el.className = 'pop';
+      el.style.left = `${Math.max(12, Math.min(88, (v.x * 0.5 + 0.5) * 100))}%`;
+      el.style.top = `${Math.max(18, Math.min(72, (-v.y * 0.5 + 0.5) * 100))}%`;
+      el.style.color = col; el.textContent = text;
+      document.getElementById('pop-layer').appendChild(el); setTimeout(() => el.remove(), 740);
+    }
+    function showCallout(main, sub = '', dur = 1.1) {
+      const c = document.getElementById('hud-callout');
+      document.getElementById('callout-main').textContent = main; document.getElementById('callout-sub').textContent = sub;
+      c.classList.remove('hidden'); setTimeout(() => c.classList.add('hidden'), dur * 1000);
+    }
+    function startMatch(m) { unlockAudio(); if (m) mode = m; bout = 1; startBout(); }
+    function startBout() { round = 1; spawnPair(); p1.rounds = 0; p2.rounds = 0; startRound(); }
+    function startRound() {
+      timer = 99; p1.pos.set(-2.3, 0, 0); p2.pos.set(2.3, 0, 0); p1.vel.set(0, 0, 0); p2.vel.set(0, 0, 0);
+      p1.hp = p1.trail = p1.f.hp; p2.hp = p2.trail = p2.f.hp; p1.act = p2.act = 'idle'; p1.t = p2.t = 0;
+      phase = 'intro'; phaseTimer = 1.25; showCallout(`ROUND ${round}`, mode.name.toUpperCase(), 1.0); playBell(0.95); syncUI();
+    }
+    function applyPose(e, dt) {
+      const r = e.rig, ph = Math.sin(elapsed * 4.5 + (e.isPlayer ? 0 : 1.7));
+      let aLX = -0.5 + ph * 0.05, aRX = -0.55 - ph * 0.05, fLX = -1.2, fRX = -1.15, tX = 0.08, tY = 0, lLX = 0, lRX = 0;
+      if (e.act === 'walk') { lLX = Math.sin(elapsed * 11) * 0.45; lRX = -lLX; }
+      else if (e.act === 'block') { aLX = -1.15; aRX = -1.15; fLX = -1.7; fRX = -1.7; tX = 0.16; }
+      else if (e.act === 'hit') { tX = -0.35; aLX = -0.2; aRX = -0.2; }
+      else if (e.act === 'ko') { r.body.rotation.x = -Math.PI * 0.48; r.body.position.y = 0.25; return; }
+      else if (e.act === 'victory') { aLX = -2.4; aRX = -2.4; fLX = -0.2; fRX = -0.2; }
+      else if (MOVE_SPECS[e.act]) {
+        const sp = MOVE_SPECS[e.act], p = e.t / sp.dur;
+        if (p < 0.35) { aRX = -0.2; fRX = -0.8; tY = -0.45; }
+        else { aRX = -1.45; fRX = -0.15; tY = 0.55; tX = 0.22; if (e.act === 'light_1') { aLX = -1.4; fLX = -0.15; } }
+      }
+      r.body.rotation.x = THREE.MathUtils.damp(r.body.rotation.x, 0, 10, dt);
+      r.body.position.y = THREE.MathUtils.damp(r.body.position.y, 0.96, 10, dt);
+      r.torso.rotation.x = THREE.MathUtils.damp(r.torso.rotation.x, tX, 14, dt);
+      r.torso.rotation.y = THREE.MathUtils.damp(r.torso.rotation.y, tY, 14, dt);
+      r.armL.rotation.x = THREE.MathUtils.damp(r.armL.rotation.x, aLX, 16, dt);
+      r.foreL.rotation.x = THREE.MathUtils.damp(r.foreL.rotation.x, fLX, 16, dt);
+      r.armR.rotation.x = THREE.MathUtils.damp(r.armR.rotation.x, aRX, 16, dt);
+      r.foreR.rotation.x = THREE.MathUtils.damp(r.foreR.rotation.x, fRX, 16, dt);
+      r.legL.rotation.x = THREE.MathUtils.damp(r.legL.rotation.x, lLX, 14, dt);
+      r.legR.rotation.x = THREE.MathUtils.damp(r.legR.rotation.x, lRX, 14, dt);
+    }
+
+    let aiCd = 0.6;
+    function startMove(att, mv) {
+      const sp = MOVE_SPECS[mv]; if (sp.cost > att.energy) return;
+      att.energy -= sp.cost; att.act = mv; att.t = 0; att.dur = sp.dur / (att.f.spd * mode.speed); att.hit = false;
+      const dx = (att.isPlayer ? p2 : p1).pos.x - att.pos.x, dz = (att.isPlayer ? p2 : p1).pos.z - att.pos.z, d = Math.hypot(dx, dz) || 1;
+      att.vel.x = (dx / d) * 4.5; att.vel.z = (dz / d) * 4.5;
+    }
+    function checkHit(att, def) {
+      const sp = MOVE_SPECS[att.act]; if (!sp || att.hit || def.act === 'ko') return;
+      const prog = att.t / att.dur; if (prog < 0.28 || prog > 0.68 || att.pos.distanceTo(def.pos) > sp.range * mode.range) return;
+      att.hit = true;
+      const mid = att.pos.clone().add(def.pos).multiplyScalar(0.5); mid.y += 1.25;
+      if (def.blockWin > 0) {
+        def.energy = Math.min(100, def.energy + 25); att.act = 'hit'; att.t = 0; att.dur = 0.5;
+        hitstop = 0.08; shake = 0.7; crowdEnergy = 1; spawnSparks(mid, 0xffe88c, 22); playClash();
+        popDmg(mid, mode.useWeapon ? 'CLASH!' : 'PARRY!', '#ffe27a'); return;
+      }
+      if (def.act === 'block') {
+        def.hp = Math.max(1, def.hp - Math.round(sp.dmg * 0.14)); spawnSparks(mid, 0xd9c29c, 8); popDmg(mid, 'BLOCK', '#b7dbe0'); return;
+      }
+      const dmg = Math.round(sp.dmg * att.f.dmg * mode.dmg); def.hp = Math.max(0, def.hp - dmg);
+      att.energy = Math.min(100, att.energy + sp.eng); def.energy = Math.min(100, def.energy + sp.eng * 0.45);
+      const push = def.pos.clone().sub(att.pos).normalize(); def.vel.set(push.x * sp.kb, sp.launch ? 4.8 : 0, push.z * sp.kb);
+      hitstop = def.hp <= 0 ? 0.14 : sp.hs; shake = Math.min(1, shake + sp.shake); crowdEnergy = Math.min(1, crowdEnergy + 0.5);
+      spawnSparks(mid, mode.useWeapon ? 0xfff0b8 : att.f.energy, 18); playHit(sp.dmg >= 170);
+      popDmg(mid, String(dmg), sp.dmg >= 200 ? '#ffd05c' : '#fff5e2');
+      if (def.hp <= 0) {
+        slowMo = 1.0; def.act = 'ko'; att.act = 'victory';
+        if (att.isPlayer) p1.rounds++; else p2.rounds++;
+        phase = 'round_end'; phaseTimer = 1.9; showCallout('KO', att.isPlayer ? 'ROUND WON' : 'ROUND LOST', 1.7); playBell(0.75);
+      } else { def.act = 'hit'; def.t = 0; def.dur = 0.28; }
+    }
+
+    let lastTs = performance.now();
+    function tick(now) {
+      requestAnimationFrame(tick);
+      let dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000)); lastTs = now;
+      if (phase === 'paused') { renderer.render(scene, camera); return; }
+      if (slowMo > 0) { slowMo -= dt; dt *= 0.3; }
+      elapsed += dt; crowdEnergy = THREE.MathUtils.damp(crowdEnergy, 0.22, 1.5, dt);
+      for (const c of crowd) c.grp.position.y = Math.abs(Math.sin(elapsed * (3 + crowdEnergy * 6) + c.phase)) * (0.04 + crowdEnergy * 0.28);
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i]; s.life -= dt; s.vel.y -= 18 * dt; s.m.position.addScaledVector(s.vel, dt);
+        if (s.life <= 0) { scene.remove(s.m); s.m.material.dispose(); sparks.splice(i, 1); }
+      }
+      if (shake > 0) shake = Math.max(0, shake - dt * 2.5);
+      if (hitstop > 0) { hitstop -= dt; renderer.render(scene, camera); return; }
+      if (phase === 'intro') { phaseTimer -= dt; if (phaseTimer <= 0) { phase = 'playing'; showCallout('FIGHT', '', 0.7); playBell(1.08); } }
+      else if (phase === 'round_end') {
+        phaseTimer -= dt;
+        if (phaseTimer <= 0) {
+          if (p1.rounds >= 2) { save.coins += MATCH_WIN_COINS; writeSave(save); phase = 'result'; showResult(true); }
+          else if (p2.rounds >= 2) { phase = 'result'; showResult(false); }
+          else { round++; startRound(); }
+        }
+      } else if (phase === 'playing') {
+        timer = Math.max(0, timer - dt);
+        if (timer <= 0) { if (p1.hp >= p2.hp) p1.rounds++; else p2.rounds++; phase = 'round_end'; phaseTimer = 1.6; showCallout('TIME', '', 1.2); }
+        if (['idle', 'walk', 'block'].includes(p1.act)) {
+          const mx = (held.has('KeyD') ? 1 : 0) - (held.has('KeyA') ? 1 : 0), mz = (held.has('KeyS') ? 1 : 0) - (held.has('KeyW') ? 1 : 0);
+          p1.vel.x = mx * 5.2 * p1.f.spd; p1.vel.z = mz * 4.2 * p1.f.spd; p1.act = (mx || mz) ? 'walk' : 'idle';
+          if (held.has('KeyL')) { p1.act = 'block'; if (just.has('KeyL')) p1.blockWin = 0.22; }
+          if (just.has('Space') && p1.pos.y <= 0.02) p1.vel.y = 8.4;
+          if (just.has('ShiftLeft')) { p1.vel.x = (mx || 1) * 12; p1.vel.z = mz * 8; }
+          if (just.has('KeyJ')) startMove(p1, 'light_1'); else if (just.has('KeyK')) startMove(p1, 'heavy'); else if (just.has('KeyI')) startMove(p1, 'special');
+        } else if (MOVE_SPECS[p1.act] && p1.act.startsWith('light_') && just.has('KeyJ') && p1.t / p1.dur > 0.48) {
+          startMove(p1, p1.act === 'light_1' ? 'light_2' : 'light_3');
+        }
+        aiCd -= dt;
+        const dist = p1.pos.distanceTo(p2.pos);
+        if (['idle', 'walk', 'block'].includes(p2.act) && aiCd <= 0) {
+          const toP1 = p1.pos.clone().sub(p2.pos).normalize();
+          if (dist > 2.55) { p2.vel.x = toP1.x * 4.2; p2.vel.z = toP1.z * 3.5; p2.act = 'walk'; }
+          else {
+            const r = Math.random();
+            if (r < 0.42) startMove(p2, 'light_1'); else if (r < 0.72) startMove(p2, 'heavy');
+            else if (r < 0.85 && p2.energy >= 50) startMove(p2, 'special'); else { p2.act = 'block'; p2.vel.set(0, 0, 0); }
+            aiCd = 0.42 + Math.random() * 0.45;
+          }
+        }
+        just.clear();
+        for (const e of [p1, p2]) {
+          e.t += dt; e.blockWin = Math.max(0, e.blockWin - dt);
+          if (e.dur > 0 && e.t >= e.dur && e.act !== 'ko' && e.act !== 'victory') { e.act = 'idle'; e.t = 0; e.dur = 0; }
+          e.energy = Math.min(100, e.energy + dt * 3); e.trail = THREE.MathUtils.damp(e.trail, e.hp, 4.5, dt);
+          e.vel.y -= 24 * dt; e.pos.addScaledVector(e.vel, dt);
+          if (e.pos.y < 0) { e.pos.y = 0; e.vel.y = 0; }
+          e.vel.x *= Math.max(0, 1 - dt * 6); e.vel.z *= Math.max(0, 1 - dt * 6);
+          const rr = Math.hypot(e.pos.x, e.pos.z);
+          if (rr > ARENA_RADIUS - 0.5) { e.pos.x *= (ARENA_RADIUS - 0.5) / rr; e.pos.z *= (ARENA_RADIUS - 0.5) / rr; }
+        }
+        const sep = p1.pos.distanceTo(p2.pos);
+        if (sep < 1.1) { const n = p2.pos.clone().sub(p1.pos).normalize(); p1.pos.addScaledVector(n, -(1.1 - sep) * 0.5); p2.pos.addScaledVector(n, (1.1 - sep) * 0.5); }
+        checkHit(p1, p2); checkHit(p2, p1);
+      }
+      p1.yaw = Math.atan2(p2.pos.x - p1.pos.x, p2.pos.z - p1.pos.z);
+      p2.yaw = Math.atan2(p1.pos.x - p2.pos.x, p1.pos.z - p2.pos.z);
+      for (const e of [p1, p2]) { e.rig.root.position.copy(e.pos); e.rig.root.rotation.y = e.yaw; e.rig.shadow.position.y = -e.pos.y + 0.022; applyPose(e, dt); }
+      const mid = p1.pos.clone().add(p2.pos).multiplyScalar(0.5), d = Math.max(2.2, p1.pos.distanceTo(p2.pos));
+      const sx = (Math.random() - 0.5) * shake * 0.35, sy = (Math.random() - 0.5) * shake * 0.35;
+      if (phase === 'title') { const a = Math.sin(elapsed * 0.25) * 0.32; camera.position.set(Math.sin(a) * 6.8, 2.35, Math.cos(a) * 6.8); camera.lookAt(0, 1.3, -0.3); }
+      else { camera.position.set(THREE.MathUtils.damp(camera.position.x, mid.x + sx, 6, dt), THREE.MathUtils.damp(camera.position.y, 2.25 + sy, 6, dt), THREE.MathUtils.damp(camera.position.z, mid.z + Math.min(10, 5.2 + d * 0.6), 6, dt)); camera.lookAt(mid.x, 1.18, mid.z); }
+      renderer.render(scene, camera);
+      if (phase !== 'title') updateHudDom();
+    }
+    requestAnimationFrame(tick);
+
+    const $ = (id) => document.getElementById(id);
+    const setPips = (id, n) => { $(id).innerHTML = `<span class="pip ${n >= 1 ? 'on' : ''}"></span><span class="pip ${n >= 2 ? 'on' : ''}"></span>`; };
+    function updateHudDom() {
+      $('hud-p1-name').textContent = p1.f.name; $('hud-p2-name').textContent = p2.f.name;
+      $('hud-p1-hp').textContent = Math.round(p1.hp); $('hud-p2-hp').textContent = Math.round(p2.hp);
+      $('hud-p1-fill').style.width = `${(p1.hp / p1.f.hp) * 100}%`; $('hud-p1-trail').style.width = `${(p1.trail / p1.f.hp) * 100}%`;
+      $('hud-p2-fill').style.width = `${(p2.hp / p2.f.hp) * 100}%`; $('hud-p2-trail').style.width = `${(p2.trail / p2.f.hp) * 100}%`;
+      $('hud-p1-en').style.width = `${p1.energy}%`; $('hud-p1-en').classList.toggle('ready', p1.energy >= 50);
+      $('hud-p2-en').style.width = `${p2.energy}%`; $('btn-spec').classList.toggle('ready', p1.energy >= 50);
+      $('hud-timer').textContent = String(Math.ceil(timer)).padStart(2, '0');
+      $('hud-round').textContent = `B${bout}/${TOTAL_BOUTS} · R${round}`;
+      $('hud-coins').textContent = `🪙 ${save.coins.toLocaleString()}`;
+      setPips('hud-p1-pips', p1.rounds); setPips('hud-p2-pips', p2.rounds);
+    }
+    function syncUI() {
+      const isTitle = phase === 'title';
+      $('screen-title').classList.toggle('hidden', !isTitle);
+      $('screen-hud').classList.toggle('hidden', isTitle);
+      $('controls-layer').classList.toggle('hidden', isTitle || (phase === 'paused' && !customizing));
+      $('modal-pause').classList.toggle('hidden', phase !== 'paused' || customizing);
+      $('ctrl-toolbar').classList.toggle('hidden', !customizing);
+      $('top-coins').textContent = save.coins.toLocaleString();
+      $('store-coins').textContent = save.coins.toLocaleString();
+      const eq = getF(save.equippedFighter);
+      $('top-fighter-name').textContent = eq.name;
+      if (portraits[eq.id]) $('top-fighter-img').src = portraits[eq.id];
+      $('btn-mute-title').textContent = save.muted ? '🔇' : '🔊';
+      $('btn-mute-hud').textContent = save.muted ? '🔇' : '🔊';
+      applyControlLayout();
+    }
+    function renderModes() {
+      $('modes-grid').innerHTML = MODES.map((m) => `
+        <div class="mode-card ${m.id === mode.id ? 'active' : ''}">
+          <div><span class="mode-badge" style="background:${m.color}">${m.badge}</span><h3>${m.name}</h3><p>${m.desc}</p></div>
+          <button class="btn-red" style="width:100%;padding:9px;font-size:12px;" data-fight="${m.id}">FIGHT NOW</button>
+        </div>`).join('');
+      $('modes-grid').querySelectorAll('[data-fight]').forEach((b) => b.onclick = () => {
+        mode = MODES.find((x) => x.id === b.dataset.fight); $('modal-modes').classList.add('hidden'); startMatch(mode);
+      });
+    }
+    function renderStore() {
+      const bars = (lbl, val) => `<div class="stat"><span style="width:24px">${lbl}</span><div class="stat-track">${Array.from({ length: 5 }, (_, i) => `<span class="stat-pip ${i < val ? 'on' : ''}"></span>`).join('')}</div></div>`;
+      $('store-grid').innerHTML = FIGHTERS.map((f, i) => {
+        const unl = save.unlockedFighters.includes(f.id), eq = unl && save.equippedFighter === f.id, aff = !unl && save.coins >= f.cost;
+        return `<button class="fighter-card ${eq ? 'equipped' : unl ? 'unlocked' : aff ? 'affordable locked' : 'locked'}" data-fid="${f.id}">
+          <div class="portrait-wrap">
+            <img src="${portraits[f.id] || ''}" alt="${f.name}" />
+            <span class="rank-tag">#${i + 1}</span>
+            ${eq ? '<span class="eq-tag">EQUIPPED</span>' : ''}
+            ${!unl ? `<div class="lock-row"><span class="padlock">&#128274;</span><span class="price-tag">&#129689; ${f.cost.toLocaleString()}</span></div>` : ''}
+          </div>
+          <div class="card-body">
+            <div>
+              <div class="card-name">${f.id === 'ryuji' ? 'Ryuji · Champion' : f.name}</div>
+              <div class="card-title">${f.title}</div>
+              <div style="margin-top:5px;display:flex;flex-direction:column;gap:2px;">${bars('PWR', f.pwr)}${bars('SPD', f.stSpd)}${bars('HP', f.stHp)}</div>
+            </div>
+            <div class="card-foot" style="color:${eq ? '#f4c663' : unl ? '#7fd6c8' : aff ? '#ffd56e' : '#a39278'}">${unl ? (eq ? 'READY IN RING' : 'TAP TO EQUIP') : (aff ? 'TAP TO UNLOCK' : 'LOCKED')}</div>
+          </div>
+        </button>`;
+      }).join('');
+      $('store-grid').querySelectorAll('[data-fid]').forEach((b) => b.onclick = () => {
+        const f = getF(b.dataset.fid);
+        if (save.unlockedFighters.includes(f.id)) {
+          save.equippedFighter = f.id; writeSave(save); spawnPair();
+          $('store-notice').textContent = `${f.name} equipped!`; $('store-notice').classList.remove('hidden');
+          renderStore(); syncUI();
+        } else if (save.coins >= f.cost) {
+          pendingUnlock = f; $('unlock-img').src = portraits[f.id] || '';
+          $('unlock-name').textContent = f.name; $('unlock-title').textContent = f.title;
+          $('unlock-price').textContent = `🪙 ${f.cost.toLocaleString()} Coins`; $('modal-unlock').classList.remove('hidden');
+        } else {
+          $('store-notice').textContent = `Locked · Earn ${(f.cost - save.coins).toLocaleString()} more coins to unlock ${f.name}`;
+          $('store-notice').classList.remove('hidden');
+        }
+      });
+    }
+    function showResult(won) {
+      $('res-sub').textContent = won ? `BOUT ${bout} CLEARED` : `BOUT ${bout} LOST`;
+      $('res-title').textContent = won ? (bout >= TOTAL_BOUTS ? 'CHAMPION' : 'VICTORY') : 'DEFEAT';
+      $('res-title').style.color = won ? '#f4c663' : '#ef6356';
+      $('res-coins').textContent = won ? `+${MATCH_WIN_COINS} Coins` : `Total: ${save.coins} Coins`;
+      $('res-primary').textContent = won && bout < TOTAL_BOUTS ? `NEXT BOUT (${bout + 1}/${TOTAL_BOUTS})` : won ? 'PLAY AGAIN' : 'REMATCH';
+      $('modal-result').classList.remove('hidden'); syncUI();
+    }
+    function applyControlLayout() {
+      document.querySelectorAll('.ctrl-wrap').forEach((el) => {
+        const p = ctrl.positions[el.dataset.ctrl];
+        el.style.left = `${p.x}%`; el.style.top = `${p.y}%`;
+        el.style.transform = `translate(-50%,-50%) scale(${ctrl.scale})`;
+        el.style.opacity = customizing ? '0.96' : String(ctrl.opacity);
+        el.classList.toggle('editing', customizing);
+      });
+      $('ctrl-scale').value = ctrl.scale; $('ctrl-opacity').value = ctrl.opacity;
+    }
+
+    let dragging = null;
+    document.querySelectorAll('.ctrl-wrap').forEach((el) => el.addEventListener('pointerdown', (e) => { if (!customizing) return; e.preventDefault(); dragging = el.dataset.ctrl; }));
+    window.addEventListener('pointermove', (e) => {
+      if (!customizing || !dragging) return;
+      ctrl.positions[dragging] = { x: Math.min(94, Math.max(6, (e.clientX / window.innerWidth) * 100)), y: Math.min(92, Math.max(18, (e.clientY / window.innerHeight) * 100)) };
+      applyControlLayout();
+    });
+    window.addEventListener('pointerup', () => dragging = null);
+    document.querySelectorAll('[data-key]').forEach((btn) => {
+      const k = btn.dataset.key;
+      const down = (e) => { if (customizing) return; e.preventDefault(); unlockAudio(); if (!held.has(k)) just.add(k); held.add(k); };
+      const up = () => held.delete(k);
+      btn.addEventListener('pointerdown', down); btn.addEventListener('pointerup', up); btn.addEventListener('pointerleave', up); btn.addEventListener('pointercancel', up);
+    });
+
+    $('btn-play-games').onclick = () => { renderModes(); $('modal-modes').classList.remove('hidden'); };
+    $('close-modes').onclick = () => $('modal-modes').classList.add('hidden');
+    $('btn-store').onclick = $('btn-top-fighter').onclick = () => { renderStore(); $('store-notice').classList.add('hidden'); $('modal-store').classList.remove('hidden'); };
+    $('close-store').onclick = () => $('modal-store').classList.add('hidden');
+    $('btn-about').onclick = () => $('modal-about').classList.remove('hidden');
+    $('close-about').onclick = () => $('modal-about').classList.add('hidden');
+    $('confirm-unlock').onclick = () => {
+      if (!pendingUnlock) return;
+      save.coins -= pendingUnlock.cost; save.unlockedFighters.push(pendingUnlock.id); save.equippedFighter = pendingUnlock.id;
+      writeSave(save); spawnPair(); $('modal-unlock').classList.add('hidden');
+      $('store-notice').textContent = `${pendingUnlock.name} unlocked & equipped!`; $('store-notice').classList.remove('hidden');
+      pendingUnlock = null; playBell(1.25); renderStore(); syncUI();
+    };
+    $('cancel-unlock').onclick = () => { pendingUnlock = null; $('modal-unlock').classList.add('hidden'); };
+    $('btn-pause').onclick = () => { if (phase === 'playing') { phase = 'paused'; $('pause-sub').textContent = `${mode.name} · Bout ${bout}/${TOTAL_BOUTS}`; syncUI(); } };
+    $('btn-resume').onclick = () => { phase = 'playing'; syncUI(); };
+    $('btn-customize').onclick = () => { customizing = true; syncUI(); };
+    $('ctrl-scale').oninput = (e) => { ctrl.scale = Number(e.target.value); applyControlLayout(); };
+    $('ctrl-opacity').oninput = (e) => { ctrl.opacity = Number(e.target.value); applyControlLayout(); };
+    $('ctrl-reset').onclick = () => { ctrl = structuredClone(DEFAULT_CTRL); writeCtrl(ctrl); applyControlLayout(); };
+    $('ctrl-save').onclick = () => { writeCtrl(ctrl); customizing = false; syncUI(); };
+    $('btn-restart').onclick = () => startBout();
+    $('btn-main-menu').onclick = $('res-menu').onclick = () => { phase = 'title'; $('modal-result').classList.add('hidden'); spawnPair(); syncUI(); };
+    $('res-store').onclick = () => { phase = 'title'; $('modal-result').classList.add('hidden'); renderStore(); $('modal-store').classList.remove('hidden'); syncUI(); };
+    $('res-primary').onclick = () => { $('modal-result').classList.add('hidden'); if (p1.rounds >= 2 && bout < TOTAL_BOUTS) { bout++; startBout(); } else if (p1.rounds >= 2) startMatch(mode); else startBout(); };
+    $('btn-mute-title').onclick = $('btn-mute-hud').onclick = () => { save.muted = !save.muted; writeSave(save); syncUI(); };
+    $('btn-landscape').onclick = async () => {
+      try { await document.documentElement.requestFullscreen?.(); await screen.orientation?.lock?.('landscape'); } catch {}
+      if (window.innerHeight > window.innerWidth) $('app').classList.toggle('force-landscape');
+      setTimeout(() => { const w = host.clientWidth || window.innerWidth, h = Math.max(1, host.clientHeight || window.innerHeight); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); }, 150);
+    };
+    window.addEventListener('keydown', (e) => {
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      unlockAudio(); if (!e.repeat && !held.has(e.code)) just.add(e.code); held.add(e.code);
+      if (e.code === 'Escape' && (phase === 'playing' || phase === 'paused')) { phase = phase === 'playing' ? 'paused' : 'playing'; syncUI(); }
+    });
+    window.addEventListener('keyup', (e) => held.delete(e.code));
+    window.addEventListener('resize', () => {
+      const w = host.clientWidth || window.innerWidth, h = Math.max(1, host.clientHeight || window.innerHeight);
+      camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h);
+    });
+    syncUI();
+  </script>
+</body>
+</html>

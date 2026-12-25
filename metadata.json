@@ -1,0 +1,6 @@
+{
+  "name": "MULTI STUDIO",
+  "description": "All-in-One AI Creation Platform to build playable games, functional web apps, interactive animations, and modern presentations in seconds. Developed by Prateek.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

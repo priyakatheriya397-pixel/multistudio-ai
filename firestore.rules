@@ -1,0 +1,128 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function validFighterIds() {
+      return ['kaze', 'akira', 'gorin', 'raiden', 'viktor', 'sora', 'dante', 'kenji', 'marcus', 'ryuji'];
+    }
+
+    // Validation Blueprint for PlayerProfile (called on BOTH create and update)
+    function isValidPlayerProfile(data) {
+      return data.keys().hasAll([
+        'userId',
+        'coins',
+        'unlockedFighters',
+        'equippedFighter',
+        'bestStreak',
+        'bestCombo',
+        'totalWins',
+        'muted',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'userId',
+        'displayName',
+        'coins',
+        'unlockedFighters',
+        'equippedFighter',
+        'bestStreak',
+        'bestCombo',
+        'totalWins',
+        'muted',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.userId is string
+      && isValidId(data.userId)
+      && data.userId == request.auth.uid
+      && (!('displayName' in data) || (data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 64))
+      && data.coins is number && data.coins >= 0 && data.coins <= 10000000
+      && data.unlockedFighters is list
+      && data.unlockedFighters.size() >= 1
+      && data.unlockedFighters.size() <= 10
+      && data.unlockedFighters[0] is string
+      && data.unlockedFighters.hasOnly(validFighterIds())
+      && data.equippedFighter is string
+      && data.equippedFighter.size() <= 16
+      && data.equippedFighter in validFighterIds()
+      && data.equippedFighter in data.unlockedFighters
+      && data.bestStreak is number && data.bestStreak >= 0 && data.bestStreak <= 100000
+      && data.bestCombo is number && data.bestCombo >= 0 && data.bestCombo <= 1000
+      && data.totalWins is number && data.totalWins >= 0 && data.totalWins <= 1000000
+      && data.muted is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // --- Players Collection (Strict Owner-Only Isolation) ---
+    // Supports both Google sign-in and anonymous Guest accounts as requested.
+    match /players/{userId} {
+      // No list scraping allowed
+      allow list: if false;
+
+      // Single-document read restricted strictly to the owning authenticated user
+      allow get: if isValidId(userId) && isOwner(userId);
+
+      // Create: auth -> path/schema -> server timestamps -> ownership
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidPlayerProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Update: validation helper wraps entire update block; named action allowlist + immutable fields
+      allow update: if isSignedIn()
+        && isValidPlayerProfile(incoming())
+        && isValidId(userId)
+        && isOwner(userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Sync player progression & settings
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'coins',
+            'unlockedFighters',
+            'equippedFighter',
+            'bestStreak',
+            'bestCombo',
+            'totalWins',
+            'muted',
+            'updatedAt'
+          ])
+        );
+
+      // Delete disabled from client SDK to preserve progression integrity
+      allow delete: if false;
+    }
+  }
+}

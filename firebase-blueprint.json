@@ -1,0 +1,95 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Authenticated player's Iron Bell game progression and unlocked fighter roster.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning player.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display name shown locally.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "coins": {
+          "type": "number",
+          "description": "Current coin balance earned from matches."
+        },
+        "unlockedFighters": {
+          "type": "array",
+          "description": "Bounded list of unlocked fighter IDs (max 10)."
+        },
+        "equippedFighter": {
+          "type": "string",
+          "description": "Currently selected fighter ID.",
+          "enum": [
+            "kaze",
+            "akira",
+            "gorin",
+            "raiden",
+            "viktor",
+            "sora",
+            "dante",
+            "kenji",
+            "marcus",
+            "ryuji"
+          ],
+          "maxLength": 16
+        },
+        "bestStreak": {
+          "type": "number",
+          "description": "Highest tournament win streak."
+        },
+        "bestCombo": {
+          "type": "number",
+          "description": "Highest hit combo count."
+        },
+        "totalWins": {
+          "type": "number",
+          "description": "Total match victories."
+        },
+        "muted": {
+          "type": "boolean",
+          "description": "Audio mute preference."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "coins",
+        "unlockedFighters",
+        "equippedFighter",
+        "bestStreak",
+        "bestCombo",
+        "totalWins",
+        "muted",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/players/{userId}": {
+      "schema": {
+        "$ref": "#/entities/PlayerProfile"
+      },
+      "description": "Private player progression document readable and writable only by its authenticated owner."
+    }
+  }
+}

@@ -1,0 +1,549 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Eye, Heart, Lock, ShieldCheck, Users, X } from 'lucide-react';
+import { playTapSound } from '../../studio/uiSounds';
+
+const COUNTER_BASE = 'https://api.counterapi.dev/v1/multistudio-prateek';
+const VISITED_KEY = 'multistudio_visited';
+const LIKED_KEY = 'multistudio_liked';
+const CACHE_KEY = 'multistudio_stats_cache_v1';
+const ACTIVITY_CACHE_KEY = 'multistudio_activity_log_v1';
+
+interface StatsState {
+  views: number;
+  visitors: number;
+  likes: number;
+}
+
+interface ActivityEntry {
+  id: string;
+  action: 'view' | 'visit' | 'like';
+  name: string;
+  device: string;
+  createdAt: string;
+}
+
+function detectDeviceSummary(): string {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const os = /Android/i.test(ua)
+    ? 'Android'
+    : /iPhone|iPad|iPod/i.test(ua)
+    ? 'iPhone / iPad'
+    : /Windows/i.test(ua)
+    ? 'Windows'
+    : /Mac OS X/i.test(ua)
+    ? 'macOS'
+    : /Linux/i.test(ua)
+    ? 'Linux'
+    : 'Device';
+  const browser = /Edg\//i.test(ua)
+    ? 'Edge'
+    : /Chrome\//i.test(ua)
+    ? 'Chrome'
+    : /Firefox\//i.test(ua)
+    ? 'Firefox'
+    : /Safari\//i.test(ua)
+    ? 'Safari'
+    : 'Browser';
+  return `${os} · ${browser}`;
+}
+
+function loadCachedStats(): StatsState {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        views: typeof parsed.views === 'number' && parsed.views >= 0 ? parsed.views : 0,
+        visitors: typeof parsed.visitors === 'number' && parsed.visitors >= 0 ? parsed.visitors : 0,
+        likes: typeof parsed.likes === 'number' && parsed.likes >= 0 ? parsed.likes : 0,
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { views: 0, visitors: 0, likes: 0 };
+}
+
+function saveCachedStats(stats: StatsState): void {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(stats));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function loadLocalActivity(): ActivityEntry[] {
+  try {
+    const raw = localStorage.getItem(ACTIVITY_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed as ActivityEntry[];
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+function appendLocalActivity(entry: ActivityEntry): void {
+  try {
+    const current = loadLocalActivity();
+    localStorage.setItem(ACTIVITY_CACHE_KEY, JSON.stringify([entry, ...current].slice(0, 150)));
+  } catch {
+    // ignore
+  }
+}
+
+async function logActivity(action: 'view' | 'visit' | 'like', name = 'Visitor'): Promise<void> {
+  const entry: ActivityEntry = {
+    id: `act_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    action,
+    name: name.trim() || 'Visitor',
+    device: detectDeviceSummary(),
+    createdAt: new Date().toISOString(),
+  };
+  appendLocalActivity(entry);
+  try {
+    await fetch('/api/stats/activity', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(entry),
+    });
+  } catch {
+    // keep local log fallback
+  }
+}
+
+async function fetchCounterCount(path: string): Promise<number | null> {
+  try {
+    const res = await fetch(`${COUNTER_BASE}/${path}`, {
+      method: 'GET',
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const val =
+      typeof data?.count === 'number'
+        ? data.count
+        : typeof data?.value === 'number'
+        ? data.value
+        : null;
+    return val !== null && Number.isFinite(val) ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+function formatStat(num: number): string {
+  return num.toLocaleString();
+}
+
+export const CommunityStatsBar: React.FC = () => {
+  const [stats, setStats] = useState<StatsState>(() => loadCachedStats());
+  const [liked, setLiked] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(LIKED_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [likeBusy, setLikeBusy] = useState(false);
+  const [pulseHeart, setPulseHeart] = useState(false);
+
+  // Optional display name prompt when clicking Like
+  const [likePromptOpen, setLikePromptOpen] = useState(false);
+  const [likerName, setLikerName] = useState('');
+
+  // Discreet Admin-Only PIN Gate & Log Modal
+  const [pinDialogOpen, setPinDialogOpen] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState(false);
+  const [adminLogOpen, setAdminLogOpen] = useState(false);
+  const [activityLog, setActivityLog] = useState<ActivityEntry[]>([]);
+
+  const fetchedRef = useRef(false);
+
+  useEffect(() => {
+    if (fetchedRef.current) return;
+    fetchedRef.current = true;
+
+    let cancelled = false;
+
+    const syncStats = async () => {
+      const cached = loadCachedStats();
+      let isNewVisitor = true;
+      try {
+        isNewVisitor = localStorage.getItem(VISITED_KEY) !== 'true';
+        if (isNewVisitor) localStorage.setItem(VISITED_KEY, 'true');
+      } catch {
+        // ignore storage errors
+      }
+
+      void logActivity(isNewVisitor ? 'visit' : 'view', 'Visitor');
+
+      const [viewsVal, visitorsVal, likesVal] = await Promise.all([
+        fetchCounterCount('views/up'),
+        fetchCounterCount(isNewVisitor ? 'visitors/up' : 'visitors'),
+        fetchCounterCount('likes'),
+      ]);
+
+      if (cancelled) return;
+
+      const next: StatsState = {
+        views: viewsVal ?? cached.views + 1,
+        visitors: visitorsVal ?? (isNewVisitor ? cached.visitors + 1 : Math.max(1, cached.visitors)),
+        likes: likesVal ?? cached.likes,
+      };
+
+      setStats(next);
+      saveCachedStats(next);
+    };
+
+    void syncStats();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const submitLike = async (displayName: string) => {
+    setLikePromptOpen(false);
+    if (likeBusy || liked) return;
+
+    setLikeBusy(true);
+    setLiked(true);
+    setPulseHeart(true);
+    window.setTimeout(() => setPulseHeart(false), 380);
+    try {
+      localStorage.setItem(LIKED_KEY, 'true');
+    } catch {
+      // ignore
+    }
+
+    const optimisticStats = { ...stats, likes: stats.likes + 1 };
+    setStats(optimisticStats);
+    saveCachedStats(optimisticStats);
+
+    void logActivity('like', displayName.trim() || 'Anonymous');
+
+    const serverLikes = await fetchCounterCount('likes/up');
+    if (serverLikes !== null) {
+      setStats((prev) => {
+        const updated = { ...prev, likes: serverLikes };
+        saveCachedStats(updated);
+        return updated;
+      });
+    }
+    setLikerName('');
+    setLikeBusy(false);
+  };
+
+  const handleLikeClick = () => {
+    playTapSound();
+    if (liked) {
+      setPulseHeart(true);
+      window.setTimeout(() => setPulseHeart(false), 320);
+      return;
+    }
+    setLikePromptOpen(true);
+  };
+
+  const handleOpenAdminGate = () => {
+    setPinInput('');
+    setPinError(false);
+    setPinDialogOpen(true);
+  };
+
+  const handleVerifyPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = pinInput.trim();
+    if (!cleaned) return;
+
+    try {
+      const res = await fetch(`/api/stats/activity?pin=${encodeURIComponent(cleaned)}`);
+      if (!res.ok) {
+        setPinError(true);
+        return;
+      }
+      const data = await res.json();
+      const serverEntries = Array.isArray(data?.entries) ? (data.entries as ActivityEntry[]) : [];
+      const localEntries = loadLocalActivity();
+      const mergedMap = new Map<string, ActivityEntry>();
+      [...serverEntries, ...localEntries].forEach((entry) => mergedMap.set(entry.id, entry));
+      const merged = Array.from(mergedMap.values()).sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+      setActivityLog(merged);
+      setPinDialogOpen(false);
+      setPinInput('');
+      setPinError(false);
+      setAdminLogOpen(true);
+    } catch {
+      setPinError(true);
+    }
+  };
+
+  return (
+    <>
+      <div className="relative z-10 w-full px-4 pb-5 pt-6 flex justify-center">
+        <div
+          role="region"
+          aria-label="Global Live Community Stats"
+          className="inline-flex flex-wrap items-center justify-center gap-3 sm:gap-5 px-4 sm:px-5 py-2.5 rounded-2xl bg-white/80 dark:bg-[#0b1222]/78 backdrop-blur-md border border-slate-200/90 dark:border-cyan-400/22 shadow-[0_10px_32px_rgba(15,23,42,0.08)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.45)]"
+        >
+          <button
+            type="button"
+            onClick={handleOpenAdminGate}
+            className="inline-flex items-center gap-1.5 text-[12.5px] sm:text-[13px] font-medium text-slate-700 dark:text-slate-200 cursor-default bg-transparent border-0 p-0"
+          >
+            <Eye size={14} className="text-cyan-600 dark:text-cyan-300 shrink-0" />
+            <span className="text-slate-500 dark:text-slate-400">Views</span>
+            <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
+              {formatStat(stats.views)}
+            </span>
+          </button>
+
+          <span aria-hidden="true" className="hidden sm:block h-4 w-px bg-slate-200 dark:bg-slate-700/80" />
+
+          <button
+            type="button"
+            onClick={handleOpenAdminGate}
+            className="inline-flex items-center gap-1.5 text-[12.5px] sm:text-[13px] font-medium text-slate-700 dark:text-slate-200 cursor-default bg-transparent border-0 p-0"
+          >
+            <Users size={14} className="text-violet-600 dark:text-violet-300 shrink-0" />
+            <span className="text-slate-500 dark:text-slate-400">Visitors</span>
+            <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
+              {formatStat(stats.visitors)}
+            </span>
+          </button>
+
+          <span aria-hidden="true" className="hidden sm:block h-4 w-px bg-slate-200 dark:bg-slate-700/80" />
+
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleLikeClick}
+              disabled={likeBusy}
+              aria-pressed={liked}
+              aria-label={liked ? 'Liked MULTI STUDIO' : 'Like MULTI STUDIO'}
+              className={`group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-[12.5px] sm:text-[13px] font-bold transition-all cursor-pointer select-none ${
+                liked
+                  ? 'bg-gradient-to-r from-rose-500/20 via-red-500/18 to-amber-400/22 border border-rose-400/70 text-rose-600 dark:text-amber-300 shadow-[0_0_22px_rgba(244,63,94,0.38),0_0_10px_rgba(251,191,36,0.28)]'
+                  : 'bg-slate-100/90 dark:bg-slate-800/80 border border-slate-300/80 dark:border-slate-600/80 text-slate-700 dark:text-slate-200 hover:border-rose-400/70 hover:text-rose-500 dark:hover:text-rose-300 hover:shadow-[0_0_18px_rgba(244,63,94,0.25)]'
+              } ${pulseHeart ? 'scale-105' : 'scale-100'}`}
+            >
+              <Heart
+                size={14}
+                className={`transition-transform duration-200 ${
+                  liked
+                    ? 'text-rose-500 fill-rose-500 drop-shadow-[0_0_8px_rgba(244,63,94,0.75)]'
+                    : 'text-rose-500 group-hover:scale-110'
+                }`}
+              />
+              <span>{liked ? 'Liked' : 'Like'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenAdminGate}
+              className="font-mono font-bold tabular-nums px-2 py-1 rounded-md bg-white/75 dark:bg-black/30 text-slate-900 dark:text-white text-[12px] cursor-default border-0"
+            >
+              {formatStat(stats.likes)}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Optional Display Name Prompt on Like */}
+      {likePromptOpen && (
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Send a Like"
+          onClick={() => setLikePromptOpen(false)}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitLike(likerName);
+            }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-xs rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 space-y-3.5 text-slate-900 animate-ms-modal-in"
+          >
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 font-display font-bold text-[15.5px]">
+                <Heart size={16} className="text-rose-500 fill-rose-500" />
+                Love MULTI STUDIO?
+              </span>
+              <button
+                type="button"
+                onClick={() => setLikePromptOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <input
+              type="text"
+              value={likerName}
+              onChange={(e) => setLikerName(e.target.value)}
+              placeholder="Your name (optional)"
+              maxLength={40}
+              className="w-full rounded-xl bg-slate-50 border border-slate-200 focus:border-rose-400 px-3.5 py-2 text-[13.5px] outline-none"
+            />
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => void submitLike('')}
+                className="px-3.5 py-2 rounded-xl text-[12.5px] font-semibold text-slate-500 hover:bg-slate-100 cursor-pointer"
+              >
+                Skip
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12.5px] font-bold text-white bg-gradient-to-r from-rose-500 to-amber-500 hover:brightness-105 cursor-pointer"
+              >
+                <Heart size={13} className="fill-white" />
+                <span>Like</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Discreet Passcode Gate (no hint or private data visible before PIN verification) */}
+      {pinDialogOpen && (
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Passcode"
+          onClick={() => setPinDialogOpen(false)}
+        >
+          <form
+            onSubmit={(e) => void handleVerifyPin(e)}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[270px] rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 space-y-3 text-slate-900 animate-ms-modal-in"
+          >
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-slate-800">
+                <Lock size={14} className="text-slate-500" />
+                Enter PIN
+              </span>
+              <button
+                type="button"
+                onClick={() => setPinDialogOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <input
+              type="password"
+              inputMode="numeric"
+              autoFocus
+              value={pinInput}
+              onChange={(e) => {
+                setPinInput(e.target.value);
+                if (pinError) setPinError(false);
+              }}
+              placeholder="••••"
+              className="w-full text-center tracking-[0.35em] font-mono text-[16px] rounded-xl bg-slate-50 border border-slate-200 focus:border-blue-500 px-3 py-2 outline-none"
+            />
+            {pinError && (
+              <p className="text-[11.5px] text-rose-600 text-center">Invalid PIN</p>
+            )}
+            <button
+              type="submit"
+              className="w-full py-2 rounded-xl text-[13px] font-bold bg-slate-900 text-white hover:bg-slate-800 cursor-pointer"
+            >
+              Unlock
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Private Admin Visitor & Liker Log Modal (Unlocked ONLY with verified PIN) */}
+      {adminLogOpen && (
+        <div
+          className="fixed inset-0 z-[98] flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Admin Visitor & Liker Log"
+          onClick={() => setAdminLogOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl max-h-[82vh] flex flex-col rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden text-slate-900 animate-ms-modal-in"
+          >
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <ShieldCheck size={19} className="text-emerald-600" />
+                <h2 className="font-display text-lg font-bold text-slate-900">
+                  Admin Visitor &amp; Liker Log
+                </h2>
+                <span className="text-[12px] font-semibold text-slate-400 tabular-nums">
+                  ({activityLog.length})
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdminLogOpen(false)}
+                aria-label="Close Admin Log"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 studio-scroll">
+              {activityLog.length === 0 ? (
+                <div className="py-12 text-center text-[13.5px] text-slate-500">
+                  No visitor or liker activity recorded yet.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-[12.5px]">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-slate-500 text-[11px] uppercase tracking-wider">
+                        <th className="py-2 pr-3 font-semibold">Name / Device</th>
+                        <th className="py-2 px-3 font-semibold">Action</th>
+                        <th className="py-2 pl-3 font-semibold text-right">Date &amp; Time</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {activityLog.map((entry) => (
+                        <tr key={entry.id} className="hover:bg-slate-50">
+                          <td className="py-2.5 pr-3">
+                            <div className="font-semibold text-slate-900">{entry.name}</div>
+                            <div className="text-[11px] text-slate-500">{entry.device}</div>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold capitalize border ${
+                                entry.action === 'like'
+                                  ? 'bg-rose-50 border-rose-200 text-rose-600'
+                                  : entry.action === 'visit'
+                                  ? 'bg-violet-50 border-violet-200 text-violet-700'
+                                  : 'bg-sky-50 border-sky-200 text-sky-700'
+                              }`}
+                            >
+                              {entry.action}
+                            </span>
+                          </td>
+                          <td className="py-2.5 pl-3 text-right text-slate-500 tabular-nums whitespace-nowrap">
+                            {new Date(entry.createdAt).toLocaleString()}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
