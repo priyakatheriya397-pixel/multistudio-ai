@@ -235,13 +235,294 @@
   padding-inline: 0.08em;
 }
 
+/* ===== Ambient Accent Gem Themes ===== */
+:root,
+[data-accent="emerald-gold"] {
+  --ms-accent-1: #10b981;
+  --ms-accent-2: #eab308;
+  --ms-accent-3: #2dd4bf;
+  --ms-accent-1-rgb: 16, 185, 129;
+  --ms-accent-2-rgb: 234, 179, 8;
+  --ms-accent-3-rgb: 45, 212, 191;
+}
+
+[data-accent="cyber-cyan"] {
+  --ms-accent-1: #06b6d4;
+  --ms-accent-2: #3b82f6;
+  --ms-accent-3: #22d3ee;
+  --ms-accent-1-rgb: 6, 182, 212;
+  --ms-accent-2-rgb: 59, 130, 246;
+  --ms-accent-3-rgb: 34, 211, 238;
+}
+
+[data-accent="royal-violet"] {
+  --ms-accent-1: #8b5cf6;
+  --ms-accent-2: #f59e0b;
+  --ms-accent-3: #d946ef;
+  --ms-accent-1-rgb: 139, 92, 246;
+  --ms-accent-2-rgb: 245, 158, 11;
+  --ms-accent-3-rgb: 217, 70, 239;
+}
+
+/* ===== Rotating Laser Aurora Border ===== */
+@property --ms-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes ms-laser-spin {
+  to {
+    --ms-angle: 360deg;
+  }
+}
+
+.ms-laser-border {
+  position: relative;
+  isolation: isolate;
+}
+
+.ms-laser-border::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(
+    from var(--ms-angle),
+    transparent 0deg,
+    rgba(var(--ms-accent-1-rgb), 0.72) 55deg,
+    rgba(var(--ms-accent-3-rgb), 0.8) 100deg,
+    rgba(var(--ms-accent-2-rgb), 0.72) 145deg,
+    transparent 210deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: ms-laser-spin 5.5s linear infinite;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.78;
+  transition: opacity 220ms ease;
+}
+
+.ms-laser-border:hover::before {
+  opacity: 1;
+}
+
+/* ===== Liquid Glassmorphism ===== */
+.ms-liquid-glass {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.82),
+    rgba(241, 247, 255, 0.62)
+  );
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  box-shadow:
+    0 20px 56px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.dark .ms-liquid-glass {
+  background: linear-gradient(
+    145deg,
+    rgba(13, 20, 36, 0.78),
+    rgba(7, 11, 22, 0.66)
+  );
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 24px 68px rgba(0, 0, 0, 0.54),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 0 0 1px rgba(var(--ms-accent-1-rgb), 0.06);
+}
+
+/* ===== 3D Hover Tilt Card ===== */
+.ms-tilt-card {
+  transform-style: preserve-3d;
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms ease,
+    border-color 220ms ease;
+}
+
+.ms-tilt-card:hover {
+  transform: perspective(900px) rotateX(2.4deg) rotateY(-2.4deg) translateY(-4px);
+  box-shadow:
+    0 20px 44px rgba(0, 0, 0, 0.24),
+    0 0 28px rgba(var(--ms-accent-1-rgb), 0.22);
+}
+
+/* ===== Periodic Diamond Shimmer Sweep ===== */
+@keyframes ms-diamond-sweep {
+  0% {
+    transform: translateX(-160%) skewX(-24deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.72;
+  }
+  34% {
+    transform: translateX(260%) skewX(-24deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(260%) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+.ms-diamond-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.ms-diamond-shimmer::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 42%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.58) 50%,
+    transparent 100%
+  );
+  transform: translateX(-160%) skewX(-24deg);
+  animation: ms-diamond-sweep 4.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* ===== Holographic Aurora Wave ===== */
+@keyframes ms-aurora-drift {
+  0%, 100% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(4%, 3%, 0) scale(1.06);
+    opacity: 0.85;
+  }
+}
+
+.ms-aurora-wave {
+  background:
+    radial-gradient(ellipse 46% 36% at 18% 20%, rgba(var(--ms-accent-1-rgb), 0.16), transparent 70%),
+    radial-gradient(ellipse 44% 34% at 82% 24%, rgba(var(--ms-accent-3-rgb), 0.14), transparent 72%),
+    radial-gradient(ellipse 52% 38% at 52% 88%, rgba(var(--ms-accent-2-rgb), 0.12), transparent 72%);
+  animation: ms-aurora-drift 14s ease-in-out infinite;
+}
+
+/* ===== Luminous Touch / Click Ripple ===== */
+@keyframes ms-ripple-burst {
+  0% {
+    transform: translate(-50%, -50%) scale(0.18);
+    opacity: 0.78;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.8);
+    opacity: 0;
+  }
+}
+
+.ms-touch-ripple {
+  position: fixed;
+  width: 46px;
+  height: 46px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(var(--ms-accent-1-rgb), 0.82);
+  background: radial-gradient(
+    circle,
+    rgba(var(--ms-accent-3-rgb), 0.32) 0%,
+    rgba(var(--ms-accent-2-rgb), 0.12) 48%,
+    transparent 74%
+  );
+  box-shadow: 0 0 18px rgba(var(--ms-accent-1-rgb), 0.45);
+  pointer-events: none;
+  z-index: 9999;
+  animation: ms-ripple-burst 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* ===== Neural Pulse Wave Loader Bars ===== */
+@keyframes ms-neural-wave {
+  0%, 100% {
+    transform: scaleY(0.32);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.ms-neural-bar {
+  transform-origin: center;
+  animation: ms-neural-wave 1.05s ease-in-out infinite;
+}
+
+/* ===== 3D Holographic Founder Seal ===== */
+@keyframes ms-seal-shimmer {
+  0% {
+    background-position: -180% 50%;
+  }
+  100% {
+    background-position: 180% 50%;
+  }
+}
+
+.ms-founder-seal {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    115deg,
+    rgba(16, 185, 129, 0.14) 0%,
+    rgba(45, 212, 191, 0.22) 28%,
+    rgba(250, 204, 21, 0.26) 50%,
+    rgba(167, 139, 250, 0.22) 72%,
+    rgba(16, 185, 129, 0.14) 100%
+  );
+  background-size: 260% 100%;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 8px 24px rgba(var(--ms-accent-1-rgb), 0.16);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease;
+}
+
+.ms-founder-seal:hover,
+.ms-founder-seal:active {
+  animation: ms-seal-shimmer 2.1s linear infinite;
+  transform: perspective(600px) rotateX(6deg) translateY(-1px) scale(1.03);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 12px 30px rgba(var(--ms-accent-1-rgb), 0.28),
+    0 0 18px rgba(var(--ms-accent-2-rgb), 0.22);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-ms-modal-in,
   .animate-ms-shimmer,
   .animate-ms-typing-dot,
   .animate-ms-aurora-sweep,
   .animate-ms-card-materialize,
-  .animate-ms-dance-m {
+  .animate-ms-dance-m,
+  .ms-laser-border::before,
+  .ms-diamond-shimmer::after,
+  .ms-aurora-wave,
+  .ms-touch-ripple,
+  .ms-neural-bar,
+  .ms-founder-seal {
     animation: none !important;
+  }
+  .ms-tilt-card:hover {
+    transform: none !important;
   }
 }

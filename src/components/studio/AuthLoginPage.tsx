@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, User as UserIcon } from 'lucide-react';
 import { useStudioAuth } from './AuthContext';
 import { BrandEmblem } from './BrandEmblem';
+import { CosmicFXLayer } from './CosmicFXLayer';
 
 interface AuthLoginPageProps {
   onAuthenticated: () => void;
@@ -123,8 +124,9 @@ export const AuthLoginPage: React.FC<AuthLoginPageProps> = ({ onAuthenticated })
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_22%_18%,rgba(16,185,129,0.16),transparent_42%),radial-gradient(circle_at_78%_82%,rgba(234,179,8,0.13),transparent_44%),radial-gradient(circle_at_50%_48%,rgba(15,23,42,0.2),#05080f_78%)]"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_22%_18%,rgba(var(--ms-accent-1-rgb),0.16),transparent_42%),radial-gradient(circle_at_78%_82%,rgba(var(--ms-accent-2-rgb),0.13),transparent_44%),radial-gradient(circle_at_50%_48%,rgba(15,23,42,0.2),#05080f_78%)]"
       />
+      <CosmicFXLayer />
 
       <div className="relative z-10 w-full max-w-[440px] my-auto">
         {/* Brand Wordmark Header */}
@@ -150,7 +152,7 @@ export const AuthLoginPage: React.FC<AuthLoginPageProps> = ({ onAuthenticated })
         </div>
 
         {/* Luxury Glass Auth Card */}
-        <div className="rounded-3xl bg-[#0b101d]/86 backdrop-blur-2xl border border-white/10 shadow-[0_32px_90px_rgba(0,0,0,0.72),0_0_0_1px_rgba(255,255,255,0.03)] p-6 sm:p-8">
+        <div className="ms-liquid-glass ms-laser-border rounded-3xl p-6 sm:p-8">
           <div className="mb-6">
             <h1 className="font-display text-[24px] sm:text-[26px] font-bold tracking-[-0.025em] text-white leading-tight">
               {tab === 'signin' ? 'Welcome back' : 'Create your account'}
@@ -324,7 +326,7 @@ export const AuthLoginPage: React.FC<AuthLoginPageProps> = ({ onAuthenticated })
             <button
               type="submit"
               disabled={busy !== null}
-              className="w-full min-h-[48px] mt-1 py-3 px-5 rounded-xl bg-[linear-gradient(135deg,#10b981,#eab308)] hover:brightness-110 text-[#04110b] font-display font-bold text-[15px] flex items-center justify-center gap-2 shadow-[0_12px_32px_rgba(16,185,129,0.28)] transition-all duration-150 cursor-pointer disabled:opacity-60"
+              className="ms-diamond-shimmer w-full min-h-[48px] mt-1 py-3 px-5 rounded-xl bg-[linear-gradient(135deg,#10b981,#eab308)] hover:brightness-110 text-[#04110b] font-display font-bold text-[15px] flex items-center justify-center gap-2 shadow-[0_12px_32px_rgba(16,185,129,0.28)] transition-all duration-150 cursor-pointer disabled:opacity-60"
             >
               {busy === 'email' ? (
                 <Loader2 size={17} className="animate-spin" />

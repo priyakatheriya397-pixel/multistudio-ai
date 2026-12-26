@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Sparkles } from 'lucide-react';
 import { CreationMode } from './studio/types';
 import { ActivePage, StudioNavbar } from './components/studio/StudioNavbar';
 import { HeroSection } from './components/studio/HeroSection';
@@ -18,6 +18,7 @@ import { BrandEmblem } from './components/studio/BrandEmblem';
 import { SpaceBot } from './components/studio/SpaceBot';
 import { PageAmbientBackground } from './components/studio/PageAmbientBackground';
 import { IntroSplashScreen } from './components/studio/IntroSplashScreen';
+import { CosmicFXLayer } from './components/studio/CosmicFXLayer';
 import { playTapSound, playWhooshSound, primeUiAudio, setAmbientAllowed } from './studio/uiSounds';
 import { decodePlayableHtml } from './studio/publishedStore';
 
@@ -189,6 +190,7 @@ const StudioAppContent: React.FC = () => {
   return (
     <div className="relative min-h-screen bg-[#f4f7fb] dark:bg-[#060911] text-slate-900 dark:text-[#f4f7fb] flex flex-col transition-colors duration-200">
       <PageAmbientBackground activePage={activePage} />
+      <CosmicFXLayer />
 
       <div className="relative z-10 flex flex-col min-h-screen">
         {!isFullScreenEditor && (
@@ -205,6 +207,7 @@ const StudioAppContent: React.FC = () => {
             <HeroSection
               theme={theme}
               onGetStarted={() => navigateToPage('create-hub')}
+              onQuickStartPrompt={(prompt) => handleHeroPromptSubmit(prompt, null)}
             />
           )}
 
@@ -271,13 +274,12 @@ const StudioAppContent: React.FC = () => {
         {!isFullScreenEditor && (
           <footer className="border-t border-slate-200/80 dark:border-slate-400/14 bg-white/72 dark:bg-[#05070e]/68 backdrop-blur-md py-7 px-4 sm:px-6 lg:px-8">
             <div className="max-w-[1380px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-[13px] text-slate-700 dark:text-slate-300">
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
                 <BrandEmblem size={24} />
-                <span className="font-display font-bold tracking-[0.04em] text-slate-900 dark:text-slate-100">
-                  MULTI STUDIO
+                <span className="ms-founder-seal inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-emerald-400/35 text-[12px] font-display font-bold tracking-[0.03em] text-slate-900 dark:text-amber-100 select-none">
+                  <Sparkles size={13} className="text-amber-500 dark:text-amber-300 shrink-0" />
+                  <span>Engineered by Prateek • MULTI STUDIO</span>
                 </span>
-                <span aria-hidden="true" className="text-slate-400 dark:text-slate-500">·</span>
-                <span>Developed by Prateek</span>
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-5">

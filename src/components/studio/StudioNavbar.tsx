@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { LogIn, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import { BrandEmblem } from './BrandEmblem';
 import { useStudioAuth } from './AuthContext';
+import { AccentGemSwitcher } from './AccentGemSwitcher';
 
 export type ActivePage =
   | 'home'
@@ -130,6 +131,8 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
           </nav>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            <AccentGemSwitcher />
+
             <button
               type="button"
               onClick={onToggleTheme}

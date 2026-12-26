@@ -1,15 +1,106 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Globe, Sparkles, Users, Zap } from 'lucide-react';
 import { CommunityStatsBar } from './CommunityStatsBar';
+import { getGlobalStatsFromFirestore } from '../../firebase/studioSync';
 
 interface HeroSectionProps {
   theme: 'dark' | 'light';
   onGetStarted: () => void;
+  onQuickStartPrompt?: (prompt: string) => void;
 }
 
-export const HeroSection: React.FC<HeroSectionProps> = ({ theme, onGetStarted }) => {
+const QUICK_START_CHIPS = [
+  {
+    label: '☕ Cafe Site',
+    prompt: 'Artisan specialty coffee shop website with menu, roastery story, and online table booking',
+  },
+  {
+    label: '🎮 Gaming Hub',
+    prompt: 'Competitive gaming hub website with tournaments, live brackets, team roster, and leaderboard',
+  },
+  {
+    label: '🚀 Tech Startup',
+    prompt: 'Modern AI tech startup SaaS landing page with product showcase, pricing tiers, and FAQ',
+  },
+  {
+    label: '📸 Portfolio',
+    prompt: 'Minimal luxury photography and creative portfolio website with filterable gallery and booking form',
+  },
+];
+
+const TEMPLATE_DOCK_CARDS = [
+  {
+    emoji: '🚀',
+    title: 'Space Agency',
+    subtitle: 'Orbital missions & launch countdown',
+    accent: 'from-cyan-500/25 via-blue-500/15 to-transparent',
+    prompt: 'Futuristic aerospace and space agency website featuring orbital missions, launch schedule, spacecraft gallery, and astronaut crew',
+  },
+  {
+    emoji: '☕',
+    title: 'Artisan Cafe',
+    subtitle: 'Specialty brews & reservation flow',
+    accent: 'from-amber-500/25 via-orange-500/15 to-transparent',
+    prompt: 'Luxury artisan coffee roastery and cafe website with espresso menu, tasting notes, brewing guide, and cafe reservations',
+  },
+  {
+    emoji: '🎮',
+    title: 'Esports Arena',
+    subtitle: 'Tournaments, teams & live rankings',
+    accent: 'from-emerald-500/25 via-teal-500/15 to-transparent',
+    prompt: 'Pro esports arena and gaming tournament platform with live match schedule, prize pools, pro rosters, and ticket passes',
+  },
+  {
+    emoji: '💎',
+    title: 'Luxury Watch Store',
+    subtitle: 'Horology boutique & timepiece specs',
+    accent: 'from-violet-500/25 via-amber-400/15 to-transparent',
+    prompt: 'High-end Swiss luxury watch boutique e-commerce website with flagship collections, craftsmanship timeline, and private concierge booking',
+  },
+];
+
+export const HeroSection: React.FC<HeroSectionProps> = ({
+  theme,
+  onGetStarted,
+  onQuickStartPrompt,
+}) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [liveStats, setLiveStats] = useState<{ views: number; visitors: number }>(() => {
+    try {
+      const cached = localStorage.getItem('multistudio_stats_cache_v1');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        return {
+          views: typeof parsed.views === 'number' && parsed.views >= 0 ? parsed.views : 0,
+          visitors: typeof parsed.visitors === 'number' && parsed.visitors >= 0 ? parsed.visitors : 0,
+        };
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return { views: 0, visitors: 0 };
+  });
+
+  useEffect(() => {
+    let active = true;
+    void getGlobalStatsFromFirestore().then((data) => {
+      if (active && data) {
+        setLiveStats({
+          views: Math.max(data.views, 0),
+          visitors: Math.max(data.visitors, 0),
+        });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const triggerPrompt = (prompt: string) => {
+    if (onQuickStartPrompt) onQuickStartPrompt(prompt);
+    else onGetStarted();
+  };
 
   useEffect(() => {
     const container = containerRef.current;
@@ -274,7 +365,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ theme, onGetStarted })
           <button
             type="button"
             onClick={onGetStarted}
-            className="group inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl text-[15.5px] font-display font-bold text-[#04110b] bg-[linear-gradient(135deg,#10b981,#eab308)] shadow-[0_14px_40px_rgba(16,185,129,0.32)] hover:brightness-110 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer min-h-[54px]"
+            className="ms-diamond-shimmer group inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl text-[15.5px] font-display font-bold text-[#04110b] bg-[linear-gradient(135deg,#10b981,#eab308)] shadow-[0_14px_40px_rgba(16,185,129,0.32)] hover:brightness-110 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer min-h-[54px]"
           >
             <span>Get Started</span>
             <ArrowRight size={18} strokeWidth={2.5} className="transition-transform group-hover:translate-x-1" />
@@ -283,6 +374,116 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ theme, onGetStarted })
       </div>
 
       <CommunityStatsBar />
+
+      {/* Apple-Style Bento-Grid Dashboard & Quick-Start Inspiration */}
+      <div className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-10 space-y-6">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
+          <div className="ms-liquid-glass ms-laser-border ms-tilt-card rounded-2xl p-4 sm:p-5 flex items-center gap-4">
+            <span
+              className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border border-emerald-400/30 bg-emerald-500/12"
+              style={{ color: 'var(--ms-accent-1)' }}
+            >
+              <Globe size={20} />
+            </span>
+            <div className="min-w-0 text-left">
+              <div className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
+                Websites Built
+              </div>
+              <div className="font-display text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white leading-tight">
+                {liveStats.views.toLocaleString()}
+              </div>
+            </div>
+          </div>
+
+          <div className="ms-liquid-glass ms-laser-border ms-tilt-card rounded-2xl p-4 sm:p-5 flex items-center gap-4">
+            <span
+              className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border border-teal-400/30 bg-teal-500/12"
+              style={{ color: 'var(--ms-accent-3)' }}
+            >
+              <Users size={20} />
+            </span>
+            <div className="min-w-0 text-left">
+              <div className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
+                Active Creators
+              </div>
+              <div className="font-display text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white leading-tight">
+                {liveStats.visitors.toLocaleString()}
+              </div>
+            </div>
+          </div>
+
+          <div className="ms-liquid-glass ms-laser-border ms-tilt-card rounded-2xl p-4 sm:p-5 flex items-center gap-4">
+            <span
+              className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border border-amber-400/30 bg-amber-500/12"
+              style={{ color: 'var(--ms-accent-2)' }}
+            >
+              <Zap size={20} />
+            </span>
+            <div className="min-w-0 text-left">
+              <div className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
+                AI Speed
+              </div>
+              <div className="font-display text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white leading-tight">
+                0.8s
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Quick-Start Inspiration Chips */}
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400 mr-1">
+            <Sparkles size={13} style={{ color: 'var(--ms-accent-2)' }} />
+            Quick Start
+          </span>
+          {QUICK_START_CHIPS.map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              onClick={() => triggerPrompt(chip.prompt)}
+              className="ms-liquid-glass px-3.5 py-2 rounded-full text-[12.5px] font-semibold text-slate-700 dark:text-slate-100 hover:border-emerald-400/60 hover:-translate-y-0.5 transition-all cursor-pointer whitespace-nowrap"
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Interactive Mini-Template Glass Dock */}
+        <div className="pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {TEMPLATE_DOCK_CARDS.map((card) => (
+              <button
+                key={card.title}
+                type="button"
+                onClick={() => triggerPrompt(card.prompt)}
+                className="ms-liquid-glass ms-laser-border ms-tilt-card group relative rounded-2xl p-4 text-left cursor-pointer overflow-hidden flex flex-col justify-between min-h-[118px]"
+              >
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${card.accent} opacity-75 group-hover:opacity-100 transition-opacity`}
+                />
+                <div className="relative z-10 flex items-start justify-between gap-2">
+                  <span className="text-2xl leading-none" aria-hidden="true">
+                    {card.emoji}
+                  </span>
+                  <ArrowRight
+                    size={15}
+                    className="text-slate-400 group-hover:text-emerald-400 transition-all group-hover:translate-x-0.5"
+                  />
+                </div>
+                <div className="relative z-10 mt-3">
+                  <div className="font-display text-[15px] font-bold text-slate-900 dark:text-white leading-snug">
+                    {card.title}
+                  </div>
+                  <div className="text-[12px] text-slate-500 dark:text-slate-300/85 mt-0.5 leading-snug">
+                    {card.subtitle}
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
     </section>
   );
 };
