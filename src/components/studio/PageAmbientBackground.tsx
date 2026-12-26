@@ -48,6 +48,8 @@ function resolveBackgroundKey(page: ActivePage): BackgroundKey {
       return 'home';
     case 'game':
     case 'play-game':
+    case 'farming':
+    case 'sports':
       return 'game';
     case 'website':
       return 'app';

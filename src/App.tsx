@@ -18,7 +18,9 @@ import { BrandEmblem } from './components/studio/BrandEmblem';
 import { SpaceBot } from './components/studio/SpaceBot';
 import { PageAmbientBackground } from './components/studio/PageAmbientBackground';
 import { IntroSplashScreen } from './components/studio/IntroSplashScreen';
-import { CosmicFXLayer } from './components/studio/CosmicFXLayer';
+import { ExploreFarmingPage } from './components/studio/ExploreFarmingPage';
+import { ExploreSportsPage } from './components/studio/ExploreSportsPage';
+import { CricketIntroSplash } from './components/studio/CricketIntroSplash';
 import { playTapSound, playWhooshSound, primeUiAudio, setAmbientAllowed } from './studio/uiSounds';
 import { decodePlayableHtml } from './studio/publishedStore';
 
@@ -27,6 +29,8 @@ const THEME_KEY = 'multi_studio_theme_v1';
 const PAGE_LABELS: Record<Exclude<ActivePage, 'home'>, string> = {
   'create-hub': 'Website Hub',
   website: 'Create Website',
+  farming: 'Explore Farming',
+  sports: 'Explore Sports',
   game: 'Create Game',
   'play-game': 'IRON BELL',
   about: 'About Us',
@@ -64,6 +68,7 @@ const StudioAppContent: React.FC = () => {
   const [showIntro, setShowIntro] = useState<boolean>(
     () => !parsePublishedProjectId() && !parseInlinePlayHtml()
   );
+  const [sportsIntroOpen, setSportsIntroOpen] = useState(false);
   const [spaceBotOpen, setSpaceBotOpen] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
@@ -167,6 +172,12 @@ const StudioAppContent: React.FC = () => {
       setPendingPrompt('');
       setPendingPhoto(null);
     }
+    if (page === 'sports' && activePage !== 'sports') {
+      setSportsIntroOpen(true);
+      setActivePage('sports');
+      window.scrollTo(0, 0);
+      return;
+    }
     if (page !== activePage) {
       playWhooshSound();
     }
@@ -190,7 +201,6 @@ const StudioAppContent: React.FC = () => {
   return (
     <div className="relative min-h-screen bg-[#f4f7fb] dark:bg-[#060911] text-slate-900 dark:text-[#f4f7fb] flex flex-col transition-colors duration-200">
       <PageAmbientBackground activePage={activePage} />
-      <CosmicFXLayer />
 
       <div className="relative z-10 flex flex-col min-h-screen">
         {!isFullScreenEditor && (
@@ -214,6 +224,8 @@ const StudioAppContent: React.FC = () => {
           {activePage === 'create-hub' && (
             <CreationHubPage
               onCreateWebsite={() => navigateToPage('website')}
+              onExploreFarming={() => navigateToPage('farming')}
+              onExploreSports={() => navigateToPage('sports')}
               onSubmitPrompt={handleHeroPromptSubmit}
             />
           )}
@@ -254,6 +266,14 @@ const StudioAppContent: React.FC = () => {
               onGoHome={() => navigateToPage('home')}
               onGoAbout={() => navigateToPage('about')}
             />
+          )}
+
+          {activePage === 'farming' && (
+            <ExploreFarmingPage onBack={() => navigateToPage('create-hub')} />
+          )}
+
+          {activePage === 'sports' && (
+            <ExploreSportsPage onBack={() => navigateToPage('create-hub')} />
           )}
 
           {activePage === 'play-game' && (
@@ -307,6 +327,11 @@ const StudioAppContent: React.FC = () => {
       <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} />
       <AuthModal />
       {!isFullScreenEditor && <SpaceBot onOpenAbout={() => navigateToPage('about')} />}
+
+      {/* 2-second Animated Cricket Bat Hitting Ball Intro before Explore Sports */}
+      {sportsIntroOpen && (
+        <CricketIntroSplash onComplete={() => setSportsIntroOpen(false)} />
+      )}
 
       {/* Step 2: 3D Remote Splash Screen shown smoothly after Sign-In or Guest access */}
       {showIntro && (

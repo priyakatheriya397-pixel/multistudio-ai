@@ -1,13 +1,17 @@
 import React, { useRef, useState } from 'react';
-import { ArrowUp, Globe, Plus, X } from 'lucide-react';
+import { ArrowUp, Globe, Plus, Sprout, Trophy, X } from 'lucide-react';
 
 interface CreationHubPageProps {
   onCreateWebsite: () => void;
+  onExploreFarming: () => void;
+  onExploreSports: () => void;
   onSubmitPrompt: (prompt: string, imageDataUrl: string | null) => void;
 }
 
 export const CreationHubPage: React.FC<CreationHubPageProps> = ({
   onCreateWebsite,
+  onExploreFarming,
+  onExploreSports,
   onSubmitPrompt,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -85,6 +89,58 @@ export const CreationHubPage: React.FC<CreationHubPageProps> = ({
               size={22}
               strokeWidth={2.5}
               className="rotate-90 shrink-0 transition-transform group-hover:translate-x-1"
+            />
+          </button>
+
+          {/* 🚜 Explore Farming Button */}
+          <button
+            type="button"
+            onClick={onExploreFarming}
+            className="ms-liquid-glass ms-laser-border group w-full flex items-center justify-between gap-4 px-6 sm:px-8 py-4 rounded-2xl text-left hover:-translate-y-0.5 transition-all duration-200 cursor-pointer min-h-[70px]"
+          >
+            <div className="flex items-center gap-4 min-w-0">
+              <span className="w-11 h-11 rounded-xl bg-emerald-500/18 border border-emerald-400/40 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                <Sprout size={23} />
+              </span>
+              <div className="min-w-0">
+                <div className="font-display text-[19px] sm:text-[20px] font-bold text-slate-900 dark:text-white leading-tight">
+                  🚜 Explore Farming
+                </div>
+                <div className="text-[12.5px] sm:text-[13.5px] text-slate-600 dark:text-slate-300 mt-0.5 truncate">
+                  Tractor RPM Sound, 3D Crop &amp; Mushroom Calc, Spec Battle &amp; Radar
+                </div>
+              </div>
+            </div>
+            <ArrowUp
+              size={20}
+              strokeWidth={2.4}
+              className="rotate-90 shrink-0 text-emerald-600 dark:text-emerald-300 transition-transform group-hover:translate-x-1"
+            />
+          </button>
+
+          {/* 🏏 Explore Sports Button */}
+          <button
+            type="button"
+            onClick={onExploreSports}
+            className="ms-liquid-glass ms-laser-border group w-full flex items-center justify-between gap-4 px-6 sm:px-8 py-4 rounded-2xl text-left hover:-translate-y-0.5 transition-all duration-200 cursor-pointer min-h-[70px]"
+          >
+            <div className="flex items-center gap-4 min-w-0">
+              <span className="w-11 h-11 rounded-xl bg-amber-400/18 border border-amber-400/45 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
+                <Trophy size={22} />
+              </span>
+              <div className="min-w-0">
+                <div className="font-display text-[19px] sm:text-[20px] font-bold text-slate-900 dark:text-white leading-tight">
+                  🏏 Explore Sports
+                </div>
+                <div className="text-[12.5px] sm:text-[13.5px] text-slate-600 dark:text-slate-300 mt-0.5 truncate">
+                  Bat Sweet-Spot Ping, Stadium Shot Sim, Gear X-Ray &amp; A–Z Guide
+                </div>
+              </div>
+            </div>
+            <ArrowUp
+              size={20}
+              strokeWidth={2.4}
+              className="rotate-90 shrink-0 text-amber-600 dark:text-amber-300 transition-transform group-hover:translate-x-1"
             />
           </button>
         </div>

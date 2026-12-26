@@ -8,6 +8,8 @@ export type ActivePage =
   | 'home'
   | 'create-hub'
   | 'website'
+  | 'farming'
+  | 'sports'
   | 'game'
   | 'play-game'
   | 'about'
@@ -30,6 +32,8 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { page: 'home', label: 'Overview' },
   { page: 'website', label: 'Create Website', shortLabel: 'Create Website' },
+  { page: 'farming', label: '🚜 Explore Farming', shortLabel: '🚜 Farming' },
+  { page: 'sports', label: '🏏 Explore Sports', shortLabel: '🏏 Sports' },
   { page: 'play-game', label: '🎮 Play Game', shortLabel: '🎮 Play Game' },
   { page: 'about', label: 'About Us' },
   { page: 'contact', label: 'Contact Us' },

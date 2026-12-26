@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, User as UserIcon } from 'lucide-react';
 import { useStudioAuth } from './AuthContext';
 import { BrandEmblem } from './BrandEmblem';
-import { CosmicFXLayer } from './CosmicFXLayer';
 
 interface AuthLoginPageProps {
   onAuthenticated: () => void;
@@ -124,9 +123,8 @@ export const AuthLoginPage: React.FC<AuthLoginPageProps> = ({ onAuthenticated })
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_22%_18%,rgba(var(--ms-accent-1-rgb),0.16),transparent_42%),radial-gradient(circle_at_78%_82%,rgba(var(--ms-accent-2-rgb),0.13),transparent_44%),radial-gradient(circle_at_50%_48%,rgba(15,23,42,0.2),#05080f_78%)]"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_22%_18%,rgba(16,185,129,0.16),transparent_42%),radial-gradient(circle_at_78%_82%,rgba(234,179,8,0.13),transparent_44%),radial-gradient(circle_at_50%_48%,rgba(15,23,42,0.2),#05080f_78%)]"
       />
-      <CosmicFXLayer />
 
       <div className="relative z-10 w-full max-w-[440px] my-auto">
         {/* Brand Wordmark Header */}
