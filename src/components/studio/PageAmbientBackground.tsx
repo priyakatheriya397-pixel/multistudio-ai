@@ -49,15 +49,8 @@ function resolveBackgroundKey(page: ActivePage): BackgroundKey {
     case 'game':
     case 'play-game':
       return 'game';
-    case 'app':
     case 'website':
       return 'app';
-    case 'animation':
-    case 'presentation':
-    case 'studio-hub':
-    case 'canva-animation':
-    case 'canva-presentation':
-      return 'studio';
     case 'about':
     case 'contact':
       return 'luxury';

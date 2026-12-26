@@ -6,14 +6,13 @@ import { HeroSection } from './components/studio/HeroSection';
 import { CreationHubPage } from './components/studio/CreationHubPage';
 import { StudioWorkspace } from './components/studio/StudioWorkspace';
 import { WebsiteBuilderPage } from './components/studio/WebsiteBuilderPage';
-import { StudioHubPage } from './components/studio/StudioHubPage';
-import { CanvaStudioPage } from './components/studio/CanvaStudioPage';
 import { PublishedViewerPage } from './components/studio/PublishedViewerPage';
 import { IronBellGamePage } from './components/studio/IronBellGamePage';
 import { UpgradeModal } from './components/studio/UpgradeModal';
 import { AboutSection } from './components/studio/AboutSection';
 import { ContactSection } from './components/studio/ContactSection';
-import { AuthProvider } from './components/studio/AuthContext';
+import { AuthProvider, useStudioAuth } from './components/studio/AuthContext';
+import { AuthLoginPage } from './components/studio/AuthLoginPage';
 import { AuthModal } from './components/studio/AuthModal';
 import { BrandEmblem } from './components/studio/BrandEmblem';
 import { SpaceBot } from './components/studio/SpaceBot';
@@ -25,36 +24,13 @@ import { decodePlayableHtml } from './studio/publishedStore';
 const THEME_KEY = 'multi_studio_theme_v1';
 
 const PAGE_LABELS: Record<Exclude<ActivePage, 'home'>, string> = {
-  'create-hub': 'Creation Hub',
+  'create-hub': 'Website Hub',
   website: 'Create Website',
   game: 'Create Game',
-  app: 'Create App',
-  animation: 'Create Animation',
-  presentation: 'Create Presentation',
-  'studio-hub': 'Animation & Presentation',
-  'canva-animation': 'Motion Studio',
-  'canva-presentation': 'Presentation Studio',
   'play-game': 'IRON BELL',
   about: 'About Us',
   contact: 'Contact Us',
 };
-
-function detectTargetPage(prompt: string): ActivePage {
-  const text = prompt.toLowerCase();
-  if (/(presentation|slide|slides|deck|pitch|keynote|powerpoint|ppt)/.test(text)) {
-    return 'canva-presentation';
-  }
-  if (/(animation|animate|motion|particle|particles|canvas art|svg art|loop)/.test(text)) {
-    return 'canva-animation';
-  }
-  if (/(calculator|tracker|dashboard|notes|timer|stopwatch|weather|converter|planner|app|todo|to-do|quiz|calendar|form|budget|expense)/.test(text)) {
-    return 'app';
-  }
-  if (/(game|racing|shooter|cricket|boxing|sword|maze|platformer|3d)/.test(text)) {
-    return 'game';
-  }
-  return 'website';
-}
 
 function parsePublishedProjectId(): string | null {
   const hash = window.location.hash || '';
@@ -71,7 +47,8 @@ function parseInlinePlayHtml(): string | null {
   return decodePlayableHtml(raw);
 }
 
-export default function App() {
+const StudioAppContent: React.FC = () => {
+  const { authReady, isAuthenticatedOrGuest } = useStudioAuth();
   const [activePage, setActivePage] = useState<ActivePage>('home');
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [ironBellPlaying, setIronBellPlaying] = useState(false);
@@ -149,8 +126,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    setAmbientAllowed(showIntro || (activePage === 'home' && !spaceBotOpen));
-  }, [showIntro, activePage, spaceBotOpen]);
+    setAmbientAllowed(
+      isAuthenticatedOrGuest && (showIntro || (activePage === 'home' && !spaceBotOpen))
+    );
+  }, [isAuthenticatedOrGuest, showIntro, activePage, spaceBotOpen]);
 
   if (inlinePlayHtml || publishedProjectId) {
     return (
@@ -161,6 +140,22 @@ export default function App() {
           window.location.hash = '';
           setPublishedProjectId(null);
           setInlinePlayHtml(null);
+        }}
+      />
+    );
+  }
+
+  // Wait silently for Firebase auth state to resolve before deciding login vs splash
+  if (!authReady) {
+    return <div className="fixed inset-0 bg-[#05080f]" aria-hidden="true" />;
+  }
+
+  // Step 1: Always present the luxury full-screen Login Page before the 3D Remote Splash Screen
+  if (!isAuthenticatedOrGuest) {
+    return (
+      <AuthLoginPage
+        onAuthenticated={() => {
+          setShowIntro(true);
         }}
       />
     );
@@ -179,30 +174,21 @@ export default function App() {
   };
 
   const handleHeroPromptSubmit = (prompt: string, imageDataUrl: string | null) => {
-    const target = detectTargetPage(prompt);
     setPendingPrompt(prompt);
     setPendingPhoto(imageDataUrl);
-    navigateToPage(target, true);
+    navigateToPage('website', true);
   };
 
-  const isStudioMode =
-    activePage === 'game' ||
-    activePage === 'app' ||
-    activePage === 'animation' ||
-    activePage === 'presentation';
+  const isStudioMode = activePage === 'game';
 
   const isFullScreenEditor =
-    activePage === 'canva-animation' ||
-    activePage === 'canva-presentation' ||
     activePage === 'website' ||
     activePage === 'game' ||
-    activePage === 'app' ||
     (activePage === 'play-game' && ironBellPlaying);
 
   return (
-    <AuthProvider>
-      <div className="relative min-h-screen bg-[#f4f7fb] dark:bg-[#060911] text-slate-900 dark:text-[#f4f7fb] flex flex-col transition-colors duration-200">
-        <PageAmbientBackground activePage={activePage} />
+    <div className="relative min-h-screen bg-[#f4f7fb] dark:bg-[#060911] text-slate-900 dark:text-[#f4f7fb] flex flex-col transition-colors duration-200">
+      <PageAmbientBackground activePage={activePage} />
 
       <div className="relative z-10 flex flex-col min-h-screen">
         {!isFullScreenEditor && (
@@ -225,8 +211,6 @@ export default function App() {
           {activePage === 'create-hub' && (
             <CreationHubPage
               onCreateWebsite={() => navigateToPage('website')}
-              onCreateApp={() => navigateToPage('app')}
-              onOpenAnimationPresentation={() => navigateToPage('studio-hub')}
               onSubmitPrompt={handleHeroPromptSubmit}
             />
           )}
@@ -249,35 +233,6 @@ export default function App() {
             </div>
           )}
 
-          {activePage === 'studio-hub' && (
-            <StudioHubPage
-              onSelectAnimation={() => navigateToPage('canva-animation')}
-              onSelectPresentation={() => navigateToPage('canva-presentation')}
-            />
-          )}
-
-          {activePage === 'canva-animation' && (
-            <CanvaStudioPage
-              kind="animation"
-              initialPrompt={pendingPrompt}
-              initialImageDataUrl={pendingPhoto}
-              onDone={() => navigateToPage('home')}
-              onBackToHub={() => navigateToPage('studio-hub')}
-              onOpenUpgrade={() => setUpgradeOpen(true)}
-            />
-          )}
-
-          {activePage === 'canva-presentation' && (
-            <CanvaStudioPage
-              kind="presentation"
-              initialPrompt={pendingPrompt}
-              initialImageDataUrl={pendingPhoto}
-              onDone={() => navigateToPage('home')}
-              onBackToHub={() => navigateToPage('studio-hub')}
-              onOpenUpgrade={() => setUpgradeOpen(true)}
-            />
-          )}
-
           {activePage === 'website' && (
             <WebsiteBuilderPage
               initialPrompt={pendingPrompt}
@@ -291,11 +246,7 @@ export default function App() {
               mode={activePage as CreationMode}
               initialPrompt={pendingPrompt}
               initialImageDataUrl={pendingPhoto}
-              onModeChange={(nextMode) => {
-                if (nextMode === 'animation') navigateToPage('canva-animation');
-                else if (nextMode === 'presentation') navigateToPage('canva-presentation');
-                else navigateToPage(nextMode);
-              }}
+              onModeChange={() => navigateToPage('website')}
               onOpenUpgrade={() => setUpgradeOpen(true)}
               onGoHome={() => navigateToPage('home')}
               onGoAbout={() => navigateToPage('about')}
@@ -355,6 +306,7 @@ export default function App() {
       <AuthModal />
       {!isFullScreenEditor && <SpaceBot onOpenAbout={() => navigateToPage('about')} />}
 
+      {/* Step 2: 3D Remote Splash Screen shown smoothly after Sign-In or Guest access */}
       {showIntro && (
         <IntroSplashScreen
           onEnter={() => {
@@ -363,7 +315,14 @@ export default function App() {
           }}
         />
       )}
-      </div>
+    </div>
+  );
+};
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <StudioAppContent />
     </AuthProvider>
   );
 }

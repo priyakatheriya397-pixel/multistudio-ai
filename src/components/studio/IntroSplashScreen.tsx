@@ -607,7 +607,7 @@ export const IntroSplashScreen: React.FC<IntroSplashScreenProps> = ({ onEnter })
         </h1>
 
         <p className="text-[13px] sm:text-[15px] tracking-[0.16em] uppercase text-purple-200/90 font-medium">
-          Games · Apps · Animations · Presentations
+          Websites · Interactive Design · Live Preview
         </p>
 
         <button

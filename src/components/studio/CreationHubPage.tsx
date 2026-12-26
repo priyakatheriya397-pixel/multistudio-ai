@@ -1,17 +1,13 @@
 import React, { useRef, useState } from 'react';
-import { ArrowUp, Globe, LayoutDashboard, Plus, Presentation, X } from 'lucide-react';
+import { ArrowUp, Globe, Plus, X } from 'lucide-react';
 
 interface CreationHubPageProps {
   onCreateWebsite: () => void;
-  onCreateApp: () => void;
-  onOpenAnimationPresentation: () => void;
   onSubmitPrompt: (prompt: string, imageDataUrl: string | null) => void;
 }
 
 export const CreationHubPage: React.FC<CreationHubPageProps> = ({
   onCreateWebsite,
-  onCreateApp,
-  onOpenAnimationPresentation,
   onSubmitPrompt,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -43,7 +39,7 @@ export const CreationHubPage: React.FC<CreationHubPageProps> = ({
     e.preventDefault();
     const cleaned = prompt.trim();
     if (!cleaned && !photo) {
-      setErrorMsg('Tell us what you want to create or add a photo first.');
+      setErrorMsg('Tell us what website you want to create or add a photo first.');
       return;
     }
     setErrorMsg(null);
@@ -56,16 +52,16 @@ export const CreationHubPage: React.FC<CreationHubPageProps> = ({
     <section className="flex-1 flex items-center justify-center px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
       <div className="w-full max-w-2xl mx-auto text-center">
         <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-emerald-600 dark:text-emerald-300 mb-3">
-          MULTI STUDIO · Creation Hub
+          MULTI STUDIO · Website Hub
         </p>
         <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-slate-900 dark:text-white leading-[1.1]">
           What will you build today?
         </h1>
         <p className="mt-3.5 text-[15px] sm:text-[17px] text-slate-600 dark:text-slate-300 max-w-xl mx-auto leading-relaxed">
-          Pick a dedicated studio below or describe your idea directly to launch right into the AI builder.
+          Launch directly into the AI website builder or describe your site idea below.
         </p>
 
-        {/* 3 Stacked Vibrant Green-to-Yellow Gradient Buttons */}
+        {/* Single Green-to-Yellow Gradient Create Website Button */}
         <div className="mt-9 flex flex-col gap-4 w-full">
           <button
             type="button"
@@ -78,60 +74,10 @@ export const CreationHubPage: React.FC<CreationHubPageProps> = ({
               </span>
               <div className="min-w-0">
                 <div className="font-display text-[20px] sm:text-[22px] font-bold leading-tight">
-                  1. Create Website
+                  Create Website
                 </div>
                 <div className="text-[13px] sm:text-[14px] font-medium text-[#04110b]/80 mt-0.5 truncate">
                   Responsive HTML5 &amp; Tailwind CSS AI Website Builder
-                </div>
-              </div>
-            </div>
-            <ArrowUp
-              size={22}
-              strokeWidth={2.5}
-              className="rotate-90 shrink-0 transition-transform group-hover:translate-x-1"
-            />
-          </button>
-
-          <button
-            type="button"
-            onClick={onCreateApp}
-            className="group w-full flex items-center justify-between gap-4 px-6 sm:px-8 py-5 rounded-2xl text-left text-[#04110b] bg-[linear-gradient(135deg,#10b981,#eab308)] shadow-[0_14px_38px_rgba(16,185,129,0.26)] hover:brightness-110 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer min-h-[76px]"
-          >
-            <div className="flex items-center gap-4 min-w-0">
-              <span className="w-12 h-12 rounded-xl bg-black/14 flex items-center justify-center shrink-0">
-                <LayoutDashboard size={25} strokeWidth={2.3} />
-              </span>
-              <div className="min-w-0">
-                <div className="font-display text-[20px] sm:text-[22px] font-bold leading-tight">
-                  2. Create App
-                </div>
-                <div className="text-[13px] sm:text-[14px] font-medium text-[#04110b]/80 mt-0.5 truncate">
-                  Interactive calculators, trackers, planners &amp; dashboards
-                </div>
-              </div>
-            </div>
-            <ArrowUp
-              size={22}
-              strokeWidth={2.5}
-              className="rotate-90 shrink-0 transition-transform group-hover:translate-x-1"
-            />
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenAnimationPresentation}
-            className="group w-full flex items-center justify-between gap-4 px-6 sm:px-8 py-5 rounded-2xl text-left text-[#04110b] bg-[linear-gradient(135deg,#10b981,#eab308)] shadow-[0_14px_38px_rgba(234,179,8,0.26)] hover:brightness-110 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer min-h-[76px]"
-          >
-            <div className="flex items-center gap-4 min-w-0">
-              <span className="w-12 h-12 rounded-xl bg-black/14 flex items-center justify-center shrink-0">
-                <Presentation size={25} strokeWidth={2.3} />
-              </span>
-              <div className="min-w-0">
-                <div className="font-display text-[20px] sm:text-[22px] font-bold leading-tight">
-                  3. Create Animation &amp; Presentation
-                </div>
-                <div className="text-[13px] sm:text-[14px] font-medium text-[#04110b]/80 mt-0.5 truncate">
-                  Full-screen Canva-style Motion &amp; Multi-Slide Deck Studios
                 </div>
               </div>
             </div>

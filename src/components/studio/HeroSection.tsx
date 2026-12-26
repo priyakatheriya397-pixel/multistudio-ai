@@ -238,36 +238,46 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ theme, onGetStarted })
 
       <div aria-hidden="true" className="h-4 shrink-0" />
 
-      <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center my-auto">
-        <p className="text-[13px] font-medium tracking-[0.08em] text-slate-600 dark:text-slate-300/90 mb-5">
-          <span className="text-cyan-700 dark:text-cyan-300 font-semibold">MULTI STUDIO</span>
-          <span className="mx-2 text-slate-400 dark:text-slate-500" aria-hidden="true">·</span>
-          <span>All-in-One AI Creation Platform</span>
+      <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center my-auto w-full">
+        <p className="inline-flex items-center justify-center gap-2 text-[14px] sm:text-[15px] font-medium tracking-[0.1em] text-slate-600 dark:text-slate-300/95 mb-5">
+          <span className="text-cyan-700 dark:text-cyan-300 font-extrabold font-display tracking-[0.06em]">
+            MULTI STUDIO
+          </span>
+          <span
+            aria-hidden="true"
+            className="animate-ms-dance-m font-display text-[19px] font-black leading-none bg-gradient-to-tr from-cyan-400 via-violet-400 to-amber-300 bg-clip-text text-transparent select-none"
+          >
+            M
+          </span>
+          <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">·</span>
+          <span>Powered by AI</span>
         </p>
 
         <h1
-          className="font-display font-bold tracking-[-0.03em] text-slate-900 dark:text-white leading-[1.09] mx-auto max-w-[920px]"
-          style={{ fontSize: 'clamp(2.15rem, 4.8vw, 4rem)' }}
+          className="ms-luxury-heading font-display font-bold tracking-[-0.03em] leading-[1.04] mx-auto max-w-[900px] bg-gradient-to-r from-emerald-600 via-teal-600 to-amber-500 dark:from-emerald-300 dark:via-teal-100 dark:to-amber-300 bg-clip-text text-transparent"
+          style={{ fontSize: 'clamp(2.8rem, 6.2vw, 5.1rem)' }}
         >
-          Create Anything with AI —{' '}
-          <span className="bg-gradient-to-r from-cyan-600 via-violet-600 to-amber-500 dark:from-cyan-300 dark:via-violet-300 dark:to-amber-300 bg-clip-text text-transparent">
-            Games, Apps, Animations &amp; Presentations
+          <span>Create</span>{' '}
+          <span
+            className="ms-luxury-ampersand bg-gradient-to-tr from-emerald-500 via-amber-400 to-yellow-200 dark:from-emerald-300 dark:via-amber-300 dark:to-yellow-100 bg-clip-text text-transparent drop-shadow-[0_0_24px_rgba(234,179,8,0.35)]"
+          >
+            &amp;
           </span>{' '}
-          in Seconds
+          <span>Explore</span>
         </h1>
 
-        <p className="mt-6 text-[15px] sm:text-[18px] leading-[1.65] text-slate-600 dark:text-slate-300 max-w-2xl mx-auto">
-          One futuristic workspace to turn any idea into playable 2D &amp; 3D games, live web apps, smooth animations, and interactive slide decks.
+        <p className="mt-5 text-[15px] sm:text-[17px] leading-[1.6] text-slate-600 dark:text-slate-300 max-w-xl mx-auto">
+          Describe your vision and craft responsive, launch-ready websites with live preview and instant code export.
         </p>
 
-        <div className="mt-10 flex items-center justify-center">
+        <div className="mt-9 flex items-center justify-center">
           <button
             type="button"
             onClick={onGetStarted}
-            className="group inline-flex items-center justify-center gap-3 px-10 py-4 rounded-2xl font-display font-bold text-[17px] sm:text-[18px] text-[#050811] bg-gradient-to-r from-cyan-300 via-sky-400 to-violet-400 shadow-[0_0_40px_rgba(34,211,238,0.42),0_12px_36px_rgba(124,58,237,0.28)] hover:shadow-[0_0_54px_rgba(34,211,238,0.58),0_16px_42px_rgba(124,58,237,0.4)] hover:-translate-y-0.5 transition-all duration-200 cursor-pointer min-h-[58px]"
+            className="group inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl text-[15.5px] font-display font-bold text-[#04110b] bg-[linear-gradient(135deg,#10b981,#eab308)] shadow-[0_14px_40px_rgba(16,185,129,0.32)] hover:brightness-110 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer min-h-[54px]"
           >
             <span>Get Started</span>
-            <ArrowRight size={20} strokeWidth={2.5} className="transition-transform group-hover:translate-x-1" />
+            <ArrowRight size={18} strokeWidth={2.5} className="transition-transform group-hover:translate-x-1" />
           </button>
         </div>
       </div>

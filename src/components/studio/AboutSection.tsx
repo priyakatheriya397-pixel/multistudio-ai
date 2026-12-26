@@ -35,16 +35,16 @@ export const AboutSection: React.FC = () => {
               <strong className="text-slate-900 dark:text-white font-semibold">MULTI STUDIO</strong> was built around one simple mission: empower anyone — students, indie designers, educators, and founders — to turn ideas into real, interactive digital worlds without writing code from scratch.
             </p>
             <p>
-              Instead of juggling separate tools for games, web utilities, generative motion art, and pitch presentations, the studio unifies all four workflows inside a single fast workspace. Describe what you imagine, inspect clean source code beside the live preview, remix visuals or sound in one click, and download a standalone HTML project you completely own.
+              Instead of juggling separate design suites and static templates, the studio brings prompt-to-website generation, live interactive preview, clean source code inspection, and one-click HTML export into a single fast workspace. Describe what you imagine and launch a responsive website you completely own.
             </p>
 
             <div className="pt-5 grid grid-cols-1 sm:grid-cols-3 gap-6 border-t border-slate-200 dark:border-slate-400/12">
               <div>
                 <div className="font-display text-2xl font-bold text-cyan-700 dark:text-cyan-300 tabular-nums">
-                  04
+                  01
                 </div>
                 <div className="text-[13px] text-slate-600 dark:text-slate-400 mt-1">
-                  Unified creation modes inside one workspace
+                  Focused AI website builder studio
                 </div>
               </div>
               <div>

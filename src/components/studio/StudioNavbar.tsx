@@ -8,12 +8,6 @@ export type ActivePage =
   | 'create-hub'
   | 'website'
   | 'game'
-  | 'app'
-  | 'animation'
-  | 'presentation'
-  | 'studio-hub'
-  | 'canva-animation'
-  | 'canva-presentation'
   | 'play-game'
   | 'about'
   | 'contact';
@@ -34,14 +28,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { page: 'home', label: 'Overview' },
-  { page: 'website', label: 'Website Builder', shortLabel: 'Website' },
-  { page: 'app', label: 'App Builder', shortLabel: 'App Builder' },
-  {
-    page: 'studio-hub',
-    label: 'Canva Studio',
-    shortLabel: 'Canva Studio',
-    matchPages: ['studio-hub', 'canva-animation', 'canva-presentation', 'animation', 'presentation'],
-  },
+  { page: 'website', label: 'Create Website', shortLabel: 'Create Website' },
   { page: 'play-game', label: '🎮 Play Game', shortLabel: '🎮 Play Game' },
   { page: 'about', label: 'About Us' },
   { page: 'contact', label: 'Contact Us' },
@@ -53,7 +40,8 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
   onToggleTheme,
   onSelectPage,
 }) => {
-  const { user, profile, authReady, openAuthModal, signInWithGoogle, signOutUser } = useStudioAuth();
+  const { user, profile, authReady, isGuest, openAuthModal, signInWithGoogle, signOutUser } =
+    useStudioAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement | null>(null);
@@ -78,9 +66,11 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
     };
   }, []);
 
-  const displayName =
-    profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Account';
+  const displayName = isGuest
+    ? 'Guest'
+    : profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Account';
   const avatarInitial = displayName.charAt(0).toUpperCase();
+  const showProfileBadge = authReady && (Boolean(user) || isGuest);
 
   const handlePick = (page: ActivePage) => {
     setDrawerOpen(false);
@@ -102,6 +92,12 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
             />
             <span className="font-display text-[17px] font-bold tracking-[0.04em] text-slate-900 dark:text-slate-50 whitespace-nowrap">
               MULTI STUDIO
+            </span>
+            <span
+              aria-hidden="true"
+              className="animate-ms-dance-m font-display text-[18px] font-black leading-none bg-gradient-to-tr from-emerald-400 via-teal-300 to-amber-300 bg-clip-text text-transparent"
+            >
+              M
             </span>
           </button>
 
@@ -139,17 +135,17 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-300 dark:border-slate-400/22 bg-white/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:text-cyan-600 dark:hover:text-cyan-300 hover:border-cyan-500/40 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-300 dark:border-slate-400/22 bg-white/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-300 hover:border-emerald-500/40 transition-colors cursor-pointer"
             >
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             </button>
 
-            {authReady && !user && (
+            {authReady && !showProfileBadge && (
               <button
                 type="button"
                 onClick={openAuthModal}
                 title="Continue with Google or Email"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-cyan-500/40 bg-white/90 dark:bg-slate-900/80 hover:bg-cyan-50 dark:hover:bg-slate-800 text-[12.5px] font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-500/40 bg-white/90 dark:bg-slate-900/80 hover:bg-emerald-50 dark:hover:bg-slate-800 text-[12.5px] font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
               >
                 <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" aria-hidden="true">
                   <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
@@ -161,22 +157,23 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
               </button>
             )}
 
-            {authReady && user && (
+            {showProfileBadge && (
               <div ref={accountRef} className="relative">
                 <button
                   type="button"
                   onClick={() => setAccountOpen((v) => !v)}
                   aria-label="Account menu"
-                  className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-slate-300 dark:border-slate-600/80 bg-white/85 dark:bg-slate-900/80 hover:border-cyan-400/60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-slate-300 dark:border-emerald-400/30 bg-white/85 dark:bg-slate-900/80 hover:border-emerald-400/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  {user.photoURL ? (
+                  {user?.photoURL && !isGuest ? (
                     <img
                       src={user.photoURL}
                       alt=""
+                      referrerPolicy="no-referrer"
                       className="w-6 h-6 rounded-full object-cover"
                     />
                   ) : (
-                    <span className="w-6 h-6 rounded-full bg-gradient-to-br from-cyan-400 to-violet-500 text-[#060911] text-[11px] font-extrabold flex items-center justify-center">
+                    <span className="w-6 h-6 rounded-full bg-[linear-gradient(135deg,#10b981,#eab308)] text-[#04110b] text-[11px] font-extrabold flex items-center justify-center">
                       {avatarInitial}
                     </span>
                   )}
@@ -191,12 +188,23 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
                       <div className="text-[13px] font-bold text-slate-900 dark:text-white truncate">
                         {displayName}
                       </div>
-                      {user.email && (
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {user.email}
-                        </div>
-                      )}
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {isGuest ? 'Guest session' : user?.email || 'Signed in'}
+                      </div>
                     </div>
+                    {isGuest && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountOpen(false);
+                          openAuthModal();
+                        }}
+                        className="mt-1 w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[12.5px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/12 transition-colors cursor-pointer"
+                      >
+                        <LogIn size={14} />
+                        <span>Sign In with Account</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -206,7 +214,7 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
                       className="mt-1 w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[12.5px] font-semibold text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/12 transition-colors cursor-pointer"
                     >
                       <LogOut size={14} />
-                      <span>Sign Out</span>
+                      <span>{isGuest ? 'Exit Guest' : 'Sign Out'}</span>
                     </button>
                   </div>
                 )}
@@ -216,9 +224,9 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
             <button
               type="button"
               onClick={() => handlePick('create-hub')}
-              className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-[13px] font-semibold text-[#060911] rounded-lg bg-gradient-to-r from-cyan-300 via-cyan-400 to-violet-400 hover:brightness-105 transition-all duration-150 shadow-[0_0_20px_rgba(34,211,238,0.24)] whitespace-nowrap shrink-0 cursor-pointer"
+              className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-[13px] font-semibold text-[#04110b] rounded-lg bg-[linear-gradient(135deg,#10b981,#eab308)] hover:brightness-105 transition-all duration-150 shadow-[0_0_20px_rgba(16,185,129,0.26)] whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Create
+              Get Started
             </button>
 
             <button
@@ -283,7 +291,7 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
           </nav>
 
           <div className="pt-6 border-t border-slate-200 dark:border-slate-400/15 space-y-2.5">
-            {authReady && !user && (
+            {authReady && (!user || isGuest) && (
               <>
                 <button
                   type="button"
@@ -309,14 +317,14 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
                     setDrawerOpen(false);
                     openAuthModal();
                   }}
-                  className="w-full py-2.5 rounded-lg text-[14px] font-semibold border border-cyan-500/40 bg-cyan-500/10 text-cyan-700 dark:text-cyan-200 flex items-center justify-center gap-2 min-h-[44px] cursor-pointer"
+                  className="w-full py-2.5 rounded-lg text-[14px] font-semibold border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-200 flex items-center justify-center gap-2 min-h-[44px] cursor-pointer"
                 >
                   <LogIn size={15} />
                   <span>Sign In with Email</span>
                 </button>
               </>
             )}
-            {authReady && user && (
+            {showProfileBadge && (
               <button
                 type="button"
                 onClick={() => {
@@ -326,13 +334,13 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
                 className="w-full py-2.5 rounded-lg text-[14px] font-semibold border border-rose-300/60 dark:border-rose-500/35 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-200 flex items-center justify-center gap-2 min-h-[44px] cursor-pointer"
               >
                 <LogOut size={15} />
-                <span>Sign Out ({displayName})</span>
+                <span>{isGuest ? 'Exit Guest' : `Sign Out (${displayName})`}</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => handlePick('create-hub')}
-              className="w-full py-3 rounded-lg text-[14px] font-semibold text-[#060911] bg-gradient-to-r from-cyan-300 via-cyan-400 to-violet-400 hover:brightness-105 transition-all min-h-[44px] cursor-pointer"
+              className="w-full py-3 rounded-lg text-[14px] font-semibold text-[#04110b] bg-[linear-gradient(135deg,#10b981,#eab308)] hover:brightness-105 transition-all min-h-[44px] cursor-pointer"
             >
               Get Started
             </button>

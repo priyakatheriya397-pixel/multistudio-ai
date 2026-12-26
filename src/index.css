@@ -199,12 +199,49 @@
   animation: ms-card-materialize 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@keyframes ms-dance-m {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  20% {
+    transform: translateY(-6px) rotate(-10deg) scale(1.08);
+  }
+  40% {
+    transform: translateY(1px) rotate(8deg) scale(0.96);
+  }
+  60% {
+    transform: translateY(-5px) rotate(10deg) scale(1.06);
+  }
+  80% {
+    transform: translateY(0) rotate(-6deg) scale(1);
+  }
+}
+
+.animate-ms-dance-m {
+  display: inline-block;
+  animation: ms-dance-m 1.7s ease-in-out infinite;
+}
+
+.ms-luxury-heading {
+  text-shadow:
+    0 0 36px rgba(16, 185, 129, 0.24),
+    0 0 70px rgba(234, 179, 8, 0.14);
+}
+
+.ms-luxury-ampersand {
+  font-family: "Palatino Linotype", "Book Antiqua", Georgia, Cambria, serif;
+  font-style: italic;
+  font-weight: 500;
+  padding-inline: 0.08em;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-ms-modal-in,
   .animate-ms-shimmer,
   .animate-ms-typing-dot,
   .animate-ms-aurora-sweep,
-  .animate-ms-card-materialize {
+  .animate-ms-card-materialize,
+  .animate-ms-dance-m {
     animation: none !important;
   }
 }

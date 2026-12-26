@@ -700,7 +700,7 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
                         <div className="text-[16px] sm:text-[18px] leading-relaxed text-sky-50">
                           <p className="font-bold text-white">Hello!</p>
                           <p className="mt-0.5">
-                            I&apos;m your AI Assistant. Ask me anything... I&apos;m here to help you build games, apps, ideas &amp; 3D visuals.
+                            I&apos;m your AI Assistant. Ask me anything... I&apos;m here to help you craft websites, ideas &amp; visual concepts.
                           </p>
                         </div>
                       </div>
