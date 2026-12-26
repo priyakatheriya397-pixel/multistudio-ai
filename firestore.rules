@@ -81,16 +81,67 @@ service cloud.firestore {
       && data.updatedAt is timestamp;
     }
 
-    // --- Players Collection (Strict Owner-Only Isolation) ---
-    // Supports both Google sign-in and anonymous Guest accounts as requested.
-    match /players/{userId} {
-      // No list scraping allowed
-      allow list: if false;
+    // Validation Blueprint for UserProfile (called on BOTH create and update)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'userId',
+        'displayName',
+        'provider',
+        'likedStudio',
+        'visitsCount',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'userId',
+        'displayName',
+        'email',
+        'photoURL',
+        'provider',
+        'likedStudio',
+        'visitsCount',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.userId is string
+      && isValidId(data.userId)
+      && data.userId == request.auth.uid
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 64
+      && (!('email' in data) || (data.email is string && data.email.size() >= 1 && data.email.size() <= 128))
+      && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512 && (data.photoURL == '' || data.photoURL.matches('^https://.*'))))
+      && data.provider is string && data.provider.size() <= 16 && data.provider in ['google', 'email']
+      && data.likedStudio is bool
+      && data.visitsCount is number && data.visitsCount >= 0 && data.visitsCount <= 1000000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
 
-      // Single-document read restricted strictly to the owning authenticated user
+    // Validation Blueprint for GlobalStats (called on BOTH create and update)
+    function isValidGlobalStats(data) {
+      return data.keys().hasAll(['views', 'visitors', 'likes', 'updatedAt'])
+      && data.keys().hasOnly(['views', 'visitors', 'likes', 'updatedAt'])
+      && data.views is number && data.views >= 0 && data.views <= 100000000
+      && data.visitors is number && data.visitors >= 0 && data.visitors <= 100000000
+      && data.likes is number && data.likes >= 0 && data.likes <= 100000000
+      && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint for StudioLike (called on create)
+    function isValidStudioLike(data) {
+      return data.keys().hasAll(['userId', 'displayName', 'likedAt'])
+      && data.keys().hasOnly(['userId', 'displayName', 'likedAt'])
+      && data.userId is string
+      && isValidId(data.userId)
+      && data.userId == request.auth.uid
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 64
+      && data.likedAt is timestamp;
+    }
+
+    // --- Players Collection (Strict Owner-Only Isolation) ---
+    match /players/{userId} {
+      allow list: if false;
       allow get: if isValidId(userId) && isOwner(userId);
 
-      // Create: auth -> path/schema -> server timestamps -> ownership
       allow create: if isSignedIn()
         && isValidId(userId)
         && isOwner(userId)
@@ -98,7 +149,6 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      // Update: validation helper wraps entire update block; named action allowlist + immutable fields
       allow update: if isSignedIn()
         && isValidPlayerProfile(incoming())
         && isValidId(userId)
@@ -107,7 +157,6 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Action: Sync player progression & settings
           incoming().diff(existing()).affectedKeys().hasOnly([
             'displayName',
             'coins',
@@ -121,8 +170,90 @@ service cloud.firestore {
           ])
         );
 
-      // Delete disabled from client SDK to preserve progression integrity
       allow delete: if false;
+    }
+
+    // --- Users Collection (Strict Owner-Only PII Isolation) ---
+    match /users/{userId} {
+      allow list: if false;
+      allow get: if isValidId(userId) && isOwner(userId);
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidUserProfile(incoming())
+        && isValidId(userId)
+        && isOwner(userId)
+        && incoming().userId == existing().userId
+        && incoming().provider == existing().provider
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            incoming().visitsCount >= existing().visitsCount
+            && incoming().visitsCount <= existing().visitsCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'email',
+              'photoURL',
+              'likedStudio',
+              'visitsCount',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // --- Global Community Stats (Public Read, Strict Monotonic +1 Increments) ---
+    match /stats/{statId} {
+      allow list: if false;
+      allow get: if statId == 'global';
+
+      allow create: if statId == 'global'
+        && isValidGlobalStats(incoming())
+        && incoming().views <= 1
+        && incoming().visitors <= 1
+        && incoming().likes <= 1
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidGlobalStats(incoming())
+        && statId == 'global'
+        && incoming().updatedAt == request.time
+        && incoming().views >= existing().views
+        && incoming().views <= existing().views + 1
+        && incoming().visitors >= existing().visitors
+        && incoming().visitors <= existing().visitors + 1
+        && incoming().likes >= existing().likes
+        && incoming().likes <= existing().likes + 1
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'views',
+          'visitors',
+          'likes',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // --- Studio Likes (One-per-User Authenticated Receipt) ---
+    match /studioLikes/{userId} {
+      allow list: if false;
+      allow get: if isValidId(userId) && isOwner(userId);
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidStudioLike(incoming())
+        && incoming().likedAt == request.time;
+
+      allow update, delete: if false;
     }
   }
 }

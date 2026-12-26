@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { Menu, Moon, Sun, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { LogIn, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import { BrandEmblem } from './BrandEmblem';
+import { useStudioAuth } from './AuthContext';
 
 export type ActivePage =
   | 'home'
@@ -33,12 +34,12 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { page: 'home', label: 'Overview' },
-  { page: 'website', label: 'Create Website' },
-  { page: 'app', label: 'Create App' },
+  { page: 'website', label: 'Website Builder', shortLabel: 'Website' },
+  { page: 'app', label: 'App Builder', shortLabel: 'App Builder' },
   {
     page: 'studio-hub',
-    label: 'Create Animation & Presentation',
-    shortLabel: 'Animation & Decks',
+    label: 'Canva Studio',
+    shortLabel: 'Canva Studio',
     matchPages: ['studio-hub', 'canva-animation', 'canva-presentation', 'animation', 'presentation'],
   },
   { page: 'play-game', label: '🎮 Play Game', shortLabel: '🎮 Play Game' },
@@ -52,15 +53,34 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
   onToggleTheme,
   onSelectPage,
 }) => {
+  const { user, profile, authReady, openAuthModal, signInWithGoogle, signOutUser } = useStudioAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDrawerOpen(false);
+      if (e.key === 'Escape') {
+        setDrawerOpen(false);
+        setAccountOpen(false);
+      }
+    };
+    const onDocClick = (e: MouseEvent) => {
+      if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
+        setAccountOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onDocClick);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onDocClick);
+    };
   }, []);
+
+  const displayName =
+    profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Account';
+  const avatarInitial = displayName.charAt(0).toUpperCase();
 
   const handlePick = (page: ActivePage) => {
     setDrawerOpen(false);
@@ -124,6 +144,75 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             </button>
 
+            {authReady && !user && (
+              <button
+                type="button"
+                onClick={openAuthModal}
+                title="Continue with Google or Email"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-cyan-500/40 bg-white/90 dark:bg-slate-900/80 hover:bg-cyan-50 dark:hover:bg-slate-800 text-[12.5px] font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              >
+                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" aria-hidden="true">
+                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14A11.995 11.995 0 0 0 12 24Z" />
+                  <path fill="#FBBC05" d="M5.28 14.24A7.18 7.18 0 0 1 4.9 12c0-.78.14-1.54.38-2.24V6.62H1.29A11.995 11.995 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.99-3.14Z" />
+                  <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.69 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+                </svg>
+                <span>Sign In</span>
+              </button>
+            )}
+
+            {authReady && user && (
+              <div ref={accountRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setAccountOpen((v) => !v)}
+                  aria-label="Account menu"
+                  className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-slate-300 dark:border-slate-600/80 bg-white/85 dark:bg-slate-900/80 hover:border-cyan-400/60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {user.photoURL ? (
+                    <img
+                      src={user.photoURL}
+                      alt=""
+                      className="w-6 h-6 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="w-6 h-6 rounded-full bg-gradient-to-br from-cyan-400 to-violet-500 text-[#060911] text-[11px] font-extrabold flex items-center justify-center">
+                      {avatarInitial}
+                    </span>
+                  )}
+                  <span className="hidden sm:inline max-w-[96px] truncate text-[12.5px] font-semibold text-slate-800 dark:text-slate-100">
+                    {displayName}
+                  </span>
+                </button>
+
+                {accountOpen && (
+                  <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white dark:bg-[#0d1322] border border-slate-200 dark:border-slate-700/80 shadow-xl p-2 z-50">
+                    <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800">
+                      <div className="text-[13px] font-bold text-slate-900 dark:text-white truncate">
+                        {displayName}
+                      </div>
+                      {user.email && (
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {user.email}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountOpen(false);
+                        void signOutUser();
+                      }}
+                      className="mt-1 w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[12.5px] font-semibold text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/12 transition-colors cursor-pointer"
+                    >
+                      <LogOut size={14} />
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             <button
               type="button"
               onClick={() => handlePick('create-hub')}
@@ -135,8 +224,9 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
             <button
               type="button"
               onClick={() => setDrawerOpen((v) => !v)}
-              className="xl:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-slate-300 dark:border-slate-400/20 bg-white/80 dark:bg-slate-900/70 text-slate-800 dark:text-slate-200 hover:text-cyan-600 dark:hover:text-cyan-300 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center w-10 h-10 rounded-lg border border-slate-300 dark:border-slate-400/25 bg-white/90 dark:bg-slate-900/80 text-slate-800 dark:text-slate-100 hover:text-cyan-600 dark:hover:text-cyan-300 hover:border-cyan-500/40 transition-colors cursor-pointer shrink-0"
               aria-label={drawerOpen ? 'Close menu' : 'Open menu'}
+              title={drawerOpen ? 'Close menu' : 'Menu'}
               aria-expanded={drawerOpen}
             >
               {drawerOpen ? <X size={20} /> : <Menu size={20} />}
@@ -146,7 +236,7 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
       </header>
 
       <div
-        className={`fixed inset-0 z-40 xl:hidden transition-opacity duration-200 ${
+        className={`fixed inset-0 z-[70] transition-opacity duration-200 ${
           drawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
         aria-hidden={!drawerOpen}
@@ -160,9 +250,11 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
             drawerOpen ? 'translate-x-0' : 'translate-x-full'
           }`}
         >
-          <nav aria-label="Mobile navigation" className="flex flex-col gap-1.5">
+          <nav aria-label="Main navigation menu" className="flex flex-col gap-1.5">
             {NAV_ITEMS.map((item) => {
-              const isActive = activePage === item.page;
+              const isActive = item.matchPages
+                ? item.matchPages.includes(activePage)
+                : activePage === item.page;
               return (
                 <button
                   key={item.page}
@@ -178,9 +270,65 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => {
+                setDrawerOpen(false);
+                window.dispatchEvent(new CustomEvent('multi-studio:open-spacebot'));
+              }}
+              className="w-full text-left px-4 py-3 rounded-lg text-[15px] font-medium text-sky-700 dark:text-sky-300 hover:bg-sky-500/10 transition-colors whitespace-nowrap min-h-[44px] cursor-pointer"
+            >
+              SPACE BOT
+            </button>
           </nav>
 
-          <div className="pt-6 border-t border-slate-200 dark:border-slate-400/15">
+          <div className="pt-6 border-t border-slate-200 dark:border-slate-400/15 space-y-2.5">
+            {authReady && !user && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    void signInWithGoogle().catch(() => {
+                      openAuthModal();
+                    });
+                  }}
+                  className="w-full py-2.5 rounded-lg text-[14px] font-semibold border border-slate-300 dark:border-slate-600/80 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2 min-h-[44px] cursor-pointer"
+                >
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
+                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14A11.995 11.995 0 0 0 12 24Z" />
+                    <path fill="#FBBC05" d="M5.28 14.24A7.18 7.18 0 0 1 4.9 12c0-.78.14-1.54.38-2.24V6.62H1.29A11.995 11.995 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.99-3.14Z" />
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.69 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+                  </svg>
+                  <span>Continue with Google</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    openAuthModal();
+                  }}
+                  className="w-full py-2.5 rounded-lg text-[14px] font-semibold border border-cyan-500/40 bg-cyan-500/10 text-cyan-700 dark:text-cyan-200 flex items-center justify-center gap-2 min-h-[44px] cursor-pointer"
+                >
+                  <LogIn size={15} />
+                  <span>Sign In with Email</span>
+                </button>
+              </>
+            )}
+            {authReady && user && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  void signOutUser();
+                }}
+                className="w-full py-2.5 rounded-lg text-[14px] font-semibold border border-rose-300/60 dark:border-rose-500/35 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-200 flex items-center justify-center gap-2 min-h-[44px] cursor-pointer"
+              >
+                <LogOut size={15} />
+                <span>Sign Out ({displayName})</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handlePick('create-hub')}

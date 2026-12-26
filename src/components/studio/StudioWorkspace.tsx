@@ -899,7 +899,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 <span className="font-display text-[15px] font-bold text-slate-900">AI Studio</span>
               </div>
               <span className="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-600">
-                gemini-2.5-flash
+                gemini-helium
               </span>
             </div>
 

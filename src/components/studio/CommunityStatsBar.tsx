@@ -1,6 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Eye, Heart, Lock, ShieldCheck, Users, X } from 'lucide-react';
 import { playTapSound } from '../../studio/uiSounds';
+import {
+  hasUserLikedInFirestore,
+  recordGlobalVisitOrViewInFirestore,
+  recordStudioLikeInFirestore,
+} from '../../firebase/studioSync';
+import { useStudioAuth } from './AuthContext';
 
 const COUNTER_BASE = 'https://api.counterapi.dev/v1/multistudio-prateek';
 const VISITED_KEY = 'multistudio_visited';
@@ -139,6 +145,7 @@ function formatStat(num: number): string {
 }
 
 export const CommunityStatsBar: React.FC = () => {
+  const { user, profile, refreshProfile } = useStudioAuth();
   const [stats, setStats] = useState<StatsState>(() => loadCachedStats());
   const [liked, setLiked] = useState<boolean>(() => {
     try {
@@ -164,6 +171,24 @@ export const CommunityStatsBar: React.FC = () => {
   const fetchedRef = useRef(false);
 
   useEffect(() => {
+    if (!user) return;
+    let active = true;
+    void hasUserLikedInFirestore(user.uid).then((alreadyLiked) => {
+      if (active && alreadyLiked) {
+        setLiked(true);
+        try {
+          localStorage.setItem(LIKED_KEY, 'true');
+        } catch {
+          // ignore
+        }
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  useEffect(() => {
     if (fetchedRef.current) return;
     fetchedRef.current = true;
 
@@ -179,9 +204,10 @@ export const CommunityStatsBar: React.FC = () => {
         // ignore storage errors
       }
 
-      void logActivity(isNewVisitor ? 'visit' : 'view', 'Visitor');
+      void logActivity(isNewVisitor ? 'visit' : 'view', profile?.displayName || 'Visitor');
 
-      const [viewsVal, visitorsVal, likesVal] = await Promise.all([
+      const [fsStats, viewsVal, visitorsVal, likesVal] = await Promise.all([
+        recordGlobalVisitOrViewInFirestore(isNewVisitor),
         fetchCounterCount('views/up'),
         fetchCounterCount(isNewVisitor ? 'visitors/up' : 'visitors'),
         fetchCounterCount('likes'),
@@ -190,9 +216,13 @@ export const CommunityStatsBar: React.FC = () => {
       if (cancelled) return;
 
       const next: StatsState = {
-        views: viewsVal ?? cached.views + 1,
-        visitors: visitorsVal ?? (isNewVisitor ? cached.visitors + 1 : Math.max(1, cached.visitors)),
-        likes: likesVal ?? cached.likes,
+        views: Math.max(fsStats?.views ?? 0, viewsVal ?? 0, cached.views + 1),
+        visitors: Math.max(
+          fsStats?.visitors ?? 0,
+          visitorsVal ?? 0,
+          isNewVisitor ? cached.visitors + 1 : Math.max(1, cached.visitors)
+        ),
+        likes: Math.max(fsStats?.likes ?? 0, likesVal ?? 0, cached.likes),
       };
 
       setStats(next);
@@ -204,7 +234,7 @@ export const CommunityStatsBar: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [profile?.displayName]);
 
   const submitLike = async (displayName: string) => {
     setLikePromptOpen(false);
@@ -224,12 +254,21 @@ export const CommunityStatsBar: React.FC = () => {
     setStats(optimisticStats);
     saveCachedStats(optimisticStats);
 
-    void logActivity('like', displayName.trim() || 'Anonymous');
+    const resolvedName =
+      displayName.trim() || profile?.displayName || user?.displayName || 'Anonymous';
+    void logActivity('like', resolvedName);
 
-    const serverLikes = await fetchCounterCount('likes/up');
-    if (serverLikes !== null) {
+    const [fsLikes, serverLikes] = await Promise.all([
+      recordStudioLikeInFirestore(resolvedName),
+      fetchCounterCount('likes/up'),
+    ]);
+    if (user) {
+      void refreshProfile();
+    }
+    const authoritative = Math.max(fsLikes ?? 0, serverLikes ?? 0);
+    if (authoritative > 0) {
       setStats((prev) => {
-        const updated = { ...prev, likes: serverLikes };
+        const updated = { ...prev, likes: Math.max(prev.likes, authoritative) };
         saveCachedStats(updated);
         return updated;
       });

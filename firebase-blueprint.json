@@ -82,6 +82,121 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated MULTI STUDIO user profile saved via Google or Email sign-in.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User's display name.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address (owner-only private field).",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional HTTPS avatar URL.",
+          "maxLength": 512
+        },
+        "provider": {
+          "type": "string",
+          "description": "Authentication provider used.",
+          "enum": ["google", "email"],
+          "maxLength": 16
+        },
+        "likedStudio": {
+          "type": "boolean",
+          "description": "Whether the user has liked MULTI STUDIO."
+        },
+        "visitsCount": {
+          "type": "number",
+          "description": "Number of signed-in visits recorded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user profile was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "provider",
+        "likedStudio",
+        "visitsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GlobalStats": {
+      "title": "GlobalStats",
+      "description": "Aggregate MULTI STUDIO views, visitors, and likes counters.",
+      "type": "object",
+      "properties": {
+        "views": {
+          "type": "number",
+          "description": "Total page views."
+        },
+        "visitors": {
+          "type": "number",
+          "description": "Total unique visitors."
+        },
+        "likes": {
+          "type": "number",
+          "description": "Total studio likes."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest stat update."
+        }
+      },
+      "required": ["views", "visitors", "likes", "updatedAt"]
+    },
+    "StudioLike": {
+      "title": "StudioLike",
+      "description": "One-per-user authenticated studio like receipt.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who liked.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Optional display name captured at like time.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "likedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the like was recorded."
+        }
+      },
+      "required": ["userId", "displayName", "likedAt"]
     }
   },
   "firestore": {
@@ -90,6 +205,24 @@
         "$ref": "#/entities/PlayerProfile"
       },
       "description": "Private player progression document readable and writable only by its authenticated owner."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private MULTI STUDIO user profile document containing PII (email) readable and writable only by its authenticated owner."
+    },
+    "/stats/{statId}": {
+      "schema": {
+        "$ref": "#/entities/GlobalStats"
+      },
+      "description": "Public aggregate counters document (id: 'global') allowing monotonic +1 counter increments."
+    },
+    "/studioLikes/{userId}": {
+      "schema": {
+        "$ref": "#/entities/StudioLike"
+      },
+      "description": "One-per-account like receipt writable and readable only by its owning authenticated user."
     }
   }
 }

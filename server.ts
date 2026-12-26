@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
+import { buildSpaceBotFallbackReply } from './src/studio/spaceBotFallback.ts';
 
 dotenv.config();
 
@@ -60,7 +61,8 @@ interface PublishedRecord {
 
 const publishedProjects = new Map<string, PublishedRecord>();
 
-const GENERATION_MODEL = 'gemini-2.5-flash';
+const GENERATION_MODEL = 'gemini-helium';
+const FALLBACK_GENERATION_MODEL = 'gemini-3.5-flash-lite';
 
 function isValidThreeJs3DHtml(html: string): boolean {
   const hasThreeCdn = /three(?:\.min)?\.js/i.test(html);
@@ -77,40 +79,41 @@ async function runGeminiGeneration(
   inputPayload: string | Array<{ type: 'text'; text: string } | { type: 'image'; mime_type: string; data: string }>,
   systemInstruction: string
 ): Promise<string> {
-  // 1) Try Interactions API with gemini-2.5-flash
-  try {
-    const interaction = await ai.interactions.create({
-      model: GENERATION_MODEL,
-      input: inputPayload,
-      system_instruction: systemInstruction,
-      generation_config: {
-        temperature: 0.9,
-      },
-      store: false,
-    });
-    const txt = interaction.output_text ?? '';
-    if (txt.trim()) return txt;
-  } catch (err1) {
-    const msg1 = err1 instanceof Error ? err1.message : String(err1);
-    console.warn(`[MULTI STUDIO] Interactions API (${GENERATION_MODEL}) fallback to generateContent:`, msg1);
-    // Retry without temperature if INVALID_ARGUMENT
-    if (/temperature/i.test(msg1)) {
-      try {
-        const retry = await ai.interactions.create({
-          model: GENERATION_MODEL,
-          input: inputPayload,
-          system_instruction: systemInstruction,
-          store: false,
-        });
-        const retryTxt = retry.output_text ?? '';
-        if (retryTxt.trim()) return retryTxt;
-      } catch {
-        // continue to generateContent fallback
+  // 1) Try Interactions API across active models (gemini-helium -> gemini-3.5-flash-lite)
+  for (const model of [GENERATION_MODEL, FALLBACK_GENERATION_MODEL]) {
+    try {
+      const interaction = await ai.interactions.create({
+        model,
+        input: inputPayload,
+        system_instruction: systemInstruction,
+        generation_config: {
+          temperature: 0.85,
+        },
+        store: false,
+      });
+      const txt = interaction.output_text ?? '';
+      if (txt.trim()) return txt;
+    } catch (err1) {
+      const msg1 = err1 instanceof Error ? err1.message : String(err1);
+      if (/temperature/i.test(msg1)) {
+        try {
+          const retry = await ai.interactions.create({
+            model,
+            input: inputPayload,
+            system_instruction: systemInstruction,
+            store: false,
+          });
+          const retryTxt = retry.output_text ?? '';
+          if (retryTxt.trim()) return retryTxt;
+        } catch {
+          // continue to next model
+        }
       }
+      console.warn(`[MULTI STUDIO] Interactions API (${model}) unavailable:`, msg1);
     }
   }
 
-  // 2) Fallback to ai.models.generateContent with gemini-2.5-flash
+  // 2) Fallback to ai.models.generateContent with gemini-3.5-flash-lite
   const contents =
     typeof inputPayload === 'string'
       ? inputPayload
@@ -121,7 +124,7 @@ async function runGeminiGeneration(
         );
 
   const genRes = await ai.models.generateContent({
-    model: GENERATION_MODEL,
+    model: FALLBACK_GENERATION_MODEL,
     contents,
     config: {
       systemInstruction,
@@ -131,8 +134,21 @@ async function runGeminiGeneration(
   return genRes.text ?? '';
 }
 
+function resolveGeminiApiKey(): string {
+  const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
+  return (
+    metaEnv?.VITE_GEMINI_API_KEY ||
+    metaEnv?.VITE_API_KEY ||
+    process.env.VITE_GEMINI_API_KEY ||
+    process.env.VITE_API_KEY ||
+    process.env.GEMINI_API_KEY ||
+    process.env.API_KEY ||
+    ''
+  ).trim();
+}
+
 function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY;
+  const apiKey = resolveGeminiApiKey();
   if (!apiKey) return null;
   return new GoogleGenAI({
     apiKey,
@@ -295,7 +311,7 @@ async function startServer() {
   });
 
   app.get('/api/studio/key-status', (_req, res) => {
-    const configured = Boolean(process.env.GEMINI_API_KEY || process.env.API_KEY);
+    const configured = Boolean(resolveGeminiApiKey());
     res.json({ configured, model: GENERATION_MODEL });
   });
 
@@ -449,14 +465,14 @@ async function startServer() {
       });
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
-      console.error(`[MULTI STUDIO] Gemini ${GENERATION_MODEL} error (${safeMode}):`, errMsg);
-
       if (safeMode === 'game') {
+        console.error(`[MULTI STUDIO] Gemini ${GENERATION_MODEL} error (${safeMode}):`, errMsg);
         return res.status(503).json({
           error: 'AI Studio API Key needed or busy — please retry in 5 seconds',
         });
       }
 
+      console.warn(`[MULTI STUDIO] Gemini ${GENERATION_MODEL} unavailable (${safeMode}), using Smart Fallback:`, errMsg);
       return res.json({
         useFallback: true,
         engine: 'fallback',
@@ -476,10 +492,13 @@ async function startServer() {
       if (!Array.isArray(messages) || messages.length === 0) {
         return res.status(400).json({ error: 'Please send a message.' });
       }
+      const lastUserText =
+        [...messages].reverse().find((m) => m?.role === 'user' && typeof m?.text === 'string')?.text || '';
       const ai = getGeminiClient();
       if (!ai) {
-        return res.status(503).json({
-          error: 'AI Studio API Key needed or busy — please retry in 5 seconds',
+        return res.json({
+          reply: buildSpaceBotFallbackReply(lastUserText),
+          engine: 'fallback',
         });
       }
       const history = messages
@@ -538,23 +557,34 @@ async function startServer() {
       }
 
       if (!replyText) {
-        const interaction = await ai.interactions.create({
-          model: GENERATION_MODEL,
-          input: promptText,
-          system_instruction: systemInstruction,
-          generation_config: { temperature: 0.7 },
-          store: false,
-        });
-        replyText = interaction.output_text?.trim() || '';
+        for (const model of [GENERATION_MODEL, FALLBACK_GENERATION_MODEL]) {
+          try {
+            const interaction = await ai.interactions.create({
+              model,
+              input: promptText,
+              system_instruction: systemInstruction,
+              generation_config: { temperature: 0.7 },
+              store: false,
+            });
+            replyText = interaction.output_text?.trim() || '';
+            if (replyText) break;
+          } catch {
+            // Try next active model
+          }
+        }
       }
 
-      const reply =
-        replyText ||
-        '## Ready to Build\n\nTell me your **2D/3D game**, **app**, **animation**, or **presentation** idea and I will craft a rich, high-converting prompt for you.\n\n> **Key Takeaway:** Include a visual style, core mechanic, and goal for the best results.';
-      return res.json({ reply });
+      const reply = replyText || buildSpaceBotFallbackReply(lastUserText);
+      return res.json({ reply, engine: replyText ? GENERATION_MODEL : 'fallback' });
     } catch {
-      return res.status(503).json({
-        error: 'AI Studio API Key needed or busy — please retry in 5 seconds',
+      const reqBody = req.body as { messages?: { role?: string; text?: string }[] };
+      const lastUserText =
+        Array.isArray(reqBody?.messages)
+          ? [...reqBody.messages].reverse().find((m) => m?.role === 'user' && typeof m?.text === 'string')?.text || ''
+          : '';
+      return res.json({
+        reply: buildSpaceBotFallbackReply(lastUserText),
+        engine: 'fallback',
       });
     }
   });

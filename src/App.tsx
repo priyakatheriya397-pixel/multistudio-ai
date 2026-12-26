@@ -13,6 +13,8 @@ import { IronBellGamePage } from './components/studio/IronBellGamePage';
 import { UpgradeModal } from './components/studio/UpgradeModal';
 import { AboutSection } from './components/studio/AboutSection';
 import { ContactSection } from './components/studio/ContactSection';
+import { AuthProvider } from './components/studio/AuthContext';
+import { AuthModal } from './components/studio/AuthModal';
 import { BrandEmblem } from './components/studio/BrandEmblem';
 import { SpaceBot } from './components/studio/SpaceBot';
 import { PageAmbientBackground } from './components/studio/PageAmbientBackground';
@@ -198,8 +200,9 @@ export default function App() {
     (activePage === 'play-game' && ironBellPlaying);
 
   return (
-    <div className="relative min-h-screen bg-[#f4f7fb] dark:bg-[#060911] text-slate-900 dark:text-[#f4f7fb] flex flex-col transition-colors duration-200">
-      <PageAmbientBackground activePage={activePage} />
+    <AuthProvider>
+      <div className="relative min-h-screen bg-[#f4f7fb] dark:bg-[#060911] text-slate-900 dark:text-[#f4f7fb] flex flex-col transition-colors duration-200">
+        <PageAmbientBackground activePage={activePage} />
 
       <div className="relative z-10 flex flex-col min-h-screen">
         {!isFullScreenEditor && (
@@ -349,6 +352,7 @@ export default function App() {
       </div>
 
       <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} />
+      <AuthModal />
       {!isFullScreenEditor && <SpaceBot onOpenAbout={() => navigateToPage('about')} />}
 
       {showIntro && (
@@ -359,6 +363,7 @@ export default function App() {
           }}
         />
       )}
-    </div>
+      </div>
+    </AuthProvider>
   );
 }

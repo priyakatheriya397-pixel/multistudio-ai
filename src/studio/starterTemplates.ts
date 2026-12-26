@@ -436,34 +436,35 @@ const STARTER_WEBSITE_HTML = `<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Starter Website</title>
+  <title>Apex Horizon — Modern Web Showcase</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-white text-slate-900 font-sans antialiased">
+<body class="bg-slate-50 text-slate-900 font-sans antialiased">
   <header class="border-b border-slate-200 bg-white/90 backdrop-blur sticky top-0 z-10">
     <div class="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
-      <span class="font-bold text-sky-600 tracking-tight">My Website</span>
-      <div class="flex items-center gap-5 text-sm text-slate-600">
-        <a href="#features" class="hover:text-sky-600">Features</a>
-        <a href="#cta" class="px-3.5 py-1.5 rounded-lg bg-sky-600 text-white font-medium hover:bg-sky-700">Get Started</a>
-      </div>
+      <span class="font-extrabold text-sky-600 tracking-tight text-lg">Apex Horizon</span>
+      <nav class="flex items-center gap-5 text-sm font-medium text-slate-600">
+        <a href="#features" class="hover:text-sky-600">Capabilities</a>
+        <a href="#cta" class="px-4 py-2 rounded-xl bg-sky-600 text-white font-semibold hover:bg-sky-700 transition">Launch Now</a>
+      </nav>
     </div>
   </header>
   <main class="max-w-5xl mx-auto px-6 py-20 text-center">
-    <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900">Design your website in seconds</h1>
-    <p class="mt-4 max-w-xl mx-auto text-slate-600">Describe the site you want in the chat panel on the right to generate a live responsive website.</p>
+    <span class="inline-block px-3.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-xs font-bold uppercase tracking-wider mb-5">Fresh Canvas Ready</span>
+    <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900">Build any custom website instantly</h1>
+    <p class="mt-4 max-w-xl mx-auto text-slate-600 leading-relaxed">Enter any topic—portfolio, e-commerce store, SaaS dashboard, gaming hub, or event page—in Chat to render a complete responsive site live.</p>
     <div id="features" class="mt-14 grid gap-5 sm:grid-cols-3 text-left">
-      <div class="p-5 rounded-xl border border-slate-200 bg-sky-50/40">
-        <h3 class="font-semibold text-slate-900">Responsive Preview</h3>
-        <p class="mt-1.5 text-sm text-slate-600">Switch between desktop, tablet, and mobile viewports from the top bar.</p>
+      <div class="p-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <h3 class="font-bold text-slate-900">Responsive Layouts</h3>
+        <p class="mt-2 text-sm text-slate-600">Preview seamlessly across desktop, tablet, and mobile viewports from the top toolbar.</p>
       </div>
-      <div class="p-5 rounded-xl border border-slate-200 bg-sky-50/40">
-        <h3 class="font-semibold text-slate-900">Version History</h3>
-        <p class="mt-1.5 text-sm text-slate-600">Restore earlier versions anytime through the Settings menu.</p>
+      <div class="p-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <h3 class="font-bold text-slate-900">Interactive Components</h3>
+        <p class="mt-2 text-sm text-slate-600">Every site ships with working menus, filters, modals, FAQs, and validated forms.</p>
       </div>
-      <div class="p-5 rounded-xl border border-slate-200 bg-sky-50/40">
-        <h3 class="font-semibold text-slate-900">Instant Publish</h3>
-        <p class="mt-1.5 text-sm text-slate-600">Share your finished site with a live link generated right inside Studio.</p>
+      <div class="p-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <h3 class="font-bold text-slate-900">Instant Publishing</h3>
+        <p class="mt-2 text-sm text-slate-600">Generate a live shareable link or restore earlier versions right from Settings.</p>
       </div>
     </div>
     <div id="cta" class="mt-14"></div>

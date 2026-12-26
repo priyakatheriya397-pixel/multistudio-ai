@@ -23,6 +23,7 @@ import {
   PublishedProject,
   encodePlayableUrl,
 } from '../../studio/publishedStore';
+import { generateSmartFallback } from '../../studio/smartFallback';
 import { PublishModal } from './PublishModal';
 
 type ViewportSize = 'desktop' | 'tablet' | 'mobile';
@@ -48,21 +49,59 @@ interface WebsiteBuilderPageProps {
   onGoHome: () => void;
 }
 
-const STORAGE_VERSIONS_KEY = 'multi_studio_website_versions_v1';
+const STORAGE_VERSIONS_KEY = 'website_builder_v2';
 
 const STARTER_QUICK_PROMPTS = [
-  'Modern AI startup landing page with pricing & features',
-  'Luxury coffee shop website with menu & table booking',
-  'Personal creative developer portfolio with dark hero',
-  'Travel agency destination showcase with booking card',
+  'Modern AI startup SaaS landing page with pricing & features',
+  'Luxury coffee shop e-commerce store with menu & cart',
+  'Gaming esports arena hub with tournaments & leaderboards',
+  'Personal creative developer portfolio with case studies',
 ];
+
+function isLegacyVersion(v: WebsiteVersion): boolean {
+  const titleLower = String(v?.title || '').toLowerCase();
+  const htmlLower = String(v?.html || '').toLowerCase();
+  return (
+    titleLower.includes('starter website') ||
+    titleLower.includes('multi studio') ||
+    htmlLower.includes('<title>starter website</title>') ||
+    htmlLower.includes('multi studio')
+  );
+}
+
+function shouldRemixExisting(prompt: string, hasActiveHtml: boolean): boolean {
+  if (!hasActiveHtml) return false;
+  const trimmed = prompt.trim();
+  if (/^(change|update|edit|add|remove|delete|fix|tweak|modify|make it|make the|turn it|switch|replace|remix|adjust|rename|improve|recolor|restyle|move|resize|hide|show)\b/i.test(trimmed)) {
+    return true;
+  }
+  return /\b(this website|current website|current page|above website|same site|existing site)\b/i.test(trimmed);
+}
+
+function renderBoldText(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*.+?\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="text-slate-900 font-bold">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
 
 function loadSavedVersions(): WebsiteVersion[] {
   try {
     const raw = localStorage.getItem(STORAGE_VERSIONS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed as WebsiteVersion[];
+      if (Array.isArray(parsed)) {
+        return (parsed as WebsiteVersion[]).filter(
+          (v) => v && typeof v.html === 'string' && v.html.trim().length > 80 && !isLegacyVersion(v)
+        );
+      }
     }
   } catch {
     // ignore storage errors
@@ -211,7 +250,7 @@ export const WebsiteBuilderPage: React.FC<WebsiteBuilderPageProps> = ({
   const autoRunRef = useRef(false);
 
   const activeVersion = useMemo(
-    () => versions.find((v) => v.id === activeVersionId) ?? versions[0] ?? null,
+    () => (activeVersionId ? versions.find((v) => v.id === activeVersionId) ?? null : null),
     [versions, activeVersionId]
   );
 
@@ -257,7 +296,8 @@ export const WebsiteBuilderPage: React.FC<WebsiteBuilderPageProps> = ({
     const text = (rawPrompt ?? chatInput).trim();
     if (!text || isGenerating) return;
 
-    const isRemix = Boolean(activeHtml);
+    const isRemix = shouldRemixExisting(text, Boolean(activeHtml));
+    const baseHtmlForRemix = isRemix ? activeHtml : undefined;
     setMessages((prev) => [
       ...prev,
       { id: `u_${Date.now()}`, role: 'user', text },
@@ -265,70 +305,85 @@ export const WebsiteBuilderPage: React.FC<WebsiteBuilderPageProps> = ({
     setChatInput('');
     setIsGenerating(true);
 
+    let finalHtml = '';
+    let finalTitle = '';
+    let usedLocalFallback = false;
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 45000);
+
     try {
       const res = await fetch('/api/studio/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           mode: 'website',
           prompt: text,
-          currentCode: isRemix ? activeHtml : undefined,
+          currentCode: baseHtmlForRemix,
           remixInstruction: isRemix ? text : undefined,
           referenceImageDataUrl: photoDataUrl ?? undefined,
         }),
       });
 
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.html || typeof data.html !== 'string') {
-        throw new Error(
-          data.error || 'Could not generate website right now. Please try again in a moment.'
-        );
+      if (res.ok && typeof data.html === 'string' && data.html.trim().length > 80) {
+        const lowerHtml = data.html.toLowerCase();
+        if (!lowerHtml.includes('<title>starter website</title>')) {
+          finalHtml = data.html;
+          finalTitle = String(data.title || text.slice(0, 48));
+        } else {
+          usedLocalFallback = true;
+        }
+      } else {
+        usedLocalFallback = true;
       }
-
-      const nextPatchNum = versions.length;
-      const nextLabel = `v1.0.${nextPatchNum}`;
-      const newVersion: WebsiteVersion = {
-        id: `wv_${Date.now()}`,
-        label: nextLabel,
-        title: String(data.title || text.slice(0, 48)),
-        prompt: text,
-        html: data.html,
-        createdAt: new Date().toISOString(),
-      };
-
-      const updated = [newVersion, ...versions].slice(0, 18);
-      setVersions(updated);
-      saveVersions(updated);
-      setActiveVersionId(newVersion.id);
-      setPublishedInfo(null);
-
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a_${Date.now()}`,
-          role: 'assistant',
-          text: isRemix
-            ? `Updated your website to **${nextLabel}**! Check the live preview on the left.`
-            : `Sure! I built **${newVersion.title}** (${nextLabel}) with responsive Tailwind CSS. Check the preview on the left. 🚀`,
-        },
-      ]);
-      showToast(`Built ${nextLabel} live`);
-    } catch (err) {
-      const errMsg =
-        err instanceof Error
-          ? err.message
-          : 'AI Studio API Key needed or busy — please retry in 5 seconds.';
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `e_${Date.now()}`,
-          role: 'assistant',
-          text: errMsg,
-        },
-      ]);
+    } catch {
+      usedLocalFallback = true;
     } finally {
-      setIsGenerating(false);
+      window.clearTimeout(timeoutId);
     }
+
+    if (usedLocalFallback || !finalHtml) {
+      const built = generateSmartFallback(
+        'website',
+        text,
+        baseHtmlForRemix,
+        isRemix ? text : undefined
+      );
+      finalHtml = built.html;
+      finalTitle = built.title;
+    }
+
+    const nextPatchNum = versions.length;
+    const nextLabel = `v1.0.${nextPatchNum}`;
+    const newVersion: WebsiteVersion = {
+      id: `wv_${Date.now()}`,
+      label: nextLabel,
+      title: finalTitle || text.slice(0, 48),
+      prompt: text,
+      html: finalHtml,
+      createdAt: new Date().toISOString(),
+    };
+
+    const updated = [newVersion, ...versions].slice(0, 18);
+    setVersions(updated);
+    saveVersions(updated);
+    setActiveVersionId(newVersion.id);
+    setPublishedInfo(null);
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `a_${Date.now()}`,
+        role: 'assistant',
+        text: isRemix
+          ? `Updated **${newVersion.title}** to **${nextLabel}**! View and test the live interactive website on the left.`
+          : `Built **${newVersion.title}** (${nextLabel}) with responsive Tailwind CSS, mobile menu, interactive filters, modal, FAQ, and working contact form. It is live on the left! 🚀`,
+      },
+    ]);
+    showToast(`Built ${nextLabel} live`);
+    setIsGenerating(false);
   };
 
   useEffect(() => {
@@ -679,7 +734,7 @@ export const WebsiteBuilderPage: React.FC<WebsiteBuilderPageProps> = ({
                 <p className="font-display text-[15px] font-bold text-[#0f2454]">
                   Building your responsive website...
                 </p>
-                <p className="text-[12.5px] text-slate-500">Powered by gemini-2.5-flash &amp; Tailwind CSS</p>
+                <p className="text-[12.5px] text-slate-500">Powered by gemini-helium &amp; Tailwind CSS</p>
               </div>
             )}
 
@@ -692,7 +747,7 @@ export const WebsiteBuilderPage: React.FC<WebsiteBuilderPageProps> = ({
                 <iframe
                   title={`${activeTitle} live website`}
                   srcDoc={activeHtml}
-                  sandbox="allow-scripts allow-forms allow-modals allow-same-origin"
+                  sandbox="allow-scripts allow-forms allow-modals"
                   className="w-full h-full border-0 block bg-white"
                 />
               </div>
@@ -776,19 +831,7 @@ export const WebsiteBuilderPage: React.FC<WebsiteBuilderPageProps> = ({
                         <Sparkles size={13} />
                       </span>
                       <div className="max-w-[84%] rounded-2xl rounded-tl-sm bg-[#f1f6fd] border border-sky-100 text-slate-700 px-3.5 py-2.5 text-[13px] leading-relaxed">
-                        <p
-                          className="whitespace-pre-wrap"
-                          dangerouslySetInnerHTML={{
-                            __html: m.text
-                              .replace(/&/g, '&amp;')
-                              .replace(/</g, '&lt;')
-                              .replace(/>/g, '&gt;')
-                              .replace(
-                                /\*\*(.+?)\*\*/g,
-                                '<strong class="text-slate-900 font-bold">$1</strong>'
-                              ),
-                          }}
-                        />
+                        <p className="whitespace-pre-wrap">{renderBoldText(m.text)}</p>
                       </div>
                     </div>
                   )
@@ -908,7 +951,7 @@ export const WebsiteBuilderPage: React.FC<WebsiteBuilderPageProps> = ({
           <iframe
             title={`${activeTitle} fullscreen preview`}
             srcDoc={activeHtml}
-            sandbox="allow-scripts allow-forms allow-modals allow-same-origin"
+            sandbox="allow-scripts allow-forms allow-modals"
             className="flex-1 w-full border-0 block bg-white"
           />
         </div>

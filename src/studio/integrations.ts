@@ -94,7 +94,7 @@ export const STUDIO_INTEGRATIONS: IntegrationItem[] = [
     category: 'AI & Data',
     description: 'Power server-side content, remixing, and smart logic.',
     accent: '#22d3ee',
-    snippet: "await ai.interactions.create({ model: 'gemini-2.5-flash', input });",
+    snippet: "await ai.interactions.create({ model: 'gemini-helium', input });",
   },
   {
     id: 'analytics',

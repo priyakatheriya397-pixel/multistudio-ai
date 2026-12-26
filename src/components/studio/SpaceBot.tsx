@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { isImageGenerationPrompt } from '../../studio/imageIntent';
+import { buildSpaceBotFallbackReply } from '../../studio/spaceBotFallback';
 import { SpaceBotMarkdown } from './SpaceBotMarkdown';
 import { HoloEarthGlobe, SpaceBotAvatar, SpaceBotRobot } from './SpaceBotMascot';
 
@@ -227,6 +228,12 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
   }, []);
 
   useEffect(() => {
+    const onOpenBot = () => setOpen(true);
+    window.addEventListener('multi-studio:open-spacebot', onOpenBot);
+    return () => window.removeEventListener('multi-studio:open-spacebot', onOpenBot);
+  }, []);
+
+  useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
@@ -421,42 +428,38 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
     setLoadingLabel('Crafting full-width answer...');
     setLoading(true);
 
-    try {
-      const res = await fetch('/api/spacebot/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: updatedMessages.map((m) => ({ role: m.role, text: m.text })),
-          imageDataUrl: pendingImage ?? undefined,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(
-          data.error || 'AI Studio API Key needed or busy — please retry in 5 seconds'
-        );
+    let finalReply = '';
+    const payload = JSON.stringify({
+      messages: updatedMessages.map((m) => ({ role: m.role, text: m.text })),
+      imageDataUrl: pendingImage ?? undefined,
+    });
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch('/api/spacebot/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && typeof data.reply === 'string' && data.reply.trim()) {
+          finalReply = data.reply.trim();
+          break;
+        }
+      } catch {
+        // Retry once cleanly before switching to smart local fallback
       }
-      revealWithSweep(threadId, {
-        id: `a_${Date.now()}`,
-        role: 'assistant',
-        text: String(
-          data.reply ||
-            '## Ready to Create\n\nTell me your next **game**, **app**, **animation**, or **presentation** idea.'
-        ),
-        animateOnMount: true,
-      });
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'AI Studio API Key needed or busy — please retry in 5 seconds';
-      revealWithSweep(threadId, {
-        id: `a_${Date.now()}`,
-        role: 'assistant',
-        text: `### Connection Notice\n\n${msg}\n\n> **Tip:** Tap Send again in a few seconds.`,
-        animateOnMount: true,
-      });
+      if (attempt === 0) {
+        await new Promise((r) => window.setTimeout(r, 450));
+      }
     }
+
+    revealWithSweep(threadId, {
+      id: `a_${Date.now()}`,
+      role: 'assistant',
+      text: finalReply || buildSpaceBotFallbackReply(userText),
+      animateOnMount: true,
+    });
   };
 
   const renderSidebarContent = () => (

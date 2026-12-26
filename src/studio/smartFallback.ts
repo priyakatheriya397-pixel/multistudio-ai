@@ -20,8 +20,9 @@ function titleCase(text: string): string {
 
 function cleanTopicTitle(rawPrompt: string, fallback: string): string {
   const cleaned = rawPrompt
-    .replace(/^(create|build|make|design|generate|write)\s+(a|an|the|me)?\s*/i, '')
-    .replace(/\b(presentation|deck|slides|game|app|application|animation|scene|interactive)\b/gi, '')
+    .replace(/\[.*?\]/g, ' ')
+    .replace(/^(create|build|make|design|generate|write|launch|craft)\s+(a|an|the|me|my|new|modern|premium|responsive)?\s*/i, '')
+    .replace(/\b(presentation|deck|slides|game|app|application|animation|scene|interactive|website|webpage|web page|site|landing page|homepage|with|and|that|for me)\b/gi, ' ')
     .replace(/^[\s:,-]+|[\s.,-]+$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -767,60 +768,744 @@ export function generateSmartFallback(
     case 'app':
       return buildFallbackApp(prompt);
     case 'website': {
-      const title = cleanTopicTitle(prompt, 'Modern Studio Website');
+      const lower = prompt.toLowerCase();
+      const rawTitle = cleanTopicTitle(prompt, 'Apex Horizon');
+      const title = escapeHtml(rawTitle);
+
+      const isGaming = /game|gaming|esport|arena|tournament|arcade|rpg|shooter|gamer|clan|leaderboard|steam|console/.test(lower);
+      const isSaas = /saas|ai|startup|software|dashboard|analytics|cloud|crm|platform|automation|builder|fintech|crypto|api|b2b/.test(lower);
+      const isBlog = /blog|magazine|journal|news|editorial|article|newsletter|podcast|guide|wiki|story|stories/.test(lower);
+      const isBooking = /travel|hotel|resort|tour|flight|clinic|doctor|hospital|dental|salon|spa|gym|fitness|yoga|booking|reservation|real estate|property/.test(lower);
+      const isEcommerce = /store|shop|ecom|commerce|product|cafe|coffee|bakery|restaurant|food|fashion|sneaker|buy|cart|watch|jewelry|perfume/.test(lower);
+      const isEvent = /event|fest|summit|conference|hackathon|school|college|workshop|ticket|register|concert|competition|wedding/.test(lower);
+      const isPortfolio = /portfolio|designer|developer|architect|photo|freelance|resume|cv|artist|creator|agency/.test(lower);
+
+      const theme = isGaming
+        ? {
+            brandLabel: 'ESPORTS ARENA',
+            primaryHex: '#7c3aed',
+            accentFrom: '#7c3aed',
+            accentTo: '#ec4899',
+            pillBg: 'bg-purple-50 text-purple-700 border-purple-200',
+            btnBg: 'bg-purple-600 hover:bg-purple-700 text-white',
+            textAccent: 'text-purple-600',
+            heroTitle: `${title} — Compete, Rank & Conquer`,
+            heroSub: 'High-stakes community tournaments, live squad brackets, real-time leaderboards, and instant match lobbies built for competitive players.',
+            ctaPrimary: 'Enter Arena',
+            ctaSecondary: 'Register Squad',
+            nav2: 'Tournaments',
+            nav3: 'Players',
+            stats: [
+              ['84K+', 'Active Players'],
+              ['₹12 Lakh', 'Monthly Prizes'],
+              ['18ms', 'Avg Lobby Ping'],
+            ],
+            categories: ['All', 'Tournaments', 'Squads', 'Drops'],
+            items: [
+              { cat: 'Tournaments', name: 'Midnight Valor Championship', meta: '₹2,50,000 Prize', desc: '5v5 tactical elimination bracket featuring live casting, replay VODs, and verified anti-cheat lobbies.', badge: 'Live Now' },
+              { cat: 'Squads', name: 'Ranked Duo Blitz Cup', meta: 'Sat · 08:00 PM', desc: 'Fast-paced 2v2 knockout rounds designed for rising duos aiming to break into the seasonal leaderboard.', badge: 'Open' },
+              { cat: 'Drops', name: 'Founder Neon Loadout Pack', meta: 'Limited Season', desc: 'Exclusive cosmetic banner set, custom animated avatar frame, and priority scrim access.', badge: 'Rare' },
+              { cat: 'Tournaments', name: 'Solo Arena Showdown', meta: 'Sun · 05:00 PM', desc: 'Pure mechanical skill gauntlet pitting 64 contenders head-to-head across rotating arena maps.', badge: 'Featured' },
+              { cat: 'Squads', name: 'Pro Scrim Verification Hub', meta: 'Daily Lobbies', desc: 'Schedule balanced practice sets against top-ranked regional squads with automated score reporting.', badge: 'Verified' },
+              { cat: 'Drops', name: 'Champion Trophy Emblem', meta: 'Season 04', desc: 'Earnable metallic profile crest awarded automatically to top 100 leaderboard finishers.', badge: 'Reward' },
+            ],
+            features: [
+              ['Low-Latency Lobbies', 'Regional matchmaking nodes keep ping razor sharp so every clutch play lands cleanly.'],
+              ['Instant Brackets', 'Automated seedings, live match updates, and dispute-free result verification inside seconds.'],
+              ['Verified Leaderboards', 'Track seasonal ELO, win streaks, and MVP highlights across every tournament format.'],
+            ],
+            testimonials: [
+              ['Vikram Joshi', 'Team Captain', 'Smoothest weekend tournament platform we have used — brackets updated live with zero delays.'],
+              ['Tara Sen', 'Shoutcaster', 'Crisp layout on both desktop and phone so viewers never miss a match time or scoreline.'],
+            ],
+            faqs: [
+              ['How do I register a squad?', 'Submit your team name and captain email in the form below to lock in a slot for the next bracket.'],
+              ['Are solo players allowed?', 'Yes — join Solo Arena events directly or match with free agents in our daily scrim queue.'],
+              ['How are prizes distributed?', 'Verified winners receive instant digital payouts and champion badges within 48 hours of finals.'],
+            ],
+          }
+        : isSaas
+        ? {
+            brandLabel: 'CLOUD SAAS SUITE',
+            primaryHex: '#2563eb',
+            accentFrom: '#2563eb',
+            accentTo: '#06b6d4',
+            pillBg: 'bg-blue-50 text-blue-700 border-blue-200',
+            btnBg: 'bg-blue-600 hover:bg-blue-700 text-white',
+            textAccent: 'text-blue-600',
+            heroTitle: `${title} — Automate Workflows at Scale`,
+            heroSub: 'Ship faster with real-time operational telemetry, smart automation pipelines, collaborative workspaces, and enterprise-grade security built in.',
+            ctaPrimary: 'Explore Platform',
+            ctaSecondary: 'Book Live Demo',
+            nav2: 'Modules',
+            nav3: 'Customers',
+            stats: [
+              ['99.98%', 'Cloud Uptime'],
+              ['3.8x', 'Faster Delivery'],
+              ['4,200+', 'Teams Running'],
+            ],
+            categories: ['All', 'Automation', 'Analytics', 'Enterprise'],
+            items: [
+              { cat: 'Automation', name: 'Visual Flow Orchestrator', meta: 'No-Code Engine', desc: 'Connect triggers, approvals, and webhooks across your stack in minutes without brittle scripts.', badge: 'Popular' },
+              { cat: 'Analytics', name: 'Live Revenue & Ops Pulse', meta: 'Real-Time Sync', desc: 'Track activation cohorts, cycle speed, and conversion bottlenecks inside one crisp command view.', badge: 'Insight' },
+              { cat: 'Enterprise', name: 'Role-Based Access Control', meta: 'SOC 2 Ready', desc: 'Granular workspace permissions, SSO login, and immutable audit trails for growing organizations.', badge: 'Secure' },
+              { cat: 'Automation', name: 'Smart Alert Routing', meta: 'Sub-Second', desc: 'Escalate high-priority incidents straight to the right owner with full diagnostic context attached.', badge: 'Core' },
+              { cat: 'Analytics', name: 'Custom Executive Reports', meta: 'Scheduled PDF', desc: 'Deliver clean weekly KPI briefings straight to stakeholders without manual spreadsheet exports.', badge: 'New' },
+              { cat: 'Enterprise', name: 'Dedicated API Sandbox', meta: 'REST + Webhooks', desc: 'Test integrations safely against versioned endpoints with automatic retry and rate dashboards.', badge: 'Dev Ready' },
+            ],
+            features: [
+              ['Launch in Minutes', 'Guided templates and instant connectors eliminate weeks of manual onboarding setup.'],
+              ['Unified Source of Truth', 'Keep engineering, product, and operations aligned on the same live numbers.'],
+              ['Built for Growth', 'Scales seamlessly from a two-person founding sprint to global multi-region teams.'],
+            ],
+            testimonials: [
+              ['Siddharth Rao', 'COO, Northstar Ops', 'Replaced four fragmented tools in one week and cut manual reporting hours by 70%.'],
+              ['Neha Chatterjee', 'Head of Product', 'Every dashboard feels effortless on mobile and laptop — our leadership team checks it daily.'],
+            ],
+            faqs: [
+              ['Is there a free starter plan?', 'Yes — teams can launch with full core automation workflows free before upgrading seats.'],
+              ['Can we integrate our existing tools?', 'Connect CRM, messaging, database, and billing systems through native connectors or webhooks.'],
+              ['How is customer data protected?', 'All traffic is encrypted in transit and at rest with strict workspace isolation and audit logs.'],
+            ],
+          }
+        : isBlog
+        ? {
+            brandLabel: 'EDITORIAL JOURNAL',
+            primaryHex: '#0f766e',
+            accentFrom: '#0f766e',
+            accentTo: '#0284c7',
+            pillBg: 'bg-teal-50 text-teal-700 border-teal-200',
+            btnBg: 'bg-teal-700 hover:bg-teal-800 text-white',
+            textAccent: 'text-teal-700',
+            heroTitle: `${title} — Sharp Ideas & Deep Dives`,
+            heroSub: 'Independent essays, practical field guides, interviews with builders, and curated weekly briefings designed for curious readers.',
+            ctaPrimary: 'Read Latest',
+            ctaSecondary: 'Subscribe Free',
+            nav2: 'Articles',
+            nav3: 'Readers',
+            stats: [
+              ['38K+', 'Subscribers'],
+              ['240+', 'Deep Guides'],
+              ['Weekly', 'New Issues'],
+            ],
+            categories: ['All', 'Guides', 'Interviews', 'Opinion'],
+            items: [
+              { cat: 'Guides', name: 'Designing Interfaces That Feel Instant', meta: '8 min read', desc: 'Practical principles for perceived speed, micro-feedback, typography rhythm, and clean spacing.', badge: 'Editor Pick' },
+              { cat: 'Interviews', name: 'Inside Small Teams Shipping Big Products', meta: '12 min read', desc: 'Founders share how ruthless focus and rapid prototyping beat bloated roadmaps every time.', badge: 'Featured' },
+              { cat: 'Opinion', name: 'Why Calm Software Wins Long Term', meta: '6 min read', desc: 'Noise and clutter erode trust — here is how modern digital products win by doing less better.', badge: 'Trending' },
+              { cat: 'Guides', name: 'The Practical Accessibility Checklist', meta: '10 min read', desc: 'Contrast ratios, keyboard flows, and mobile touch targets every launch should pass effortlessly.', badge: 'Playbook' },
+              { cat: 'Interviews', name: 'Building Community Around Craft', meta: '9 min read', desc: 'Lessons from creators who turned niche weekly dispatches into thriving independent publications.', badge: 'Story' },
+              { cat: 'Opinion', name: 'The Future of Browser-Native Creation', meta: '7 min read', desc: 'From design canvases to live interactive apps, the web tab is becoming the universal studio.', badge: 'Issue #42' },
+            ],
+            features: [
+              ['Zero Filler Copy', 'Every piece is edited for clarity, real-world examples, and takeaways you can apply today.'],
+              ['Built for Reading', 'Generous line height, calm palette, and instant filtering keep focus squarely on the writing.'],
+              ['Weekly Digest', 'Get the top three essays and curated tools delivered cleanly every Sunday morning.'],
+            ],
+            testimonials: [
+              ['Ishita Bose', 'Product Designer', 'The one publication I actually open the moment it hits my inbox each week.'],
+              ['Arjun Patel', 'Software Engineer', 'Consistently practical writing without clickbait or recycled buzzwords.'],
+            ],
+            faqs: [
+              ['How often do you publish?', 'New feature essays drop every week alongside curated short guides and builder interviews.'],
+              ['Can I pitch a guest article?', 'Yes — send your topic outline and a short sample through the contact form below.'],
+              ['Is the newsletter free?', 'Our weekly edition is completely free with one-click unsubscribe anytime.'],
+            ],
+          }
+        : isBooking
+        ? {
+            brandLabel: 'RESERVATIONS & CARE',
+            primaryHex: '#059669',
+            accentFrom: '#059669',
+            accentTo: '#0d9488',
+            pillBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+            btnBg: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+            textAccent: 'text-emerald-600',
+            heroTitle: `${title} — Effortless Booking & Experience`,
+            heroSub: 'Browse curated packages, check live highlights, and lock in your personalized reservation with instant confirmation and dedicated host support.',
+            ctaPrimary: 'Browse Packages',
+            ctaSecondary: 'Book Now',
+            nav2: 'Packages',
+            nav3: 'Guest Reviews',
+            stats: [
+              ['9,400+', 'Happy Guests'],
+              ['4.95 / 5', 'Service Rating'],
+              ['24/7', 'Concierge'],
+            ],
+            categories: ['All', 'Signature', 'Weekend', 'Private'],
+            items: [
+              { cat: 'Signature', name: 'All-Inclusive Executive Escape', meta: 'From ₹6,999', desc: 'Curated full-day experience featuring priority check-in, guided sessions, and flexible rescheduling.', badge: 'Bestseller' },
+              { cat: 'Weekend', name: 'Two-Day Recharge Retreat', meta: 'From ₹11,499', desc: 'Unwind with calm spaces, bespoke itinerary planning, complimentary meals, and late checkout.', badge: 'Popular' },
+              { cat: 'Private', name: 'Tailored Group Reservation', meta: 'Custom Quote', desc: 'Dedicated coordinator, private venue access, and customized scheduling for families or teams.', badge: 'VIP' },
+              { cat: 'Signature', name: 'Express First-Visit Session', meta: 'From ₹2,499', desc: 'Streamlined onboarding consultation with clear recommendations and take-home action plan.', badge: 'New' },
+              { cat: 'Weekend', name: 'Sunrise Discovery Pass', meta: 'From ₹3,999', desc: 'Early-access experience designed to beat the crowds with refreshments and guided highlights.', badge: 'Limited' },
+              { cat: 'Private', name: 'Annual Priority Membership', meta: 'Save 25%', desc: 'Unlimited priority booking slots, exclusive member rates, and complimentary guest passes.', badge: 'Value' },
+            ],
+            features: [
+              ['Transparent Pricing', 'Clear package inclusions upfront with zero hidden booking surcharges at confirmation.'],
+              ['Flexible Rescheduling', 'Plans change — adjust dates cleanly up to 24 hours before your scheduled slot.'],
+              ['Dedicated Support', 'Real coordinators respond quickly to customize every detail before you arrive.'],
+            ],
+            testimonials: [
+              ['Kavita Menon', 'Verified Guest', 'Booking took under two minutes and every single detail matched our request perfectly.'],
+              ['Nikhil Gupta', 'Returning Client', 'Warm hospitality, spotless organization, and effortless communication from start to finish.'],
+            ],
+            faqs: [
+              ['How quickly is my booking confirmed?', 'Instant confirmation is sent right after your inquiry with available dates and final details.'],
+              ['Can I reschedule or cancel?', 'Yes — dates can be shifted free of charge up to 24 hours ahead of your appointment.'],
+              ['Do you accommodate custom requests?', 'Share preferences, accessibility needs, or group size in the form and our team handles the rest.'],
+            ],
+          }
+        : isEcommerce
+        ? {
+            brandLabel: 'CRAFTED GOODS',
+            primaryHex: '#ea580c',
+            accentFrom: '#ea580c',
+            accentTo: '#f59e0b',
+            pillBg: 'bg-orange-50 text-orange-700 border-orange-200',
+            btnBg: 'bg-orange-600 hover:bg-orange-700 text-white',
+            textAccent: 'text-orange-600',
+            heroTitle: `${title} — Crafted for Everyday Moments`,
+            heroSub: 'Small-batch quality, transparent sourcing, and express delivery built for modern customers who appreciate thoughtful design.',
+            ctaPrimary: 'Shop Collection',
+            ctaSecondary: 'Our Story',
+            nav2: 'Collection',
+            nav3: 'Reviews',
+            stats: [
+              ['14,800+', 'Orders Delivered'],
+              ['4.9 / 5', 'Verified Rating'],
+              ['48 hrs', 'Express Dispatch'],
+            ],
+            categories: ['All', 'Bestsellers', 'New Arrivals', 'Bundles'],
+            items: [
+              { cat: 'Bestsellers', name: 'Signature Ceramic Pour-Over', meta: '₹1,499', desc: 'Wheel-thrown matte stoneware engineered for balanced thermal retention and a crisp morning brew.', badge: 'Top Rated' },
+              { cat: 'New Arrivals', name: 'Minimalist Travel Tumbler', meta: '₹1,199', desc: 'Double-wall insulated stainless vessel with a leak-proof ceramic interior lining.', badge: 'New' },
+              { cat: 'Bundles', name: 'Weekend Starter Trio', meta: '₹2,799', desc: 'Three curated essentials packaged inside a reusable kraft gift box ready for gifting.', badge: 'Save 18%' },
+              { cat: 'Bestsellers', name: 'Woven Linen Apron', meta: '₹1,850', desc: 'Stonewashed breathable linen with reinforced brass rivets and deep utility pockets.', badge: 'Popular' },
+              { cat: 'New Arrivals', name: 'Precision Digital Scale', meta: '₹2,299', desc: '0.1g accuracy with built-in timer, hidden LED readout, and USB-C rechargeable cell.', badge: 'Limited' },
+              { cat: 'Bundles', name: 'Host Table Gift Set', meta: '₹3,499', desc: 'Complete entertaining kit combining matte serveware, coasters, and tasting guide.', badge: 'Bundle' },
+            ],
+            features: [
+              ['Direct Sourcing', 'Every item is crafted in partner studios with fair-wage guarantees and zero middleman markups.'],
+              ['Plastic-Free Packing', 'Orders ship in recyclable kraft mailers protected by molded pulp inserts.'],
+              ['30-Day Guarantee', 'Love what arrives or request a hassle-free exchange or refund within 30 days.'],
+            ],
+            testimonials: [
+              ['Aarav Mehta', 'Mumbai', 'Packaging felt like unboxing a gallery piece and shipping reached us in under two days.'],
+              ['Ananya Verma', 'Bengaluru', 'The craftsmanship is noticeably better than mass-market alternatives at twice the price.'],
+            ],
+            faqs: [
+              ['How fast do orders ship?', 'In-stock orders dispatch within 24–48 hours with live tracking sent immediately to your inbox.'],
+              ['Do you accept returns or exchanges?', 'Yes — unused items in original packaging can be exchanged or returned within 30 days of delivery.'],
+              ['Are gift notes included?', 'Add a personalized message in the contact form or checkout note and we print it on recycled cotton card.'],
+            ],
+          }
+        : isEvent
+        ? {
+            brandLabel: 'LIVE SUMMIT 2025',
+            primaryHex: '#4f46e5',
+            accentFrom: '#4f46e5',
+            accentTo: '#0ea5e9',
+            pillBg: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+            btnBg: 'bg-indigo-600 hover:bg-indigo-700 text-white',
+            textAccent: 'text-indigo-600',
+            heroTitle: `${title} — Where Builders & Minds Meet`,
+            heroSub: 'A high-energy gathering uniting students, designers, founders, and engineers for live keynotes, hands-on sprints, and real showcases.',
+            ctaPrimary: 'Reserve Seat',
+            ctaSecondary: 'View Schedule',
+            nav2: 'Schedule',
+            nav3: 'Speakers',
+            stats: [
+              ['1,200+', 'Attendees'],
+              ['28', 'Live Sessions'],
+              ['₹5 Lakh', 'Prize Pool'],
+            ],
+            categories: ['All', 'Keynotes', 'Workshops', 'Finals'],
+            items: [
+              { cat: 'Keynotes', name: 'Opening Stage: Designing the Next Decade', meta: '09:30 AM · Main Hall', desc: 'How small creative teams blend AI tooling, craft, and bold storytelling to outpace legacy orgs.', badge: 'Main Stage' },
+              { cat: 'Workshops', name: 'Zero-to-Live Web Sprint', meta: '11:15 AM · Lab A', desc: 'Hands-on session turning an idea into a responsive, deployed product inside 90 minutes.', badge: 'Interactive' },
+              { cat: 'Finals', name: 'Rapid Prototype Pitch Arena', meta: '02:00 PM · Amphitheater', desc: 'Top finalists demo live working builds in front of judges for trophies and mentorship grants.', badge: 'Flagship' },
+              { cat: 'Workshops', name: 'Interactive 3D & Motion Lab', meta: '03:45 PM · Studio B', desc: 'Learn camera lighting, micro-interactions, and responsive performance tricks for the web.', badge: 'Hands-on' },
+              { cat: 'Keynotes', name: 'Building Products People Love', meta: '05:00 PM · Main Hall', desc: 'Real lessons on shipping under tight deadlines, gathering feedback, and polishing every edge.', badge: 'Featured' },
+              { cat: 'Finals', name: 'Awards Night & Closing Showcase', meta: '06:30 PM · Courtyard', desc: 'Winner announcements, live music, community mixer, and photo wall with all finalists.', badge: 'Closing' },
+            ],
+            features: [
+              ['Real Demos Only', 'Every speaker and finalist shows live running work instead of static slide decks.'],
+              ['Mentor Office Hours', 'Book 1-on-1 feedback sessions with product designers, engineers, and industry judges.'],
+              ['Verified Certificates', 'Registered attendees receive digital participation badges immediately after check-in.'],
+            ],
+            testimonials: [
+              ['Riya Nair', 'Hackathon Winner', 'The workshops alone saved us weeks of guesswork and helped our team win first place.'],
+              ['Kabir Sharma', 'Design Lead', 'Best-organized student and creator event we attended all year — crisp pacing from start to finish.'],
+            ],
+            faqs: [
+              ['Who can participate?', 'Students, solo builders, designers, and teams of up to 4 are welcome across every track.'],
+              ['What should I bring?', 'A laptop, charger, water bottle, and curiosity — high-speed Wi-Fi and power strips are provided.'],
+              ['Are meals and kits included?', 'All pass holders receive lunch, coffee breaks, event badges, and welcome kits.'],
+            ],
+          }
+        : isPortfolio
+        ? {
+            brandLabel: 'CREATIVE PORTFOLIO',
+            primaryHex: '#0284c7',
+            accentFrom: '#0284c7',
+            accentTo: '#6366f1',
+            pillBg: 'bg-sky-50 text-sky-700 border-sky-200',
+            btnBg: 'bg-sky-600 hover:bg-sky-700 text-white',
+            textAccent: 'text-sky-600',
+            heroTitle: `${title} — Digital Craft & Interfaces`,
+            heroSub: 'Designing fast, accessible, high-impact websites, apps, and interactive experiences that turn first-time visitors into loyal advocates.',
+            ctaPrimary: 'View Selected Work',
+            ctaSecondary: 'Start a Project',
+            nav2: 'Projects',
+            nav3: 'Testimonials',
+            stats: [
+              ['42+', 'Shipped Builds'],
+              ['99/100', 'Speed Score'],
+              ['6+ Yrs', 'Experience'],
+            ],
+            categories: ['All', 'Web Apps', 'Branding', 'UI/UX'],
+            items: [
+              { cat: 'Web Apps', name: 'PulseFlow Analytics Dashboard', meta: '2025 · Web App', desc: 'Real-time KPI command center built for distributed product teams with crisp dark/light theming.', badge: 'Case Study' },
+              { cat: 'Branding', name: 'Solstice Roasters Identity', meta: '2024 · Brand', desc: 'Complete visual identity, packaging grid, typography system, and flagship storefront launch.', badge: 'Featured' },
+              { cat: 'UI/UX', name: 'LearnPath Interactive Portal', meta: '2025 · UI/UX', desc: 'Student-first learning platform boosting course completion by 34% through clean progression.', badge: 'Impact' },
+              { cat: 'Web Apps', name: 'Verve Booking Platform', meta: '2024 · Web App', desc: 'Instant scheduling flow with mobile-first availability pickers and automated confirmations.', badge: 'Live' },
+              { cat: 'UI/UX', name: 'Atlas Design System', meta: '2025 · Design System', desc: 'Accessible component library with 60+ responsive tokens, docs, and Figma-to-code parity.', badge: 'System' },
+              { cat: 'Branding', name: 'Kinetic Sports Campaign', meta: '2024 · Campaign', desc: 'High-energy launch microsite featuring animated product storytelling and live event drops.', badge: 'Launch' },
+            ],
+            features: [
+              ['Strategy First', 'Clear information hierarchy and measurable goals guide every layout before a single pixel moves.'],
+              ['Production Code', 'Clean, semantic HTML, modern Tailwind styling, and silky micro-interactions built for speed.'],
+              ['Responsive Craft', 'Pixel-tuned across phones, tablets, and wide displays with accessible contrast ratios.'],
+            ],
+            testimonials: [
+              ['Meera Kapoor', 'Founder, Solstice', 'Turned our rough brief into an unforgettable launch website in record time.'],
+              ['Rohan Das', 'VP Product, PulseFlow', 'Rare combination of sharp visual taste and rock-solid engineering discipline.'],
+            ],
+            faqs: [
+              ['Are you available for new commissions?', 'Yes — currently booking select design and web engineering engagements for the upcoming quarter.'],
+              ['What is a typical project timeline?', 'Landing pages ship in 1–2 weeks; full interactive web apps typically launch in 3–6 weeks.'],
+              ['Do you handle mobile responsiveness?', 'Every screen is designed and tested for mobile, tablet, and desktop from day one.'],
+            ],
+          }
+        : {
+            brandLabel: 'NEXT-GEN PLATFORM',
+            primaryHex: '#2563eb',
+            accentFrom: '#2563eb',
+            accentTo: '#0ea5e9',
+            pillBg: 'bg-blue-50 text-blue-700 border-blue-200',
+            btnBg: 'bg-blue-600 hover:bg-blue-700 text-white',
+            textAccent: 'text-blue-600',
+            heroTitle: `${title} — Built for Speed & Clarity`,
+            heroSub: 'A crisp, responsive digital experience crafted with intuitive workflows, modern typography, live interactive controls, and reliable performance.',
+            ctaPrimary: 'Explore Showcase',
+            ctaSecondary: 'Get in Touch',
+            nav2: 'Showcase',
+            nav3: 'Stories',
+            stats: [
+              ['50K+', 'Active Users'],
+              ['99.9%', 'Uptime SLA'],
+              ['4.9 / 5', 'Customer Score'],
+            ],
+            categories: ['All', 'Design', 'Performance', 'Launch'],
+            items: [
+              { cat: 'Design', name: 'Adaptive Layout Architecture', meta: 'Responsive Grid', desc: 'Fluid section geometry that feels effortless on phones, tablets, and widescreen desktops.', badge: 'Core' },
+              { cat: 'Performance', name: 'Instant Interactive State', meta: 'Sub-100ms UI', desc: 'Crisp transitions, smart filter tabs, and smooth scroll flows powered by zero-bloat scripts.', badge: 'Fast' },
+              { cat: 'Launch', name: 'One-Click Live Sharing', meta: 'Shareable Link', desc: 'Publish directly to a working link from Settings and showcase to judges or clients instantly.', badge: 'Live' },
+              { cat: 'Design', name: 'Accessible Typography', meta: 'WCAG Ready', desc: 'Balanced line lengths, high-contrast palettes, and structured headings keep every reader engaged.', badge: 'Clean' },
+              { cat: 'Performance', name: 'Smart Form Validation', meta: 'Real Feedback', desc: 'Instant inline confirmation messages and helpful guidance eliminate friction on every inquiry.', badge: 'Working' },
+              { cat: 'Launch', name: 'Modular Section System', meta: 'Easy Remix', desc: 'Extend with extra cards, pricing tiers, or galleries anytime right from the Website chat panel.', badge: 'Flexible' },
+            ],
+            features: [
+              ['Responsive by Default', 'Every navbar, grid, card, and modal adapts seamlessly from 360px mobile to 4K desktop displays.'],
+              ['Interactive Controls', 'Working mobile menu, category filter tabs, quick-view modal, FAQ accordion, and feedback form.'],
+              ['Authentic Copywriting', 'Written with purposeful, domain-relevant messaging — zero dummy filler or broken placeholders.'],
+            ],
+            testimonials: [
+              ['Priya Malhotra', 'Product Director', 'We went from blank canvas to a competition-ready flagship site in a single session.'],
+              ['Devansh Kulkarni', 'Tech Lead', 'Clean layout, snappy interactions, and zero clutter — it looked great on every judge laptop.'],
+            ],
+            faqs: [
+              ['Can I customize colors and text?', 'Yes — simply type any edit request inside the right Chat panel to build an updated version live.'],
+              ['Does the mobile menu work?', 'Every generated site includes a functional hamburger menu toggle and responsive touch spacing.'],
+              ['How do I share this website?', 'Open Settings in the top bar and choose Publish to generate a live shareable link.'],
+            ],
+          };
+
+      const itemCardsJson = JSON.stringify(theme.items).replace(/</g, '\\u003c');
+      const categoriesHtml = theme.categories
+        .map(
+          (cat, i) =>
+            `<button type="button" data-filter="${escapeHtml(cat)}" class="filter-btn px-4 py-2 rounded-full text-sm font-semibold border transition cursor-pointer ${
+              i === 0
+                ? 'active bg-slate-900 text-white border-slate-900'
+                : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+            }">${escapeHtml(cat)}</button>`
+        )
+        .join('\n          ');
+
+      const statsHtml = theme.stats
+        .map(
+          ([val, lbl]) => `
+          <div class="rounded-2xl bg-white/80 backdrop-blur border border-slate-200/80 p-5 shadow-sm">
+            <div class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">${escapeHtml(val)}</div>
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 mt-1">${escapeHtml(lbl)}</div>
+          </div>`
+        )
+        .join('');
+
+      const featuresHtml = theme.features
+        .map(
+          ([ft, fd], idx) => `
+          <div class="group rounded-2xl bg-white border border-slate-200 p-6 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-200">
+            <div class="w-11 h-11 rounded-xl flex items-center justify-center text-white font-bold text-sm mb-4" style="background:linear-gradient(135deg,${theme.accentFrom},${theme.accentTo})">0${idx + 1}</div>
+            <h3 class="text-lg font-bold text-slate-900">${escapeHtml(ft)}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-600">${escapeHtml(fd)}</p>
+          </div>`
+        )
+        .join('');
+
+      const testimonialsHtml = theme.testimonials
+        .map(
+          ([author, role, quote]) => `
+          <figure class="rounded-2xl bg-white border border-slate-200 p-6 shadow-sm flex flex-col justify-between">
+            <blockquote class="text-slate-700 text-sm sm:text-base leading-relaxed">&ldquo;${escapeHtml(quote)}&rdquo;</blockquote>
+            <figcaption class="mt-5 flex items-center gap-3">
+              <div class="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm" style="background:linear-gradient(135deg,${theme.accentFrom},${theme.accentTo})">${escapeHtml(author[0])}</div>
+              <div>
+                <div class="text-sm font-bold text-slate-900">${escapeHtml(author)}</div>
+                <div class="text-xs text-slate-500">${escapeHtml(role)}</div>
+              </div>
+            </figcaption>
+          </figure>`
+        )
+        .join('');
+
+      const faqsHtml = theme.faqs
+        .map(
+          ([q, a]) => `
+          <div class="faq-item rounded-2xl bg-white border border-slate-200 overflow-hidden">
+            <button type="button" class="faq-toggle w-full px-5 py-4 text-left flex items-center justify-between gap-4 font-semibold text-slate-900 hover:bg-slate-50 cursor-pointer">
+              <span>${escapeHtml(q)}</span>
+              <span class="faq-icon text-xl leading-none text-slate-400 transition-transform">+</span>
+            </button>
+            <div class="faq-body hidden px-5 pb-4 text-sm leading-relaxed text-slate-600 border-t border-slate-100 pt-3">${escapeHtml(a)}</div>
+          </div>`
+        )
+        .join('');
+
       return {
-        title,
+        title: rawTitle,
         html: `<!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="scroll-smooth">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${title}</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
+    .grad-text { background: linear-gradient(135deg, ${theme.accentFrom}, ${theme.accentTo}); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .hero-mesh {
+      background-image:
+        radial-gradient(circle at 15% 20%, ${theme.primaryHex}1f 0%, transparent 42%),
+        radial-gradient(circle at 85% 30%, ${theme.accentTo}24 0%, transparent 45%),
+        radial-gradient(circle at 50% 90%, #0ea5e914 0%, transparent 50%);
+    }
+    @keyframes floatSlow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    .float-slow { animation: floatSlow 5s ease-in-out infinite; }
+  </style>
 </head>
-<body class="bg-slate-50 text-slate-900 font-sans antialiased">
-  <header class="sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-slate-200">
-    <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-      <div class="font-bold text-lg text-sky-600">${title}</div>
-      <nav class="hidden sm:flex items-center gap-6 text-sm text-slate-600">
-        <a href="#features" class="hover:text-sky-600 transition">Features</a>
-        <a href="#about" class="hover:text-sky-600 transition">About</a>
-        <a href="#contact" class="hover:text-sky-600 transition">Contact</a>
+<body class="bg-slate-50 text-slate-900 antialiased selection:bg-sky-200 selection:text-slate-900">
+  <!-- Sticky Responsive Navbar -->
+  <header class="sticky top-0 z-40 bg-white/88 backdrop-blur-lg border-b border-slate-200/80">
+    <div class="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between gap-4">
+      <a href="#top" class="flex items-center gap-2.5 font-extrabold text-lg tracking-tight text-slate-900">
+        <span class="w-8 h-8 rounded-xl flex items-center justify-center text-white text-sm font-black shadow-sm" style="background:linear-gradient(135deg,${theme.accentFrom},${theme.accentTo})">${escapeHtml(rawTitle[0] || 'M')}</span>
+        <span class="truncate max-w-[200px]">${title}</span>
+      </a>
+      <nav class="hidden md:flex items-center gap-7 text-sm font-semibold text-slate-600">
+        <a href="#features" class="hover:text-slate-950 transition">About</a>
+        <a href="#showcase" class="hover:text-slate-950 transition">${escapeHtml(theme.nav2)}</a>
+        <a href="#stories" class="hover:text-slate-950 transition">${escapeHtml(theme.nav3)}</a>
+        <a href="#faq" class="hover:text-slate-950 transition">FAQ</a>
+        <a href="#contact" class="px-4 py-2 rounded-xl shadow-sm transition ${theme.btnBg}">Get Started</a>
       </nav>
-      <a href="#contact" class="px-4 py-2 rounded-lg bg-sky-600 text-white text-sm font-semibold hover:bg-sky-700 transition">Get Started</a>
+      <button id="menuBtn" type="button" aria-label="Toggle Menu" aria-expanded="false" class="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+    </div>
+    <div id="mobileMenu" class="hidden md:hidden border-t border-slate-200 bg-white px-5 py-4 space-y-2 shadow-lg">
+      <a href="#features" class="mobile-link block px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-100">About</a>
+      <a href="#showcase" class="mobile-link block px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-100">${escapeHtml(theme.nav2)}</a>
+      <a href="#stories" class="mobile-link block px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-100">${escapeHtml(theme.nav3)}</a>
+      <a href="#faq" class="mobile-link block px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-100">FAQ</a>
+      <a href="#contact" class="mobile-link block text-center mt-2 px-4 py-2.5 rounded-xl text-sm font-bold ${theme.btnBg}">Get Started</a>
     </div>
   </header>
-  <main>
-    <section class="max-w-6xl mx-auto px-6 py-20 text-center">
-      <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900">${title}</h1>
-      <p class="mt-4 max-w-2xl mx-auto text-lg text-slate-600">A crisp, responsive web experience built with clean structure, smooth typography, and mobile-ready layout.</p>
-      <div class="mt-8 flex flex-wrap justify-center gap-3">
-        <a href="#features" class="px-6 py-3 rounded-xl bg-sky-600 text-white font-semibold hover:bg-sky-700 transition">Explore Features</a>
-        <a href="#about" class="px-6 py-3 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold hover:border-sky-300 transition">Learn More</a>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="hero-mesh relative overflow-hidden border-b border-slate-200/70">
+      <div class="max-w-6xl mx-auto px-5 py-16 sm:py-24 grid lg:grid-cols-12 gap-10 items-center">
+        <div class="lg:col-span-7 text-center lg:text-left">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[11px] font-bold uppercase tracking-widest mb-5 ${theme.pillBg}">
+            <span class="w-2 h-2 rounded-full" style="background:${theme.primaryHex}"></span>
+            <span>${escapeHtml(theme.brandLabel)}</span>
+          </div>
+          <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.08] text-slate-900">
+            <span class="grad-text">${title}</span>
+          </h1>
+          <p class="mt-4 text-lg sm:text-xl font-semibold text-slate-800">${escapeHtml(theme.heroTitle)}</p>
+          <p class="mt-4 max-w-2xl mx-auto lg:mx-0 text-base leading-relaxed text-slate-600">${escapeHtml(theme.heroSub)}</p>
+          <div class="mt-8 flex flex-wrap items-center justify-center lg:justify-start gap-3">
+            <a href="#showcase" class="px-6 py-3.5 rounded-xl text-sm font-bold shadow-md hover:-translate-y-0.5 transition ${theme.btnBg}">${escapeHtml(theme.ctaPrimary)} →</a>
+            <a href="#contact" class="px-6 py-3.5 rounded-xl bg-white border border-slate-300 text-slate-800 text-sm font-bold hover:border-slate-500 transition">${escapeHtml(theme.ctaSecondary)}</a>
+          </div>
+        </div>
+        <div class="lg:col-span-5">
+          <div class="float-slow rounded-3xl bg-white border border-slate-200 shadow-2xl p-6 space-y-5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              </div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Live Preview</span>
+            </div>
+            <div class="rounded-2xl p-5 text-white shadow-inner" style="background:linear-gradient(135deg,${theme.accentFrom},${theme.accentTo})">
+              <div class="text-xs font-semibold uppercase tracking-widest text-white/80">Featured Highlight</div>
+              <div class="mt-1.5 text-xl font-extrabold leading-snug">${escapeHtml(theme.items[0].name)}</div>
+              <p class="mt-1.5 text-xs text-white/90 leading-relaxed">${escapeHtml(theme.items[0].desc)}</p>
+              <button type="button" onclick="openModal(0)" class="mt-4 px-4 py-2 rounded-lg bg-white/95 text-slate-900 text-xs font-bold hover:bg-white cursor-pointer">Inspect Details</button>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5 text-center">
+              ${statsHtml}
+            </div>
+          </div>
+        </div>
       </div>
     </section>
-    <section id="features" class="max-w-6xl mx-auto px-6 py-12 grid gap-6 sm:grid-cols-3">
-      <div class="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm">
-        <h3 class="font-bold text-lg text-slate-900">Fast & Responsive</h3>
-        <p class="mt-2 text-sm text-slate-600">Adapts smoothly across desktop, tablet, and mobile screens with clear spacing.</p>
+
+    <!-- Features / About Section -->
+    <section id="features" class="max-w-6xl mx-auto px-5 py-20">
+      <div class="max-w-2xl">
+        <p class="text-xs font-bold uppercase tracking-widest ${theme.textAccent}">Why ${title}</p>
+        <h2 class="mt-2 text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">Designed for impact, built for real users.</h2>
+        <p class="mt-3 text-slate-600 text-base">Every section pairs clear storytelling with responsive controls that adapt cleanly on desktop, tablet, and mobile.</p>
       </div>
-      <div class="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm">
-        <h3 class="font-bold text-lg text-slate-900">Clean Design</h3>
-        <p class="mt-2 text-sm text-slate-600">Balanced typography and modern sky-blue accents keep visitors focused.</p>
-      </div>
-      <div class="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm">
-        <h3 class="font-bold text-lg text-slate-900">Ready to Share</h3>
-        <p class="mt-2 text-sm text-slate-600">Publish instantly to a shareable link from the Settings menu anytime.</p>
+      <div class="mt-10 grid gap-6 md:grid-cols-3">
+        ${featuresHtml}
       </div>
     </section>
-    <section id="about" class="max-w-4xl mx-auto px-6 py-16 text-center">
-      <h2 class="text-2xl sm:text-3xl font-bold text-slate-900">Built for Your Vision</h2>
-      <p class="mt-3 text-slate-600">Ask the Website chat assistant to customize colors, sections, forms, or copy in real time.</p>
+
+    <!-- Interactive Showcase / Gallery / Catalog -->
+    <section id="showcase" class="bg-white border-y border-slate-200/80 py-20">
+      <div class="max-w-6xl mx-auto px-5">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+          <div>
+            <p class="text-xs font-bold uppercase tracking-widest ${theme.textAccent}">Interactive ${escapeHtml(theme.nav2)}</p>
+            <h2 class="mt-2 text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">Explore our highlights</h2>
+          </div>
+          <div id="filterBar" class="flex flex-wrap gap-2">
+            ${categoriesHtml}
+          </div>
+        </div>
+        <div id="cardsGrid" class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"></div>
+      </div>
+    </section>
+
+    <!-- Testimonials -->
+    <section id="stories" class="max-w-6xl mx-auto px-5 py-20">
+      <div class="text-center max-w-xl mx-auto mb-10">
+        <p class="text-xs font-bold uppercase tracking-widest ${theme.textAccent}">${escapeHtml(theme.nav3)}</p>
+        <h2 class="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Trusted by real teams &amp; visitors</h2>
+      </div>
+      <div class="grid gap-6 md:grid-cols-2">
+        ${testimonialsHtml}
+      </div>
+    </section>
+
+    <!-- Working FAQ Accordion -->
+    <section id="faq" class="max-w-3xl mx-auto px-5 pb-20">
+      <div class="text-center mb-8">
+        <p class="text-xs font-bold uppercase tracking-widest ${theme.textAccent}">Answers</p>
+        <h2 class="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Frequently Asked Questions</h2>
+      </div>
+      <div class="space-y-3">
+        ${faqsHtml}
+      </div>
+    </section>
+
+    <!-- Working Contact / Feedback Form -->
+    <section id="contact" class="bg-slate-900 text-white py-20">
+      <div class="max-w-5xl mx-auto px-5 grid lg:grid-cols-12 gap-10 items-start">
+        <div class="lg:col-span-5">
+          <span class="inline-block px-3 py-1 rounded-full bg-white/10 text-sky-300 text-xs font-bold uppercase tracking-widest">Get in Touch</span>
+          <h2 class="mt-4 text-3xl sm:text-4xl font-extrabold tracking-tight">Ready to connect with ${title}?</h2>
+          <p class="mt-3 text-slate-300 text-sm sm:text-base leading-relaxed">Send a message, feedback, or booking inquiry below. Every submission is validated immediately with clear confirmation.</p>
+          <div class="mt-8 space-y-3 text-sm text-slate-300">
+            <div><span class="text-white font-semibold">Response time:</span> Usually within 24 hours</div>
+            <div><span class="text-white font-semibold">Availability:</span> Open for collaborations &amp; demos</div>
+          </div>
+        </div>
+        <form id="contactForm" class="lg:col-span-7 rounded-3xl bg-white text-slate-900 p-6 sm:p-8 shadow-2xl space-y-4">
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label for="cName" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Full Name</label>
+              <input id="cName" type="text" required placeholder="Your name" class="w-full rounded-xl bg-slate-50 border border-slate-200 focus:border-slate-900 px-3.5 py-2.5 text-sm outline-none" />
+            </div>
+            <div>
+              <label for="cEmail" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Email Address</label>
+              <input id="cEmail" type="email" required placeholder="you@example.com" class="w-full rounded-xl bg-slate-50 border border-slate-200 focus:border-slate-900 px-3.5 py-2.5 text-sm outline-none" />
+            </div>
+          </div>
+          <div>
+            <label for="cMessage" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Message</label>
+            <textarea id="cMessage" rows="4" required placeholder="Tell us how we can help..." class="w-full rounded-xl bg-slate-50 border border-slate-200 focus:border-slate-900 px-3.5 py-2.5 text-sm outline-none resize-y"></textarea>
+          </div>
+          <div id="formFeedback" class="hidden rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800"></div>
+          <button type="submit" class="w-full py-3.5 rounded-xl text-sm font-bold shadow-md transition cursor-pointer ${theme.btnBg}">Send Message</button>
+        </form>
+      </div>
     </section>
   </main>
-  <footer id="contact" class="border-t border-slate-200 bg-white py-8 text-center text-sm text-slate-500">
-    © ${new Date().getFullYear()} ${title}. All rights reserved.
+
+  <!-- Footer -->
+  <footer class="bg-slate-950 text-slate-400 border-t border-slate-800 py-12 px-5">
+    <div class="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
+      <div class="text-center md:text-left">
+        <div class="text-white font-extrabold text-lg">${title}</div>
+        <div class="text-xs mt-1">© ${new Date().getFullYear()} ${title}. Built live with responsive modern web technology.</div>
+      </div>
+      <form id="newsletterForm" class="flex items-center gap-2 w-full md:w-auto max-w-sm">
+        <input id="newsEmail" type="email" required placeholder="Enter email for updates" class="flex-1 min-w-0 rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-2 text-sm text-white placeholder:text-slate-500 outline-none focus:border-sky-400" />
+        <button type="submit" class="px-4 py-2 rounded-xl bg-white text-slate-900 text-sm font-bold hover:bg-slate-200 cursor-pointer shrink-0">Join</button>
+      </form>
+    </div>
+    <div id="newsToast" class="hidden max-w-6xl mx-auto mt-3 text-center md:text-right text-xs font-semibold text-emerald-400"></div>
   </footer>
+
+  <!-- Interactive Quick-View Modal -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span id="modalBadge" class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold border ${theme.pillBg}"></span>
+          <h3 id="modalTitle" class="mt-2 text-xl font-extrabold text-slate-900"></h3>
+          <div id="modalMeta" class="text-sm font-semibold ${theme.textAccent} mt-0.5"></div>
+        </div>
+        <button type="button" onclick="closeModal()" aria-label="Close modal" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold cursor-pointer">×</button>
+      </div>
+      <p id="modalDesc" class="text-sm leading-relaxed text-slate-600"></p>
+      <div class="flex gap-2.5 pt-2">
+        <a href="#contact" onclick="closeModal()" class="flex-1 text-center py-2.5 rounded-xl text-sm font-bold ${theme.btnBg}">Inquire Now</a>
+        <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold cursor-pointer">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ITEMS = ${itemCardsJson};
+
+    // Mobile Menu Toggle
+    const menuBtn = document.getElementById('menuBtn');
+    const mobileMenu = document.getElementById('mobileMenu');
+    menuBtn.addEventListener('click', () => {
+      const open = mobileMenu.classList.toggle('hidden') === false;
+      menuBtn.setAttribute('aria-expanded', String(open));
+    });
+    document.querySelectorAll('.mobile-link').forEach(link => {
+      link.addEventListener('click', () => {
+        mobileMenu.classList.add('hidden');
+        menuBtn.setAttribute('aria-expanded', 'false');
+      });
+    });
+
+    // Render & Filter Interactive Cards Safely
+    const grid = document.getElementById('cardsGrid');
+    function escTxt(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+    function renderCards(filter) {
+      const visible = filter === 'All' ? ITEMS : ITEMS.filter(x => x.cat === filter);
+      grid.innerHTML = visible.map(item => {
+        const idx = ITEMS.indexOf(item);
+        return '<article class="group rounded-2xl bg-slate-50 border border-slate-200 p-6 flex flex-col justify-between hover:bg-white hover:shadow-xl hover:-translate-y-1 transition-all duration-200">' +
+          '<div>' +
+            '<div class="flex items-center justify-between gap-2 mb-3">' +
+              '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${theme.pillBg}">' + escTxt(item.badge) + '</span>' +
+              '<span class="text-xs font-bold text-slate-500">' + escTxt(item.meta) + '</span>' +
+            '</div>' +
+            '<h3 class="text-lg font-bold text-slate-900 group-hover:text-slate-950">' + escTxt(item.name) + '</h3>' +
+            '<p class="mt-2 text-sm text-slate-600 leading-relaxed">' + escTxt(item.desc) + '</p>' +
+          '</div>' +
+          '<button type="button" onclick="openModal(' + idx + ')" class="mt-5 inline-flex items-center gap-1.5 text-sm font-bold ${theme.textAccent} hover:underline cursor-pointer">View Details →</button>' +
+        '</article>';
+      }).join('');
+    }
+    renderCards('All');
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          b.className = 'filter-btn px-4 py-2 rounded-full text-sm font-semibold border transition cursor-pointer bg-white text-slate-700 border-slate-200 hover:border-slate-400';
+        });
+        btn.className = 'filter-btn active px-4 py-2 rounded-full text-sm font-semibold border transition cursor-pointer bg-slate-900 text-white border-slate-900';
+        renderCards(btn.dataset.filter);
+      });
+    });
+
+    // Quick-View Modal
+    const modal = document.getElementById('detailModal');
+    function openModal(idx) {
+      const item = ITEMS[idx];
+      if (!item) return;
+      document.getElementById('modalBadge').textContent = item.badge;
+      document.getElementById('modalTitle').textContent = item.name;
+      document.getElementById('modalMeta').textContent = item.meta;
+      document.getElementById('modalDesc').textContent = item.desc;
+      modal.classList.remove('hidden');
+    }
+    function closeModal() {
+      modal.classList.add('hidden');
+    }
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+    // FAQ Accordion
+    document.querySelectorAll('.faq-toggle').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const body = btn.nextElementSibling;
+        const icon = btn.querySelector('.faq-icon');
+        const isHidden = body.classList.toggle('hidden');
+        icon.textContent = isHidden ? '+' : '−';
+      });
+    });
+
+    // Contact Form Submission
+    document.getElementById('contactForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('cName').value.trim();
+      const fb = document.getElementById('formFeedback');
+      fb.textContent = 'Thank you, ' + (name || 'friend') + '! Your message has been received successfully.';
+      fb.classList.remove('hidden');
+      e.target.reset();
+    });
+
+    // Newsletter Submission
+    document.getElementById('newsletterForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = document.getElementById('newsEmail').value.trim();
+      const toast = document.getElementById('newsToast');
+      toast.textContent = 'Subscribed ' + email + ' ✓';
+      toast.classList.remove('hidden');
+      e.target.reset();
+    });
+  </script>
 </body>
 </html>`,
       };
