@@ -8,10 +8,12 @@ export type ActivePage =
   | 'home'
   | 'create-hub'
   | 'website'
-  | 'farming'
-  | 'sports'
+  | 'app'
+  | 'presentation'
   | 'game'
   | 'play-game'
+  | 'farming'
+  | 'sports'
   | 'about'
   | 'contact';
 
@@ -32,8 +34,8 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { page: 'home', label: 'Overview' },
   { page: 'website', label: 'Create Website', shortLabel: 'Create Website' },
-  { page: 'farming', label: '🚜 Explore Farming', shortLabel: '🚜 Farming' },
-  { page: 'sports', label: '🏏 Explore Sports', shortLabel: '🏏 Sports' },
+  { page: 'app', label: 'Create App', shortLabel: 'Create App' },
+  { page: 'presentation', label: 'Create Presentation', shortLabel: 'Create Presentation' },
   { page: 'play-game', label: '🎮 Play Game', shortLabel: '🎮 Play Game' },
   { page: 'about', label: 'About Us' },
   { page: 'contact', label: 'Contact Us' },
@@ -285,6 +287,28 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => handlePick('farming')}
+              className={`w-full text-left px-4 py-3 rounded-lg text-[15px] font-medium transition-colors whitespace-nowrap min-h-[44px] cursor-pointer ${
+                activePage === 'farming'
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold'
+                  : 'text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+              }`}
+            >
+              🚜 Explore Farming
+            </button>
+            <button
+              type="button"
+              onClick={() => handlePick('sports')}
+              className={`w-full text-left px-4 py-3 rounded-lg text-[15px] font-medium transition-colors whitespace-nowrap min-h-[44px] cursor-pointer ${
+                activePage === 'sports'
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold'
+                  : 'text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+              }`}
+            >
+              🏏 Explore Sports
+            </button>
             <button
               type="button"
               onClick={() => {

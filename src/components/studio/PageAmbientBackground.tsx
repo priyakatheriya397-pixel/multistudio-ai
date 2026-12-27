@@ -45,14 +45,17 @@ function resolveBackgroundKey(page: ActivePage): BackgroundKey {
   switch (page) {
     case 'home':
     case 'create-hub':
+    case 'farming':
+    case 'sports':
       return 'home';
     case 'game':
     case 'play-game':
-    case 'farming':
-    case 'sports':
       return 'game';
     case 'website':
+    case 'app':
       return 'app';
+    case 'presentation':
+      return 'studio';
     case 'about':
     case 'contact':
       return 'luxury';
@@ -73,6 +76,18 @@ export const PageAmbientBackground: React.FC<PageAmbientBackgroundProps> = ({ ac
     >
       {BACKGROUND_LAYERS.map((layer) => {
         const isActive = layer.key === activeKey;
+        if (layer.key === 'home') {
+          return (
+            <div
+              key={layer.key}
+              className={`absolute inset-0 transition-opacity duration-700 ease-out motion-reduce:transition-none ${
+                isActive ? 'opacity-100' : 'opacity-0'
+              } bg-[#f4f7fb] dark:bg-[#060911]`}
+            >
+              <div className="hidden dark:block absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,rgba(15,23,42,0.55),#060911_72%)]" />
+            </div>
+          );
+        }
         return (
           <div
             key={layer.key}
@@ -92,8 +107,10 @@ export const PageAmbientBackground: React.FC<PageAmbientBackgroundProps> = ({ ac
         );
       })}
 
-      {/* Dual-mode readability overlays: dark glassmorphism in Dark Mode, crisp luminous veil in Light Mode */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#f4f7fb]/82 via-[#f4f7fb]/74 to-[#f4f7fb]/86 dark:from-[#04070e]/58 dark:via-[#060911]/64 dark:to-[#04070e]/80 backdrop-blur-[2px] transition-colors duration-300" />
+      {/* Dual-mode readability overlays: clean deep-space in Dark Mode, crisp luminous veil in Light Mode */}
+      {activeKey !== 'home' && (
+        <div className="absolute inset-0 bg-gradient-to-b from-[#f4f7fb]/82 via-[#f4f7fb]/74 to-[#f4f7fb]/86 dark:from-[#04070e]/58 dark:via-[#060911]/64 dark:to-[#04070e]/80 backdrop-blur-[2px] transition-colors duration-300" />
+      )}
     </div>
   );
 };

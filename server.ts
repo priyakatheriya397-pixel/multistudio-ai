@@ -28,6 +28,8 @@ interface CommunityActivityEntry {
   id: string;
   action: 'view' | 'visit' | 'like';
   name: string;
+  country?: string;
+  countryFlag?: string;
   device: string;
   createdAt: string;
 }
@@ -766,8 +768,11 @@ async function startServer() {
   // Real Community Activity Log (Admin PIN-protected GET)
   app.post('/api/stats/activity', (req, res) => {
     const body = req.body as {
+      id?: string;
       action?: string;
       name?: string;
+      country?: string;
+      countryFlag?: string;
       device?: string;
       createdAt?: string;
     };
@@ -779,14 +784,28 @@ async function startServer() {
       typeof body.name === 'string' && body.name.trim()
         ? body.name.trim().slice(0, 60)
         : 'Visitor';
+    const safeCountry =
+      typeof body.country === 'string' && body.country.trim()
+        ? body.country.trim().slice(0, 64)
+        : undefined;
+    const safeFlag =
+      typeof body.countryFlag === 'string' && body.countryFlag.trim()
+        ? body.countryFlag.trim().slice(0, 16)
+        : undefined;
     const safeDevice =
       typeof body.device === 'string' && body.device.trim()
         ? body.device.trim().slice(0, 90)
         : 'Web Browser';
+    const safeId =
+      typeof body.id === 'string' && /^[a-zA-Z0-9_-]{3,64}$/.test(body.id)
+        ? body.id
+        : `act_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
     const entry: CommunityActivityEntry = {
-      id: `act_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      id: safeId,
       action,
       name: safeName,
+      country: safeCountry,
+      countryFlag: safeFlag,
       device: safeDevice,
       createdAt:
         typeof body.createdAt === 'string' && body.createdAt
@@ -973,6 +992,386 @@ async function startServer() {
   app.delete('/api/publish/:id', (req, res) => {
     publishedProjects.delete(req.params.id);
     return res.json({ ok: true });
+  });
+
+  // Reliable Multi-Source High-Resolution Photo Search Endpoint (Openverse + Wikipedia + Wikimedia fallback)
+  interface PhotoSearchResult {
+    id: string;
+    url: string;
+    thumbUrl: string;
+    title: string;
+    source: 'openverse' | 'wikipedia' | 'wikimedia';
+  }
+
+  const isCleanPhotoUrl = (rawUrl: string): boolean => {
+    if (!rawUrl || !/^https:\/\//i.test(rawUrl)) return false;
+    const lower = rawUrl.toLowerCase();
+    if (/\.(svg|gif|tiff?|pdf|ogv|webm)(\?|$)/.test(lower)) return false;
+    return true;
+  };
+
+  const isCleanPhotoTitle = (rawTitle: string): boolean => {
+    const lower = rawTitle.toLowerCase();
+    return !/(coat of arms|flag of|logo|icon|wordmark|signature|locator map|map of|diagram|stamp|chart|emblem|seal of)/.test(
+      lower
+    );
+  };
+
+  const cleanPhotoLabel = (raw: string, fallback: string): string =>
+    raw
+      .replace(/^File:/i, '')
+      .replace(/\.[a-zA-Z0-9]+$/, '')
+      .replace(/[_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 56) || fallback;
+
+  app.get('/api/photos/search', async (req, res) => {
+    const q = String(req.query.q || '').trim().slice(0, 120);
+    if (!q) {
+      return res.json({ ok: true, photos: [] });
+    }
+
+    const ua = 'MultiStudioPresentation/1.0 (https://multistudio.app)';
+    const seen = new Set<string>();
+    const results: PhotoSearchResult[] = [];
+
+    const pushPhoto = (item: PhotoSearchResult) => {
+      if (results.length >= 16) return;
+      if (!isCleanPhotoUrl(item.url) || !isCleanPhotoUrl(item.thumbUrl)) return;
+      if (!isCleanPhotoTitle(item.title)) return;
+      const key = item.url.split('?')[0].toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      results.push(item);
+    };
+
+    const fetchWithTimeout = async (url: string, ms = 6000): Promise<Response | null> => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), ms);
+      try {
+        return await fetch(url, {
+          signal: controller.signal,
+          headers: { 'User-Agent': ua, Accept: 'application/json' },
+        });
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    const openverseUrl =
+      'https://api.openverse.org/v1/images/?' +
+      new URLSearchParams({ q, page_size: '16' }).toString();
+    const wikipediaUrl =
+      'https://en.wikipedia.org/w/api.php?' +
+      new URLSearchParams({
+        action: 'query',
+        generator: 'search',
+        gsrsearch: q,
+        gsrlimit: '14',
+        prop: 'pageimages',
+        piprop: 'thumbnail',
+        pithumbsize: '1280',
+        format: 'json',
+      }).toString();
+
+    const [ovRes, wpRes] = await Promise.all([
+      fetchWithTimeout(openverseUrl, 6000),
+      fetchWithTimeout(wikipediaUrl, 6000),
+    ]);
+
+    if (ovRes?.ok) {
+      try {
+        const json = (await ovRes.json()) as {
+          results?: Array<{
+            id?: string;
+            title?: string;
+            url?: string;
+            thumbnail?: string;
+            width?: number;
+            height?: number;
+          }>;
+        };
+        for (const item of json.results || []) {
+          if (!item.url) continue;
+          const w = Number(item.width || 0);
+          const h = Number(item.height || 0);
+          if (w > 0 && h > 0 && (w < 380 || h < 220)) continue;
+          if (w > 0 && h > 0) {
+            const ratio = w / h;
+            if (ratio < 0.65 || ratio > 2.8) continue;
+          }
+          const thumb = item.thumbnail && isCleanPhotoUrl(item.thumbnail) ? item.thumbnail : item.url;
+          pushPhoto({
+            id: `ov-${item.id || results.length}`,
+            url: item.url,
+            thumbUrl: thumb,
+            title: cleanPhotoLabel(item.title || q, q),
+            source: 'openverse',
+          });
+        }
+      } catch {
+        // ignore parse error
+      }
+    }
+
+    if (wpRes?.ok) {
+      try {
+        const json = (await wpRes.json()) as {
+          query?: {
+            pages?: Record<
+              string,
+              {
+                pageid?: number;
+                title?: string;
+                thumbnail?: { source?: string; width?: number; height?: number };
+              }
+            >;
+          };
+        };
+        const pages = Object.values(json.query?.pages || {});
+        for (const page of pages) {
+          const src = page.thumbnail?.source || '';
+          if (!src) continue;
+          const w = Number(page.thumbnail?.width || 0);
+          const h = Number(page.thumbnail?.height || 0);
+          if (w > 0 && h > 0 && (w < 320 || h < 200)) continue;
+          pushPhoto({
+            id: `wp-${page.pageid || results.length}`,
+            url: src,
+            thumbUrl: src,
+            title: cleanPhotoLabel(page.title || q, q),
+            source: 'wikipedia',
+          });
+        }
+      } catch {
+        // ignore parse error
+      }
+    }
+
+    // Tertiary fallback: Wikimedia Commons only if we still have fewer than 6 results
+    if (results.length < 6) {
+      const wmUrl =
+        'https://commons.wikimedia.org/w/api.php?' +
+        new URLSearchParams({
+          action: 'query',
+          generator: 'search',
+          gsrsearch: `${q} filetype:bitmap`,
+          gsrnamespace: '6',
+          gsrlimit: '14',
+          prop: 'imageinfo',
+          iiprop: 'url|mime|size',
+          iiurlwidth: '1280',
+          format: 'json',
+        }).toString();
+      const wmRes = await fetchWithTimeout(wmUrl, 5000);
+      if (wmRes?.ok) {
+        try {
+          const json = (await wmRes.json()) as {
+            query?: {
+              pages?: Record<
+                string,
+                {
+                  pageid?: number;
+                  title?: string;
+                  imageinfo?: Array<{
+                    url?: string;
+                    thumburl?: string;
+                    mime?: string;
+                    width?: number;
+                    height?: number;
+                  }>;
+                }
+              >;
+            };
+          };
+          for (const page of Object.values(json.query?.pages || {})) {
+            const info = page.imageinfo?.[0];
+            if (!info?.url) continue;
+            const mime = (info.mime || '').toLowerCase();
+            if (!['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(mime)) continue;
+            const w = Number(info.width || 0);
+            const h = Number(info.height || 0);
+            if (w < 400 || h < 250) continue;
+            const displayUrl = info.thumburl || info.url;
+            pushPhoto({
+              id: `wm-${page.pageid || results.length}`,
+              url: displayUrl,
+              thumbUrl: displayUrl,
+              title: cleanPhotoLabel(page.title || q, q),
+              source: 'wikimedia',
+            });
+          }
+        } catch {
+          // ignore parse error
+        }
+      }
+    }
+
+    return res.json({ ok: true, photos: results });
+  });
+
+  // Dynamic PWA Manifest, App Bundle (/?app_id=...) & PNG Icon endpoints for real HTTPS installation
+  interface DynamicPwaBundle {
+    token: string;
+    name: string;
+    shortName: string;
+    description: string;
+    themeColor: string;
+    backgroundColor: string;
+    startUrl: string;
+    html: string;
+    icon192: Buffer | null;
+    icon512: Buffer | null;
+    iconMaskable512: Buffer | null;
+    createdAt: number;
+  }
+  const dynamicPwaBundles = new Map<string, DynamicPwaBundle>();
+
+  const decodePngDataUrl = (raw: unknown): Buffer | null => {
+    if (typeof raw !== 'string') return null;
+    const match = raw.match(/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) return null;
+    const buf = Buffer.from(match[1], 'base64');
+    return buf.length > 0 && buf.length <= 2 * 1024 * 1024 ? buf : null;
+  };
+
+  app.post('/api/pwa/register', (req, res) => {
+    const body = req.body as Record<string, unknown>;
+    const name = String(body.name || 'My Company App').trim().slice(0, 60) || 'My Company App';
+    const shortName =
+      String(body.shortName || name).trim().slice(0, 12) || name.slice(0, 12);
+    const description = String(body.description || `${name} mobile app`).trim().slice(0, 180);
+    const themeColor = /^#[0-9a-f]{3,8}$/i.test(String(body.themeColor || ''))
+      ? String(body.themeColor)
+      : '#10b981';
+    const backgroundColor = /^#[0-9a-f]{3,8}$/i.test(String(body.backgroundColor || ''))
+      ? String(body.backgroundColor)
+      : '#ffffff';
+    const requestedId = String(body.appId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+    const token = requestedId || `app_${crypto.randomBytes(6).toString('hex')}`;
+    const startUrl = `/?app_id=${token}`;
+    const html = typeof body.html === 'string' ? body.html.slice(0, 500000) : '';
+
+    const icon192 = decodePngDataUrl(body.icon192);
+    const icon512 = decodePngDataUrl(body.icon512);
+    const iconMaskable512 = decodePngDataUrl(body.iconMaskable512);
+
+    if (dynamicPwaBundles.size > 100) {
+      const oldestKey = dynamicPwaBundles.keys().next().value;
+      if (oldestKey) dynamicPwaBundles.delete(oldestKey);
+    }
+
+    dynamicPwaBundles.set(token, {
+      token,
+      name,
+      shortName,
+      description,
+      themeColor,
+      backgroundColor,
+      startUrl,
+      html,
+      icon192,
+      icon512,
+      iconMaskable512,
+      createdAt: Date.now(),
+    });
+
+    return res.json({
+      ok: true,
+      appId: token,
+      token,
+      appUrl: startUrl,
+      manifestUrl: `/api/pwa/manifest/${token}.webmanifest`,
+      icon192Url: icon192 ? `/api/pwa/icon/${token}/192.png` : '/pwa-192x192.png',
+      icon512Url: icon512 ? `/api/pwa/icon/${token}/512.png` : '/pwa-512x512.png',
+      iconMaskableUrl: iconMaskable512
+        ? `/api/pwa/icon/${token}/maskable-512.png`
+        : '/pwa-maskable-512x512.png',
+    });
+  });
+
+  app.get('/api/pwa/app/:appId', (req, res) => {
+    const bundle = dynamicPwaBundles.get(req.params.appId);
+    if (!bundle) {
+      return res.status(404).json({ error: 'App not found.' });
+    }
+    return res.json({
+      ok: true,
+      appId: bundle.token,
+      name: bundle.name,
+      shortName: bundle.shortName,
+      description: bundle.description,
+      themeColor: bundle.themeColor,
+      backgroundColor: bundle.backgroundColor,
+      manifestUrl: `/api/pwa/manifest/${bundle.token}.webmanifest`,
+      icon192Url: bundle.icon192 ? `/api/pwa/icon/${bundle.token}/192.png` : '/pwa-192x192.png',
+      html: bundle.html,
+    });
+  });
+
+  app.get('/api/pwa/manifest/:token.webmanifest', (req, res) => {
+    const bundle = dynamicPwaBundles.get(req.params.token);
+    if (!bundle) {
+      return res.sendFile(path.join(__dirname, 'public', 'manifest.json'));
+    }
+    const baseIconPath = `/api/pwa/icon/${bundle.token}`;
+    const manifest = {
+      id: bundle.startUrl,
+      name: bundle.name,
+      short_name: bundle.shortName,
+      description: bundle.description,
+      start_url: bundle.startUrl,
+      scope: '/',
+      display: 'standalone',
+      background_color: bundle.backgroundColor,
+      theme_color: bundle.themeColor,
+      icons: [
+        {
+          src: bundle.icon192 ? `${baseIconPath}/192.png` : '/pwa-192x192.png',
+          sizes: '192x192',
+          type: 'image/png',
+          purpose: 'any',
+        },
+        {
+          src: bundle.icon512 ? `${baseIconPath}/512.png` : '/pwa-512x512.png',
+          sizes: '512x512',
+          type: 'image/png',
+          purpose: 'any',
+        },
+        {
+          src: bundle.iconMaskable512
+            ? `${baseIconPath}/maskable-512.png`
+            : '/pwa-maskable-512x512.png',
+          sizes: '512x512',
+          type: 'image/png',
+          purpose: 'maskable',
+        },
+      ],
+    };
+    res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache');
+    return res.send(JSON.stringify(manifest));
+  });
+
+  app.get('/api/pwa/icon/:token/:variant.png', (req, res) => {
+    const bundle = dynamicPwaBundles.get(req.params.token);
+    if (!bundle) return res.status(404).end();
+    const v = req.params.variant;
+    const buf =
+      v === '192'
+        ? bundle.icon192
+        : v === '512'
+        ? bundle.icon512
+        : v === 'maskable-512'
+        ? bundle.iconMaskable512
+        : null;
+    if (!buf) return res.status(404).end();
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.send(buf);
   });
 
   if (isProd) {

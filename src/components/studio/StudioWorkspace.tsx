@@ -48,6 +48,7 @@ import { CodeInspector } from './CodeInspector';
 import { IntegrationsModal } from './IntegrationsModal';
 import { PublishModal } from './PublishModal';
 import { TouchControlsOverlay } from './TouchControlsOverlay';
+import { sanitizeAndGuardWebsiteHtml } from '../../studio/websitePreviewGuard';
 
 interface StudioWorkspaceProps {
   mode: CreationMode;
@@ -800,8 +801,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                       ref={previewIframeRef}
                       key={iframeKey}
                       title={`${currentTitle} live stage`}
-                      srcDoc={liveBundleHtml}
-                      sandbox="allow-scripts allow-forms allow-modals allow-same-origin"
+                      srcDoc={sanitizeAndGuardWebsiteHtml(liveBundleHtml, currentTitle, 'default')}
+                      sandbox="allow-scripts allow-forms allow-modals"
                       className="w-full h-full border-0 block bg-[#040812]"
                     />
                     <TouchControlsOverlay
@@ -1375,8 +1376,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
               ref={fullscreenIframeRef}
               key={`fs-${iframeKey}`}
               title={`${currentTitle} fullscreen`}
-              srcDoc={liveBundleHtml}
-              sandbox="allow-scripts allow-forms allow-modals allow-same-origin"
+              srcDoc={sanitizeAndGuardWebsiteHtml(liveBundleHtml, currentTitle, 'default')}
+              sandbox="allow-scripts allow-forms allow-modals"
               className="w-full h-full border-0 block"
             />
             <TouchControlsOverlay

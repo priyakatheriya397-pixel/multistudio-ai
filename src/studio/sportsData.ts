@@ -1,512 +1,777 @@
-import { BatZoneId } from './explorerAudio';
+export type SportsCategory = 'cricket' | 'football' | 'badminton' | 'kabaddi' | 'indoor';
 
-export interface BatBrandSpec {
+export interface SportsItem {
   id: string;
+  category: SportsCategory;
   name: string;
-  country: string;
-  flag: string;
-  willow: string;
-  sweetSpot: string;
-  weightRange: string;
-  bestForStyles: string[];
-  bestForPitches: string[];
-  signaturePlayers: string;
-  priceRange: string;
-  powerScore: number;
-  balanceScore: number;
-  pingScore: number;
-  edgeProfile: string;
+  brandOrType: string;
+  emoji: string;
+  imageQuery: string;
+  accentColor: string;
+  badge: string;
+  players: string;
+  equipment: string;
+  overview: string;
+  rules: string[];
+  playingGuide: string[];
+  brandDetails: string;
+  proTip: string;
 }
 
-export const BAT_BRANDS: BatBrandSpec[] = [
+export const SPORTS_CATEGORIES: Array<{
+  id: SportsCategory;
+  label: string;
+  emoji: string;
+  description: string;
+}> = [
+  { id: 'cricket', label: 'Cricket & Bat Brands', emoji: '🏏', description: 'Top willow bats, balls, gear & cricket guides' },
+  { id: 'football', label: 'Football', emoji: '⚽', description: 'Match balls, boots, rules & field guides' },
+  { id: 'badminton', label: 'Badminton', emoji: '🏸', description: 'Carbon rackets, shuttlecocks & court rules' },
+  { id: 'kabaddi', label: 'Kabaddi & Athletics', emoji: '🤼', description: 'Kabaddi raids, track spikes & field events' },
+  { id: 'indoor', label: 'Indoor Games', emoji: '🎯', description: 'Chess, Carrom, Table Tennis & strategy classics' },
+];
+
+export const SPORTS_ITEMS: SportsItem[] = [
+  // ─────────── 🏏 CRICKET & BAT BRANDS (8) ───────────
   {
     id: 'ss-ton',
-    name: 'SS Ton',
-    country: 'India',
-    flag: '🇮🇳',
-    willow: 'Grade 1 English Willow',
-    sweetSpot: 'Mid-to-Low',
-    weightRange: '1150g – 1220g',
-    bestForStyles: ['power-hitter', 't20'],
-    bestForPitches: ['flat-deck', 'dry-spinner'],
-    signaturePlayers: 'Suryakumar Yadav, Ravindra Jadeja',
-    priceRange: '₹18,000 – ₹62,000',
-    powerScore: 96,
-    balanceScore: 90,
-    pingScore: 95,
-    edgeProfile: '39–40mm Super Thick Concaved Edges',
+    category: 'cricket',
+    name: 'SS Ton English Willow Bat',
+    brandOrType: 'Sareen Sports (Meerut, India)',
+    emoji: '🏏',
+    imageQuery: 'cricket bat willow pitch ball',
+    accentColor: '#16a34a',
+    badge: 'English Willow',
+    players: 'All-Format Batting',
+    equipment: 'Grade 1–3 Willow · 1160–1220 g',
+    overview: 'Iconic SS Ton bats are handcrafted in Meerut with super spine thickness and massive concave edges built for fearless stroke play.',
+    rules: [
+      'Maximum bat blade width allowed: 10.8 cm (4.25 in); thickness: 6.7 cm.',
+      'Knock in the edges and toe gently for 3–5 hours with a wooden mallet before leather ball match play.',
+      'Oil only the bare face and toe lightly with raw linseed oil—never soak the handle splice.',
+    ],
+    playingGuide: [
+      'Hold with a relaxed top-hand control grip for drives and punches.',
+      'Keep your head still and watch the seam out of the bowler’s hand.',
+      'Transfer weight smoothly into the front foot to unlock the Ton sweet spot.',
+    ],
+    brandDetails: 'Sareen Sports (SS), founded in 1969 in Meerut, supplies international stars worldwide with handcrafted Ton & Gladiator willow.',
+    proTip: 'Fit a clean anti-scuff sheet and fiber edge tape to protect willow grains from cracking.',
   },
   {
-    id: 'sg',
-    name: 'SG (Sanspareils Greenlands)',
-    country: 'India',
-    flag: '🇮🇳',
-    willow: 'Player Grade English Willow',
-    sweetSpot: 'Mid',
-    weightRange: '1140g – 1200g',
-    bestForStyles: ['classic-timer', 'all-rounder'],
-    bestForPitches: ['dry-spinner', 'flat-deck'],
-    signaturePlayers: 'Rishabh Pant, KL Rahul, Hardik Pandya',
-    priceRange: '₹14,000 – ₹58,000',
-    powerScore: 91,
-    balanceScore: 95,
-    pingScore: 93,
-    edgeProfile: '38mm Balanced Spine for Indian Decks',
+    id: 'sg-bat',
+    category: 'cricket',
+    name: 'SG Sunny Legend Bat',
+    brandOrType: 'Sanspareils Greenlands (SG)',
+    emoji: '🏏',
+    imageQuery: 'cricket batting stadium match',
+    accentColor: '#dc2626',
+    badge: 'Test Legend',
+    players: 'Classic Stroke Makers',
+    equipment: 'Hand-Selected English Willow',
+    overview: 'Engineered with balanced mid-to-low sweet spot and full-length spine, trusted across Test, ODI, and club cricket.',
+    rules: [
+      'Always use an authentic leather cricket ball matched to bat knocking level.',
+      'Avoid playing yorkers directly on the bare toe until properly toe-guarded.',
+      'Store upright or flat in a cool dry bat cover away from heat or damp walls.',
+    ],
+    playingGuide: [
+      'Ideal for crisp straight drives, cover drives, and late cuts.',
+      'Use full swing follow-through to convert timing into boundary power.',
+      'Practice shadow drives in front of a mirror to lock your elbow high.',
+    ],
+    brandDetails: 'SG (established 1931) is India’s oldest cricket gear icon—famous for both Sunny bats and official Test red leather balls.',
+    proTip: 'Check handle cane tightness periodically; re-grip whenever rubber slips.',
   },
   {
-    id: 'mrf',
-    name: 'MRF Genius Grand',
-    country: 'India',
-    flag: '🇮🇳',
-    willow: 'Reserve English Willow',
-    sweetSpot: 'Mid-to-High',
-    weightRange: '1160g – 1230g',
-    bestForStyles: ['classic-timer', 'power-hitter'],
-    bestForPitches: ['bounce-turf', 'flat-deck'],
-    signaturePlayers: 'Virat Kohli, Shubman Gill',
-    priceRange: '₹22,000 – ₹78,000',
-    powerScore: 95,
-    balanceScore: 94,
-    pingScore: 96,
-    edgeProfile: '39mm Minimal Scallop, Huge Profile',
+    id: 'mrf-bat',
+    category: 'cricket',
+    name: 'MRF Genius Grand Edition',
+    brandOrType: 'MRF Sports (India)',
+    emoji: '🏏',
+    imageQuery: 'cricket player hitting bat ball',
+    accentColor: '#b91c1c',
+    badge: 'Pro Grade',
+    players: 'Aggressive Top-Order',
+    equipment: 'Thick Edges · Semi-Oval Handle',
+    overview: 'Renowned for feather-light pickup despite huge profile edges, making fast pulling, lofting, and flick shots effortless.',
+    rules: [
+      'Standard senior SH (Short Handle) length must not exceed 96.5 cm.',
+      'Do not knock in the sticker or back spine—focus strictly on face, edges, and toe.',
+      'Replace worn toe guards right away to block moisture.',
+    ],
+    playingGuide: [
+      'Semi-oval bottom handle naturally squares the bat face toward extra cover.',
+      'Stay light on the balls of your feet for quick back-foot pull shots.',
+      'Let the ball arrive under your eyes before accelerating the wrists.',
+    ],
+    brandDetails: 'MRF has been synonymous with legendary Indian batting greatness across eras of Test & World Cup glory.',
+    proTip: 'Test pickup balance in-stance rather than judging a bat only by static weight.',
   },
   {
-    id: 'kookaburra',
-    name: 'Kookaburra Kahuna',
-    country: 'Australia',
-    flag: '🇦🇺',
-    willow: 'Grade 1 Unbleached English',
-    sweetSpot: 'Mid-to-High',
-    weightRange: '1170g – 1240g',
-    bestForStyles: ['power-hitter', 'all-rounder'],
-    bestForPitches: ['bounce-turf', 'green-seamer'],
-    signaturePlayers: 'Jos Buttler, Glenn Maxwell',
-    priceRange: '₹24,000 – ₹68,000',
-    powerScore: 94,
-    balanceScore: 91,
-    pingScore: 94,
-    edgeProfile: '37–39mm Full Duckbill Spine',
+    id: 'kookaburra-bat',
+    category: 'cricket',
+    name: 'Kookaburra Kahuna Bat',
+    brandOrType: 'Kookaburra Sport (Australia)',
+    emoji: '🏏',
+    imageQuery: 'cricket pitch stumps leather ball',
+    accentColor: '#65a30d',
+    badge: 'Global Icon',
+    players: 'Power Hitters',
+    equipment: 'High Spine · Light Pickup',
+    overview: 'The famous lime-green Kahuna features a slightly higher sweet spot crafted for bouncy pitches and explosive back-foot hitting.',
+    rules: [
+      'Check local league guidelines regarding English vs. Kashmir willow.',
+      'Use a new seasoned match ball after at least 3000+ mallet knocks.',
+      'Never lean the bat on wet grass during rain delays.',
+    ],
+    playingGuide: [
+      'Dominates bouncy tracks with crisp cuts, pulls, and lofted straight hits.',
+      'Pair with medium-weight batting gloves for snappy wrist speed.',
+    ],
+    brandDetails: 'Founded in Melbourne in 1890, Kookaburra builds world-standard white ODI balls and championship Kahuna willow.',
+    proTip: 'Pair high-spine bats with crisp horizontal-bat net drills twice a week.',
   },
   {
     id: 'gray-nicolls',
-    name: 'Gray-Nicolls Classic',
-    country: 'England',
-    flag: '🇬🇧',
-    willow: 'Hand-Selected English Willow',
-    sweetSpot: 'Mid-High',
-    weightRange: '1145g – 1205g',
-    bestForStyles: ['classic-timer', 'all-rounder'],
-    bestForPitches: ['green-seamer', 'bounce-turf'],
-    signaturePlayers: 'Kane Williamson, Babar Azam',
-    priceRange: '₹21,000 – ₹72,000',
-    powerScore: 89,
-    balanceScore: 97,
-    pingScore: 94,
-    edgeProfile: '37mm Feather-Light Pickup',
-  },
-  {
-    id: 'dsc',
-    name: 'DSC Condor / Split',
-    country: 'India',
-    flag: '🇮🇳',
-    willow: 'English & Select Kashmir',
-    sweetSpot: 'Low-to-Mid',
-    weightRange: '1130g – 1210g',
-    bestForStyles: ['t20', 'all-rounder'],
-    bestForPitches: ['flat-deck', 'dry-spinner'],
-    signaturePlayers: 'David Warner, Usman Khawaja',
-    priceRange: '₹11,000 – ₹48,000',
-    powerScore: 93,
-    balanceScore: 92,
-    pingScore: 91,
-    edgeProfile: '39mm Dynamic Extended Sweet Spot',
-  },
-];
-
-export interface BatZoneInfo {
-  id: BatZoneId;
-  label: string;
-  pingLabel: string;
-  energyTransfer: number;
-  vibration: string;
-  description: string;
-}
-
-export const BAT_ZONES: Record<BatZoneId, BatZoneInfo> = {
-  'sweet-spot': {
-    id: 'sweet-spot',
-    label: 'Sweet Spot (Middle)',
-    pingLabel: 'Pure Resonant "PING!"',
-    energyTransfer: 98,
-    vibration: 'Zero Sting · Pure Power',
-    description: 'Maximum willow mass & rebound zone. Sends cleanly timed drives and lofted shots 90m+ over the ropes.',
-  },
-  toe: {
-    id: 'toe',
-    label: 'Toe Guard Zone',
-    pingLabel: 'Dense Low "THUD"',
-    energyTransfer: 54,
-    vibration: 'Firm Shock',
-    description: 'Best for digging out deadly yorkers. Keep a rubber toe guard fitted to resist moisture and cracking.',
-  },
-  edge: {
-    id: 'edge',
-    label: 'Outside Edge',
-    pingLabel: 'Sharp Thin "SNICK!"',
-    energyTransfer: 38,
-    vibration: 'Deflected Twist',
-    description: 'Thick 38–40mm modern edges help mishits fly over slips, though angled edges risk catches behind.',
-  },
-  handle: {
-    id: 'handle',
-    label: 'Cane Handle & Grip',
-    pingLabel: 'Hollow "BUZZ / STING"',
-    energyTransfer: 14,
-    vibration: 'High Hand Shock',
-    description: 'Multi-piece Sarawak cane with rubber springs absorbs shock. Replace grip tape every 10–15 matches for tackiness.',
-  },
-};
-
-export interface GearMatrixCategory {
-  id: string;
-  sportLabel: string;
-  title: string;
-  optionA: {
-    name: string;
-    subtitle: string;
-    badge: string;
-    stats: { label: string; value: number }[];
-    notes: string;
-  };
-  optionB: {
-    name: string;
-    subtitle: string;
-    badge: string;
-    stats: { label: string; value: number }[];
-    notes: string;
-  };
-}
-
-export const GEAR_XRAY_MATRIX: GearMatrixCategory[] = [
-  {
-    id: 'willow',
-    sportLabel: '🏏 Cricket',
-    title: 'English Willow vs Kashmir Willow',
-    optionA: {
-      name: 'English Willow (Salix alba caerulea)',
-      subtitle: 'Lighter, softer fibers & explosive rebound',
-      badge: 'Pro Match Choice',
-      stats: [
-        { label: 'Ping / Rebound', value: 96 },
-        { label: 'Lightweight Pickup', value: 92 },
-        { label: 'Moisture Durability', value: 74 },
-        { label: 'Value for Money', value: 68 },
-      ],
-      notes: '6–12 straight grains; knock-in 4–6 hrs with linseed oil before facing leather balls.',
-    },
-    optionB: {
-      name: 'Kashmir Willow',
-      subtitle: 'Denser, heavier & rugged for concrete/practice',
-      badge: 'Best Value',
-      stats: [
-        { label: 'Ping / Rebound', value: 72 },
-        { label: 'Lightweight Pickup', value: 68 },
-        { label: 'Moisture Durability', value: 94 },
-        { label: 'Value for Money', value: 96 },
-      ],
-      notes: 'Ideal for tennis balls, wet turf, and academy nets at 1/4th the price of English Willow.',
-    },
-  },
-  {
-    id: 'studs',
-    sportLabel: '⚽ Football',
-    title: 'FG Molded Studs vs SG Metal Studs',
-    optionA: {
-      name: 'FG (Firm Ground Molded)',
-      subtitle: 'TPU conical/bladed studs for dry natural grass',
-      badge: 'All-Round Match',
-      stats: [
-        { label: 'Dry Turf Traction', value: 95 },
-        { label: 'Sprint Weight', value: 93 },
-        { label: 'Mud Grip', value: 64 },
-        { label: 'Ankle Comfort', value: 90 },
-      ],
-      notes: 'Best on standard dry grass pitches (Nike Mercurial, Adidas Predator, Nivia Carbonite).',
-    },
-    optionB: {
-      name: 'SG (Soft Ground Screw-In)',
-      subtitle: '13–15mm aluminum studs for rain & deep mud',
-      badge: 'Wet Pitch Specialist',
-      stats: [
-        { label: 'Dry Turf Traction', value: 62 },
-        { label: 'Sprint Weight', value: 81 },
-        { label: 'Mud Grip', value: 98 },
-        { label: 'Ankle Comfort', value: 72 },
-      ],
-      notes: 'Unmatched braking in slippery rain; avoid using on hard ground or artificial turf.',
-    },
-  },
-  {
-    id: 'strings',
-    sportLabel: '🏸 Badminton',
-    title: 'High Tension (28–32 lbs) vs Power (22–25 lbs)',
-    optionA: {
-      name: 'High Tension (28–32 lbs)',
-      subtitle: 'Crisp net control & pinpoint smash accuracy',
-      badge: 'Pro / Advanced',
-      stats: [
-        { label: 'Shot Precision', value: 97 },
-        { label: 'Repulsion Speed', value: 88 },
-        { label: 'Sweet Spot Size', value: 58 },
-        { label: 'String Longevity', value: 60 },
-      ],
-      notes: 'Popularized on Yonex BG80 / Li-Ning No.1; requires fast wrist snap and accurate timing.',
-    },
-    optionB: {
-      name: 'Balanced / Power (22–25 lbs)',
-      subtitle: 'Forgiving trampoline bounce & easy clears',
-      badge: 'Club & Intermediate',
-      stats: [
-        { label: 'Shot Precision', value: 76 },
-        { label: 'Repulsion Speed', value: 84 },
-        { label: 'Sweet Spot Size', value: 95 },
-        { label: 'String Longevity', value: 93 },
-      ],
-      notes: 'Easier on the shoulder with Yonex BG65 Ti; great durability for daily club rallies.',
-    },
-  },
-  {
-    id: 'shoes',
-    sportLabel: '🏃 Running',
-    title: 'Carbon Plate Racer vs Max Cushion Daily',
-    optionA: {
-      name: 'Carbon Fiber Race Shoe',
-      subtitle: 'Super-foam PEBA + full-length curved carbon plate',
-      badge: 'Race Day PB',
-      stats: [
-        { label: 'Energy Return', value: 98 },
-        { label: 'Top Speed Propell', value: 97 },
-        { label: 'Mileage Durability', value: 62 },
-        { label: 'Ankle Stability', value: 70 },
-      ],
-      notes: '3–4% running economy gain at marathon pace; reserve mainly for tempo days and races.',
-    },
-    optionB: {
-      name: 'Max Cushion Daily Trainer',
-      subtitle: 'Plush dual-density EVA/Nitrogen midsole',
-      badge: 'Everyday Miles',
-      stats: [
-        { label: 'Energy Return', value: 79 },
-        { label: 'Top Speed Propell', value: 74 },
-        { label: 'Mileage Durability', value: 96 },
-        { label: 'Ankle Stability', value: 92 },
-      ],
-      notes: 'Absorbs repetitive impact across 600–800 km of training with forgiving arch support.',
-    },
-  },
-];
-
-export interface SportEncyclopediaEntry {
-  id: string;
-  emoji: string;
-  category: 'cricket' | 'major' | 'combat' | 'indoor-athletics';
-  name: string;
-  tagline: string;
-  dimensions: string;
-  topBrands: string[];
-  keyRules: string[];
-  proTechniques: string[];
-  microDetails: Array<{ label: string; detail: string }>;
-}
-
-export const SPORTS_ENCYCLOPEDIA: SportEncyclopediaEntry[] = [
-  {
-    id: 'cricket',
-    emoji: '🏏',
     category: 'cricket',
-    name: 'Cricket Master Guide',
-    tagline: 'Bats, Willow Grades, Leather Balls, Pads & Pitch Rules',
-    dimensions: 'Pitch 22 yards (20.12 m) · Popping crease 4 ft · Boundary 65–85 m',
-    topBrands: ['SS Ton', 'SG', 'MRF', 'Kookaburra', 'Gray-Nicolls', 'DSC'],
-    keyRules: [
-      'Powerplay: Overs 1–6 (T20) or 1–10 (ODI) allow max 2 fielders outside the 30-yard circle.',
-      'LBW Rule: Must pitch in line or outside off-stump, impact in line, and hit stumps.',
-      'No-ball for front foot over the popping crease or waist-high full toss yields a Free Hit.',
+    name: 'Gray-Nicolls Classic Bat',
+    brandOrType: 'Gray-Nicolls (England)',
+    emoji: '🏏',
+    imageQuery: 'english cricket ground green field',
+    accentColor: '#0284c7',
+    badge: 'Heritage',
+    players: 'All-Rounders',
+    equipment: 'Traditional Profile · Fine Grain',
+    overview: 'Refined British willow craftsmanship offering silky balance and pinpoint shot placement across all surfaces.',
+    rules: [
+      'Avoid oil pooling on willow seams or edge binding.',
+      'Check regulation bat gauge before official tournament fixtures.',
     ],
-    proTechniques: [
-      'Head directly over the ball with high front elbow for textbook cover drives.',
-      'Soft hands when defending swinging new balls to drop edges short of slips.',
-      'Trigger press (back & across or forward) just as the bowler enters release stride.',
+    playingGuide: [
+      'Excellent control for rotating strike, nudging singles, and timing gaps.',
+      'Maintain balanced knee bend and steady shoulder alignment.',
     ],
-    microDetails: [
-      { label: 'Bat Weight & Balance', detail: '1140–1220g SH; pick a bat that feels light at the pickup rather than just scale weight.' },
-      { label: 'Grip Tape', detail: 'Chevron/Octopus 1.5–2.0mm rubber grips; double-grip adds thick feel for bottom-hand control.' },
-      { label: 'Balls', detail: 'Red 156g 4-piece alum-tanned leather (Tests), White (ODI/T20), Pink (Day-Night Tests).' },
-      { label: 'Pads & Gloves', detail: 'High-density foam + cane rods for 145+ km/h pace; Pittards leather palms prevent sweat slip.' },
-    ],
+    brandDetails: 'Gray-Nicolls pioneered modern cricket bat innovation since 1855 in East Sussex, England.',
+    proTip: 'Clean minor red ball marks gently with a dry cloth—never harsh water.',
   },
   {
-    id: 'football',
+    id: 'cricket-ball',
+    category: 'cricket',
+    name: 'Leather Match Ball',
+    brandOrType: '4-Piece Alum-Tanned Leather',
+    emoji: '🔴',
+    imageQuery: 'red leather cricket ball grass',
+    accentColor: '#dc2626',
+    badge: '156 g Senior',
+    players: '11 vs 11 Match Play',
+    equipment: 'Hand-Stitched Raised Seam',
+    overview: 'Red leather rules Test cricket, white leather lights up day-night ODIs/T20s, and pink leather powers twilight Tests.',
+    rules: [
+      'Senior weight: 155.9 g – 163 g; circumference: 22.4 cm – 22.9 cm.',
+      'Polish only one side naturally on dry clothing—saliva/foreign wax is banned.',
+      'Keep seam upright at release for true swing & seam movement.',
+    ],
+    playingGuide: [
+      'Grip with index & middle fingers straddling the stitched seam.',
+      'Angle seam slightly toward fine leg for inswing, slips for outswing.',
+    ],
+    brandDetails: 'SG Test (India), Kookaburra Turf (Australia), and Dukes (England) are the three premier Test match ball makers.',
+    proTip: 'Always rotate fresh balls with older practice balls in nets to extend lifespan.',
+  },
+  {
+    id: 'cricket-stumps',
+    category: 'cricket',
+    name: 'Cricket Stumps & Bails',
+    brandOrType: 'Match-Grade Ash Wood / LED',
+    emoji: '🪵',
+    imageQuery: 'cricket stumps bails pitch',
+    accentColor: '#d97706',
+    badge: '28 Inches',
+    players: 'Field & Pitch Setup',
+    equipment: '3 Stumps + 2 Bails per End',
+    overview: 'Official wickets anchor both ends of the 22-yard (20.12 m) pitch and decide bowled, run-out, and stumping dismissals.',
+    rules: [
+      'Height above ground: 71.1 cm (28 in); total width of 3 stumps: 22.86 cm (9 in).',
+      'At least one bail must be completely dislodged for a valid wicket dismissal.',
+    ],
+    playingGuide: [
+      'Use rubber-base spring stumps for concrete or indoor practice sessions.',
+      'Align stumps directly opposite the popping crease straight line.',
+    ],
+    brandDetails: 'Modern ICC T20 leagues use LED Zing bails that flash within 1/1000th of a second on impact.',
+    proTip: 'Set up single-stump target drills to sharpen direct-hit fielding accuracy.',
+  },
+  {
+    id: 'cricket-pads-gloves',
+    category: 'cricket',
+    name: 'Batting Gloves & Leg Pads',
+    brandOrType: 'High-Density Foam Protection',
+    emoji: '🧤',
+    imageQuery: 'cricket batting gloves helmet gear',
+    accentColor: '#059669',
+    badge: 'Safety Gear',
+    players: 'Essential Protection',
+    equipment: 'Pittards Palm · Dual-Wing Pads',
+    overview: 'Ergonomic protection built to absorb 140+ km/h leather deliveries without slowing wrist movement or running between wickets.',
+    rules: [
+      'Check knee roll aligns directly over the kneecap while crouching.',
+      'Keep Velcro straps facing outward away from the opposite leg so pads never snag mid-sprint.',
+    ],
+    playingGuide: [
+      'Air out gloves inside a mesh bag after every match to prevent stiffness and odor.',
+      'Wear cotton inners underneath leather gloves to double palm grip life.',
+    ],
+    brandDetails: 'Leading trusted lines include SG Test, SS Millenium, Kookaburra Pro, and Puma Future.',
+    proTip: 'Always pair pads & gloves with an IS-certified grilled helmet vs hard balls.',
+  },
+
+  // ─────────── ⚽ FOOTBALL (6) ───────────
+  {
+    id: 'match-football',
+    category: 'football',
+    name: 'FIFA Match Football',
+    brandOrType: 'Size 5 Thermal-Bonded Ball',
     emoji: '⚽',
-    category: 'major',
-    name: 'Football (Soccer)',
-    tagline: 'Pitch Geometry, Stud Science, Positions & FIFA Laws',
-    dimensions: 'Length 100–110 m · Width 64–75 m · Goal 7.32 m × 2.44 m',
-    topBrands: ['Nike', 'Adidas', 'Puma', 'Nivia', 'Mizuno'],
-    keyRules: [
-      'Offside: Attacking player cannot be nearer opponent goal line than second-last defender when ball is played.',
-      'Match Duration: Two 45-minute halves + stoppage time; max 5 substitutions in 3 windows.',
-      'Size 5 Ball: 68–70 cm circumference, 410–450 g weight, 0.6–1.1 bar pressure.',
+    imageQuery: 'soccer football ball green field',
+    accentColor: '#0f172a',
+    badge: 'Size 5',
+    players: '11 vs 11 (90 mins)',
+    equipment: 'Weight 410–450 g · 0.6–1.1 bar',
+    overview: 'Thermally bonded seamless panels give predictable flight, true bounce, and minimal water absorption even in pouring rain.',
+    rules: [
+      'No outfield player may touch the ball with hands or arms (only goalkeepers inside the penalty box).',
+      'Matches run two 45-minute halves plus referee stoppage time.',
+      'Yellow card warns a player; two yellows or a red card means sending off.',
     ],
-    proTechniques: [
-      'Scan shoulders every 2–3 seconds before receiving to anticipate pressing defenders.',
-      'Trivela / outside-foot curl and low driven laces strikes for corner placement.',
-      'Body feints + weight drop to unbalance fullbacks in 1v1 duels.',
+    playingGuide: [
+      'Pass sharply using the broad inside arch of your foot.',
+      'Strike with laces for powerful low drives and keep chest angled over the ball.',
     ],
-    microDetails: [
-      { label: 'Studs Guide', detail: 'FG (dry grass), SG (metal wet mud), AG (artificial turf), IC (flat indoor court).' },
-      { label: 'Shin Guards', detail: 'Slip-in carbon shells secured with compression sleeves prevent tibia fractures.' },
-      { label: 'Grip Socks', detail: 'Silicone-pad cotton soles lock heel inside boot to eliminate blisters during sharp cuts.' },
-    ],
+    brandDetails: 'Adidas, Nike, Puma, and Nivia (India’s FIFA-approved ball maker) lead global match football manufacturing.',
+    proTip: 'Moisten the pump needle lightly before inflating so the valve never leaks.',
   },
   {
-    id: 'badminton',
+    id: 'football-studs',
+    category: 'football',
+    name: 'Football Boots (Cleats)',
+    brandOrType: 'FG / AG / Turf Traction',
+    emoji: '👟',
+    imageQuery: 'football soccer cleats boots grass',
+    accentColor: '#0284c7',
+    badge: 'Firm Ground',
+    players: 'All Pitch Positions',
+    equipment: 'Snug Fit · Studded Outsole',
+    overview: 'Purpose-built soles anchor explosive sprints, sharp cuts, and curling strikes on natural grass or artificial turf.',
+    rules: [
+      'Match stud type to surface: FG for natural grass, TF small rubber studs for astro turf.',
+      'Check metal studs have zero sharp burrs before kick-off.',
+    ],
+    playingGuide: [
+      'Go for snug heel lockdown and a thumb-tip of room in front of toes.',
+      'Clean mud immediately and stuff newspaper inside to absorb moisture naturally.',
+    ],
+    brandDetails: 'Popular silhouettes: Nike Mercurial, Adidas Predator, Puma Future, and Nivia Ashtang.',
+    proTip: 'Never wear bladed FG boots on dry indoor concrete or rubber mats.',
+  },
+  {
+    id: 'gk-gloves',
+    category: 'football',
+    name: 'Goalkeeper Gloves',
+    brandOrType: 'German Latex Grip Palm',
+    emoji: '🧤',
+    imageQuery: 'football goalkeeper gloves save',
+    accentColor: '#f59e0b',
+    badge: 'Pro Latex',
+    players: '1 Goalkeeper / Team',
+    equipment: 'Wrist Strap · Finger Save',
+    overview: 'Tacky natural latex palms cushion rocket shots and lock cleanly onto wet match balls during fingertip dives.',
+    rules: [
+      'Goalkeepers may handle the ball only inside their own 18-yard penalty area.',
+      'Max 6 seconds allowed holding the ball before distributing.',
+    ],
+    playingGuide: [
+      'Form a strong "W" shape with thumbs and index fingers when catching chest-high shots.',
+      'Pre-wash new gloves gently in lukewarm water to activate maximum latex tackiness.',
+    ],
+    brandDetails: 'Reusch, Uhlsport, Adidas Predator GL, and Nivia Pro lead keeper equipment.',
+    proTip: 'Never dry latex gloves in harsh sunlight or near heaters.',
+  },
+  {
+    id: 'football-goalpost',
+    category: 'football',
+    name: 'Goalpost & Training Net',
+    brandOrType: '24 ft × 8 ft Full Size',
+    emoji: '🥅',
+    imageQuery: 'football goal net green stadium',
+    accentColor: '#16a34a',
+    badge: 'Full Size',
+    players: 'Matches & Drills',
+    equipment: 'Width 7.32 m · Height 2.44 m',
+    overview: 'The entire ball must fully cross the goal line between the posts and beneath the crossbar to count as a goal.',
+    rules: [
+      'Compact 5-a-side portable pop-up goals work great for backyard & school training.',
+      'Always anchor portable steel frames securely with ground pegs.',
+    ],
+    playingGuide: [
+      'Hang corner target rings inside the top net to level up finishing precision.',
+    ],
+    brandDetails: 'Braided HDPE weatherproof nets resist UV rays and heavy shot power across seasons.',
+    proTip: 'Practice aiming low across the keeper into the far bottom corner.',
+  },
+  {
+    id: 'shin-guards',
+    category: 'football',
+    name: 'Protective Shin Guards',
+    brandOrType: 'Lightweight Shell + Sleeve',
+    emoji: '🛡️',
+    imageQuery: 'soccer shin guards football gear',
+    accentColor: '#475569',
+    badge: 'Mandatory',
+    players: 'Every Outfield Player',
+    equipment: 'EVA Backing · Compression Sleeve',
+    overview: 'Official matches strictly require shin guards worn underneath long football socks to shield against hard tackles.',
+    rules: [
+      'Guards must be fully covered by football socks during match play.',
+    ],
+    playingGuide: [
+      'Pick a height covering from just above the ankle to two inches below the knee.',
+    ],
+    brandDetails: 'Available in featherlight slip-in carbon shields or ankle-wrapped beginner guards.',
+    proTip: 'Wash sleeves after matches to keep airflow fresh and skin irritation-free.',
+  },
+  {
+    id: 'training-cones',
+    category: 'football',
+    name: 'Agility Cones & Ladder',
+    brandOrType: 'Speed & Footwork Kit',
+    emoji: '🚧',
+    imageQuery: 'sports training cones soccer field',
+    accentColor: '#f97316',
+    badge: 'Drill Kit',
+    players: 'Solo or Squad Practice',
+    equipment: 'Disc Cones · Speed Ladder',
+    overview: 'Essential agility gear used by pros for quick dribbling slaloms, crisp passing gates, and explosive acceleration runs.',
+    rules: [
+      'Use bright neon orange or yellow cones so peripheral vision picks up gates immediately.',
+    ],
+    playingGuide: [
+      'Set 6 cones 1 m apart for close-control figure-8 dribbling warmups.',
+      'Use a flat agility ladder for fast high-knees & lateral shuffles.',
+    ],
+    brandDetails: 'Flexible shatter-proof PVC discs bounce back safely if accidentally stepped on.',
+    proTip: 'Keep your head up between touches so you scan space just like in a live match.',
+  },
+
+  // ─────────── 🏸 BADMINTON (6) ───────────
+  {
+    id: 'yonex-racket',
+    category: 'badminton',
+    name: 'Yonex Carbon Racket',
+    brandOrType: 'High-Modulus Graphite',
     emoji: '🏸',
-    category: 'major',
-    name: 'Badminton',
-    tagline: 'Shuttlecock Feathers, String Tension & Smash Footwork',
-    dimensions: 'Length 13.4 m · Width 6.1 m (doubles) / 5.18 m (singles) · Net 1.55 m posts',
-    topBrands: ['Yonex', 'Li-Ning', 'Victor', 'Apacs'],
-    keyRules: [
-      'Rally scoring to 21 points (best of 3); win by 2 points, capped at 30.',
-      'Serve must hit below 1.15 m height from court floor with continuous forward swing.',
-      'Shuttlecock must land inside back service line on doubles serves.',
+    imageQuery: 'badminton racket shuttlecock court',
+    accentColor: '#0ea5e9',
+    badge: 'Isometric Head',
+    players: 'Singles & Doubles',
+    equipment: '78–88 g · 20–28 lbs Tension',
+    overview: 'Ultralight graphite frames create lightning-fast racket head speed for explosive smashes and effortless net drops.',
+    rules: [
+      'Standard badminton matches are best of 3 games to 21 points (rally scoring).',
+      'Win by 2 clear points (or first to 30 if tied 29–29).',
+      'Serve diagonally underhand from below 1.15 m height.',
     ],
-    proTechniques: [
-      'Split-step landing right as opponent contacts shuttle for explosive directional push.',
-      'Pronation snap on smash for steep angles above 350+ km/h.',
-      'Tight spinning net tumblers forcing opponent to lift.',
+    playingGuide: [
+      'Use a relaxed forehand "handshake" grip for power and thumb-up grip for crisp backhands.',
+      'Recover swiftly to the center "T" after every shot.',
     ],
-    microDetails: [
-      { label: 'Shuttlecock Types', detail: '16 Goose feathers (pro flight curve), Duck feathers (training), Nylon (durable Mavis 350).' },
-      { label: 'String Tension', detail: '22–24 lbs (beginners/durability), 25–27 lbs (intermediate), 28–32 lbs (pro control).' },
-      { label: 'Grip Tape', detail: 'Towel grips absorb heavy palm sweat; PU overgrips (AC102) stay tacky and cushioned.' },
-    ],
+    brandDetails: 'Yonex, Li-Ning, and Victor lead Olympic & BWF badminton technology worldwide.',
+    proTip: 'Beginners get more power and durability around 20–22 lbs string tension.',
   },
   {
-    id: 'basketball',
-    emoji: '🏀',
-    category: 'major',
-    name: 'Basketball',
-    tagline: 'Court Spacing, Shot Mechanics & Referee Hand Signals',
-    dimensions: '28 m × 15 m (FIBA) · Hoop height 3.05 m (10 ft) · 3-pt arc 6.75 m',
-    topBrands: ['Spalding', 'Wilson', 'Nike', 'Molten', 'Jordan'],
-    keyRules: [
-      '24-second shot clock; 8 seconds to cross mid-court; 3 seconds max inside opponent paint.',
-      'Traveling: Pivot foot cannot lift and return before releasing a dribble or shot.',
-      'Size 7 ball (men), Size 6 (women/youth).',
+    id: 'feather-shuttle',
+    category: 'badminton',
+    name: 'Feather Shuttlecock',
+    brandOrType: '16 Real Goose/Duck Feathers',
+    emoji: '🪶',
+    imageQuery: 'white feather badminton shuttlecock',
+    accentColor: '#64748b',
+    badge: 'Tournament',
+    players: 'Indoor Hall Play',
+    equipment: '4.74–5.50 g · Cork Base',
+    overview: 'Feather shuttles deliver razor-sharp deceleration, crisp flight arcs, and authentic tournament feel.',
+    rules: [
+      'Always hit the solid cork nose cleanly—mishits bend feathers quickly.',
+      'Store tubes upright away from direct heat to keep feathers supple.',
     ],
-    proTechniques: [
-      'BEEF shooting form: Balance, Eyes on rim, Elbow tucked, Follow-through goose-neck.',
-      'Pound dribble at hip height to read defender stance.',
-      'Pick-and-roll hedging and drop coverage rotations.',
+    playingGuide: [
+      'Ideal for indoor air-controlled courts with zero wind drift.',
+      'If a feather tip curls, gently smooth it back before serving.',
     ],
-    microDetails: [
-      { label: 'Traction Patterns', detail: 'Herringbone rubber outsoles deliver top hardwood dust bite for sudden euro-steps.' },
-      { label: 'Referee Signals', detail: 'Rolling fists = Traveling · T-sign = Technical Foul · 3 fingers raised = Made 3-pointer.' },
-    ],
+    brandDetails: 'Yonex Aerosensa, Li-Ning A+90, and Victor Master Ace dominate pro competitions.',
+    proTip: 'Slightly humidify dry feather tubes briefly before winter indoor matches.',
   },
   {
-    id: 'tennis',
-    emoji: '🎾',
-    category: 'major',
-    name: 'Tennis',
-    tagline: 'Surfaces, Racket Tension, Spin Physics & Grip Sizes',
-    dimensions: '23.77 m × 10.97 m (doubles) / 8.23 m (singles) · Net center 0.914 m',
-    topBrands: ['Wilson', 'Babolat', 'Head', 'Yonex', 'Tecnifibre'],
-    keyRules: [
-      'Game scoring: 15, 30, 40, Deuce (win by 2 points); Tiebreak at 6–6 to 7 points.',
-      'Two serve attempts per point; ball clipping net & landing in box is a Let.',
-      'Surface speeds: Grass (fastest, low skid) → Hard (balanced) → Clay (slow, high spin bounce).',
+    id: 'nylon-shuttle',
+    category: 'badminton',
+    name: 'Nylon Shuttlecock',
+    brandOrType: 'Durable Synthetic Skirt',
+    emoji: '🏸',
+    imageQuery: 'badminton shuttlecock yellow net',
+    accentColor: '#eab308',
+    badge: 'Outdoor Ready',
+    players: 'Practice & Backyard',
+    equipment: 'High-Impact Cork + Nylon',
+    overview: 'Built to survive intense daily rallies, club coaching, and breezy outdoor play at a fraction of feather cost.',
+    rules: [
+      'Color bands indicate speed: Green (slow), Blue (medium), Red (fast).',
     ],
-    proTechniques: [
-      'Kinetic chain: Legs drive → Hips rotate → Shoulders coil → Wrist lag whips topspin.',
-      'Continental grip for serves, slices, volleys & overheads.',
-      'Semi-Western / Western forehand grip for heavy dipping topspin.',
+    playingGuide: [
+      'Pick Blue medium speed for typical Indian indoor & mild outdoor climates.',
     ],
-    microDetails: [
-      { label: 'Grip Size', detail: 'L2 (4¼") to L4 (4½"); leave one index-finger gap between fingertips and palm.' },
-      { label: 'String Setup', detail: 'Polyester for spin snap-back; Multifilament / Natural Gut for arm comfort.' },
-    ],
+    brandDetails: 'Yonex Mavis 350 is the gold standard durable nylon shuttle worldwide.',
+    proTip: 'Use bright neon yellow nylon shuttles for superior visibility at dusk.',
   },
   {
-    id: 'kabaddi-wrestling',
+    id: 'badminton-net',
+    category: 'badminton',
+    name: 'Badminton Court Net',
+    brandOrType: '6.1 m Official Braided Net',
+    emoji: '🕸️',
+    imageQuery: 'badminton net indoor sports court',
+    accentColor: '#059669',
+    badge: '1.55 m Posts',
+    players: 'Singles & Doubles',
+    equipment: 'Center Height 1.524 m (5 ft)',
+    overview: 'Proper net height and crisp white top tape ensure realistic tape-cords, tumbling net drops, and flat drives.',
+    rules: [
+      'Players may never touch the net with racket, body, or clothing while the shuttle is in play.',
+      'Court width is 5.18 m for singles and 6.1 m for doubles.',
+    ],
+    playingGuide: [
+      'Pull top cord tight with minimal sag in the middle.',
+    ],
+    brandDetails: 'Heavy-duty nylon mesh with steel cable top bands endure outdoor tension cleanly.',
+    proTip: 'Use quick pop-up freestanding poles for instant park or school matches.',
+  },
+  {
+    id: 'grip-tape',
+    category: 'badminton',
+    name: 'Racket Overgrip Tape',
+    brandOrType: 'Anti-Slip Cushioned Wrap',
+    emoji: '🩹',
+    imageQuery: 'badminton racket handle grip',
+    accentColor: '#e11d48',
+    badge: 'Sweat Control',
+    players: 'All Skill Levels',
+    equipment: 'PU Tacky / Towel Grip',
+    overview: 'Fresh overgrip absorbs sweat instantly, locks fingers safely during monster smashes, and protects the factory handle.',
+    rules: [
+      'Wrap slightly overlapping from butt cap upward to the cone.',
+    ],
+    playingGuide: [
+      'Replace grips every 2–3 weeks of regular play for zero racket twist.',
+    ],
+    brandDetails: 'Yonex Super Grap and Li-Ning GP series are favorites across club and national players.',
+    proTip: 'Choose towel grip if your palms sweat heavily in humid halls.',
+  },
+  {
+    id: 'court-shoes',
+    category: 'badminton',
+    name: 'Non-Marking Court Shoes',
+    brandOrType: 'Gum Rubber Indoor Sole',
+    emoji: '👟',
+    imageQuery: 'indoor court badminton shoes sports',
+    accentColor: '#2563eb',
+    badge: 'Zero Slip',
+    players: 'Indoor Courts',
+    equipment: 'Lateral Support + Cushion',
+    overview: 'Flat gum-rubber soles deliver instant squeaky grip on wooden or synthetic courts while shielding knees during deep lunges.',
+    rules: [
+      'Most indoor badminton arenas strictly require clean non-marking gum soles.',
+    ],
+    playingGuide: [
+      'Change into court shoes only inside the hall to keep dust off grip rubber.',
+    ],
+    brandDetails: 'Yonex Power Cushion, Li-Ning Saga, and Asics Gel-Rocket anchor top footwork.',
+    proTip: 'Always land heel-first smoothly during forward forehand net lunges.',
+  },
+
+  // ─────────── 🤼 KABADDI & ATHLETICS (6) ───────────
+  {
+    id: 'kabaddi-rules',
+    category: 'kabaddi',
+    name: 'Kabaddi Match Guide',
+    brandOrType: 'Official Pro & Circle Format',
     emoji: '🤼',
-    category: 'combat',
-    name: 'Kabaddi & Wrestling',
-    tagline: 'Raid Clock, Mat Strategy, Super Tackles & Gear',
-    dimensions: 'Kabaddi 13 m × 10 m · Wrestling circular mat 9 m combat zone',
-    topBrands: ['Nivia', 'ASICS', 'Adidas', 'Shiv Naresh'],
-    keyRules: [
-      'Kabaddi: 30-second raid clock; continuous "Kabaddi" cant required; crossing Baulk line is mandatory.',
-      'Super Tackle: Defending team with ≤3 players scores 2 points for pinning a raider.',
-      'Wrestling: Takedown (2 pts), Exposure (2 pts), Grand Amplitude Throw (4–5 pts), Pinfall wins instantly.',
+    imageQuery: 'kabaddi sport match players india',
+    accentColor: '#ea580c',
+    badge: '7 vs 7',
+    players: '7 On-Court / Team',
+    equipment: '13 m × 10 m Men’s Court',
+    overview: 'India’s thrilling high-speed contact sport blending breath control, explosive raiding, ankle holds, and team tactics.',
+    rules: [
+      'A raider must enter the opponent half continuously chanting "Kabaddi, Kabaddi" (max 30 seconds).',
+      'Tagging defenders and returning past the midline scores 1 point per defender tagged.',
+      'Defenders earn 1 tackle point (or Super Tackle = 2 points when ≤3 defenders remain) by stopping the raider.',
+      'Wiping out the entire opposing team awards a 2-point "All-Out" bonus.',
     ],
-    proTechniques: [
-      'Kabaddi: Running hand touch, toe touch, scorpion kick, dubki escape & ankle/thigh hold.',
-      'Wrestling: Double-leg blast, single-leg sweep, sprawl defense & snap-down go-behinds.',
+    playingGuide: [
+      'Stay low, keep feet light, and use quick toe-touches & hand-touches before defenders chain.',
+      'Defenders win through calm ankle holds, thigh holds, and synchronized chain blocks.',
     ],
-    microDetails: [
-      { label: 'Wrestling Shoes', detail: 'High-top split-sole suede provides zero-slip mat torque with lateral ankle support.' },
-      { label: 'Headgear & Tape', detail: 'Ear guards prevent cauliflower ear; zinc-oxide athletic tape stabilizes fingers.' },
-    ],
+    brandDetails: 'Standardized internationally by the IKF and electrified globally by the Pro Kabaddi League (PKL).',
+    proTip: 'Practice continuous breath rhythm with high-speed sprint agility ladders daily.',
   },
   {
-    id: 'indoor-athletics',
+    id: 'kabaddi-mat',
+    category: 'kabaddi',
+    name: 'Interlocking Kabaddi Mat',
+    brandOrType: 'Shock-Absorbing EVA Foam',
+    emoji: '🟦',
+    imageQuery: 'indoor wrestling sports mat floor',
+    accentColor: '#0284c7',
+    badge: '35–40 mm',
+    players: 'Safe Indoor Raiding',
+    equipment: 'Non-Slip Puzzle Tiles',
+    overview: 'Cushioned EVA foam mats reduce knee/shoulder impact during fierce tackles and give crisp barefoot or mat-shoe traction.',
+    rules: [
+      'Mark baulk line (3.75 m from midline) and bonus line (1 m behind baulk line) clearly.',
+    ],
+    playingGuide: [
+      'Wipe sweat patches quickly between halves to prevent awkward slipping.',
+    ],
+    brandDetails: 'High-density anti-bacterial EVA mats interlock cleanly for school halls and tournaments.',
+    proTip: 'Always warm up shoulders, ankles, and hamstrings for 10 full minutes before sparring.',
+  },
+  {
+    id: 'track-spikes',
+    category: 'kabaddi',
+    name: 'Running Track Spikes',
+    brandOrType: 'Sprint & Middle-Distance',
+    emoji: '🏃',
+    imageQuery: 'running track spikes athlete stadium',
+    accentColor: '#dc2626',
+    badge: 'Track Speed',
+    players: '100 m – 1500 m Events',
+    equipment: 'Removable 6 mm Pins',
+    overview: 'Ultra-light sprint shoes grip synthetic tartan tracks like claws to unleash maximum launch force out of starting blocks.',
+    rules: [
+      'Use pyramid/Christmas-tree pins up to 6 mm for synthetic tracks (9 mm on grass).',
+    ],
+    playingGuide: [
+      'Keep spike plate clean and never walk onto concrete pavement wearing metal pins.',
+    ],
+    brandDetails: 'Nike Zoom, Adidas Adizero, and Puma evoSPEED dominate stadium sprint lanes.',
+    proTip: 'Drive elbows straight back and stay relaxed in the jaw during top-speed sprinting.',
+  },
+  {
+    id: 'javelin',
+    category: 'kabaddi',
+    name: 'Training Javelin',
+    brandOrType: '800 g Men / 600 g Women',
     emoji: '🎯',
-    category: 'indoor-athletics',
-    name: 'Indoor, Athletics & Micro-Sports',
-    tagline: 'Chess, Table Tennis, Boxing, Archery, Javelin, Swimming & Cycling',
-    dimensions: 'Track 400 m · TT Table 2.74×1.525 m · Boxing Ring 6.1 m · Pool 50 m',
-    topBrands: ['Butterfly', 'Stiga', 'Everlast', 'Speedo', 'Shimano', 'Hoyt'],
-    keyRules: [
-      'Table Tennis: 11-point sets (win by 2), service alternates every 2 points; toss ball ≥16 cm vertical.',
-      'Boxing: 3-minute rounds, 10-point must scoring, clean knuckle hits above the belt line.',
-      'Archery: 70 m Olympic target, 122 cm face, 10-ring bullseye scoring.',
-      'Javelin: 800 g (men) / 600 g (women); tip must strike first inside 28.96° sector.',
+    imageQuery: 'javelin throw track field athlete',
+    accentColor: '#eab308',
+    badge: 'Field Event',
+    players: 'Track & Field',
+    equipment: 'Aluminum / Carbon Shaft',
+    overview: 'Iconic spear-throw field event blending smooth runway momentum, core rotation, and explosive release angle.',
+    rules: [
+      'Javelin tip must strike inside the marked landing sector first for a valid throw.',
+      'Thrower must stay behind the curved foul arc until the javelin lands.',
     ],
-    proTechniques: [
-      'Chess: Control center squares, castle early, follow opening principles & calculate 3 plies deep.',
-      'Table Tennis: Brush upward for heavy topspin loops; short push to prevent opponent attack.',
-      'Swimming: High-elbow catch freestyle pull + rhythmic bilateral breathing.',
-      'Cycling: Maintain 85–95 RPM cadence to spare leg muscles on long climbs.',
+    playingGuide: [
+      'Aim for a clean 30°–36° release angle pulling smoothly through the palm line.',
     ],
-    microDetails: [
-      { label: 'TT Paddle Rubbers', detail: 'Inverted tacky (spin), Short Pimples (block/hit), Long Pimples (spin reversal).' },
-      { label: 'Boxing Hand Wraps', detail: '180-inch cotton-stretch wraps protect metacarpals & lock wrist alignment under 10–16 oz gloves.' },
-      { label: 'Archery Fletching', detail: '3 plastic vanes stabilize yaw; finger tab ensures clean frictionless string release.' },
-      { label: 'Swim Goggles & Caps', detail: 'Silicone drag-free caps & anti-fog mirrored lenses cut glare in outdoor 50 m lanes.' },
+    brandDetails: 'Nordic, Polanik, and Vinex (India) build championship-grade javelins.',
+    proTip: 'Always carry javelins vertically in practice areas and retrieve only after the all-clear signal.',
+  },
+  {
+    id: 'relay-baton',
+    category: 'kabaddi',
+    name: 'Relay Race Baton',
+    brandOrType: 'Smooth Anodized Aluminum',
+    emoji: '⚡',
+    imageQuery: 'relay race runners baton track',
+    accentColor: '#10b981',
+    badge: '4 × 100 m',
+    players: '4-Runner Team Sprint',
+    equipment: 'Length 28–30 cm · 50 g',
+    overview: 'Seamless blind baton exchanges decide gold medals in high-speed 4 × 100 m and 4 × 400 m team relays.',
+    rules: [
+      'Baton must pass strictly inside the 20 m / 30 m exchange zone.',
+      'If dropped, the runner who dropped it must pick it up without interfering in other lanes.',
     ],
+    playingGuide: [
+      'Time a clear verbal "STICK!" cue while keeping receiving hand rock-steady behind.',
+    ],
+    brandDetails: 'Lightweight hollow anodized tubes with rolled safety rims prevent hand cuts.',
+    proTip: 'Alternate right → left → right → left hand carries so teammates stay staggered smoothly.',
+  },
+  {
+    id: 'shot-put',
+    category: 'kabaddi',
+    name: 'Shot Put Iron Sphere',
+    brandOrType: 'Cast Iron Field Sphere',
+    emoji: '⚫',
+    imageQuery: 'shot put athletics track field',
+    accentColor: '#475569',
+    badge: 'Power Event',
+    players: 'Track & Field',
+    equipment: '7.26 kg Men · 4 kg Women',
+    overview: 'Explosive leg-and-hip strength event launching a heavy solid steel sphere from a 2.135 m throwing circle.',
+    rules: [
+      'Push (do not throw like a baseball) starting from snugly against the neck under the jaw.',
+      'Exit smoothly out the BACK half of the circle only after landing.',
+    ],
+    playingGuide: [
+      'Keep elbow high and launch explosively from hips through fingertips.',
+    ],
+    brandDetails: 'Turned steel indoor rubber shots and painted iron outdoor shots suit school & pro meets.',
+    proTip: 'Master glide or rotational balance drills with a lighter shot before max weight.',
+  },
+
+  // ─────────── 🎯 INDOOR GAMES (6) ───────────
+  {
+    id: 'chess',
+    category: 'indoor',
+    name: 'Chess Set',
+    brandOrType: 'Weighted Staunton Board',
+    emoji: '♟️',
+    imageQuery: 'wooden chess board pieces game',
+    accentColor: '#0f172a',
+    badge: '64 Squares',
+    players: '1 vs 1 Strategy',
+    equipment: '16 White + 16 Black Pieces',
+    overview: 'The timeless global battle of foresight, tactics, opening theory, and endgame mastery.',
+    rules: [
+      'White always moves first. Protect your King—Checkmate ends the game.',
+      'Special moves: Castling (King+Rook safety), En Passant, and Pawn Promotion.',
+      'Stalemate or insufficient material ends in a draw.',
+    ],
+    playingGuide: [
+      'Control center squares (e4, d4, e5, d5), develop Knights & Bishops early, and castle swiftly.',
+      'Check for hanging pieces before every single move.',
+    ],
+    brandDetails: 'Official tournament boards feature 57 mm squares and weighted rosewood/boxwood Staunton pieces.',
+    proTip: 'Solve 5 short checkmate puzzles every day to skyrocket tactical vision.',
+  },
+  {
+    id: 'carrom',
+    category: 'indoor',
+    name: 'Carrom Board',
+    brandOrType: 'Championship Plywood Surface',
+    emoji: '🎯',
+    imageQuery: 'carrom board wooden coins striker',
+    accentColor: '#b45309',
+    badge: 'Classic Indoor',
+    players: '2 or 4 Players',
+    equipment: '9 White, 9 Black, 1 Queen + Striker',
+    overview: 'India’s beloved tabletop precision game demanding silky powder glide, bank angles, and calm finger flicks.',
+    rules: [
+      'Pocket all 9 coins of your assigned color before your opponent.',
+      'Pocket the red Queen AND "cover" it by sinking one of your coins on the very next shot.',
+      'Sinking your striker counts as a foul and returns one coin as penalty.',
+    ],
+    playingGuide: [
+      'Line up your wrist behind the baseline and flick smoothly using index or middle finger.',
+      'Master gentle rebound shots off top rails to free blocked coins.',
+    ],
+    brandDetails: 'Synco, Siscaa, and Precise craft official flat waterproof plywood tournament boards.',
+    proTip: 'Sprinkle fine micro boric/carrom powder lightly—too much slows straight shots.',
+  },
+  {
+    id: 'table-tennis',
+    category: 'indoor',
+    name: 'Table Tennis (Ping Pong)',
+    brandOrType: '5-Ply Spin Paddle + Ball',
+    emoji: '🏓',
+    imageQuery: 'table tennis ping pong paddle ball',
+    accentColor: '#e11d48',
+    badge: '11-Point Game',
+    players: 'Singles / Doubles',
+    equipment: '2.74 m × 1.525 m Table · 40 mm Ball',
+    overview: 'Ultra-fast reflex sport blending heavy topspin loops, sharp chops, and deceptive short serves.',
+    rules: [
+      'Games are first to 11 points (must lead by 2). Switch serve every 2 points.',
+      'Ball must toss vertically ≥16 cm off an open flat palm on every serve.',
+    ],
+    playingGuide: [
+      'Brush upward cleanly for heavy topspin drives that dip sharply onto the table.',
+      'Stay low with knees bent slightly wider than shoulders for lightning side-steps.',
+    ],
+    brandDetails: 'Butterfly, Stiga, DHS, and Stag (India) build ITTF-approved paddles & tables.',
+    proTip: 'Clean rubber sheets gently with damp sponge after matches to preserve high spin grip.',
+  },
+  {
+    id: 'dartboard',
+    category: 'indoor',
+    name: 'Dartboard Set',
+    brandOrType: 'Bristle Sisal Board',
+    emoji: '🎯',
+    imageQuery: 'dartboard darts target game',
+    accentColor: '#dc2626',
+    badge: 'Precision',
+    players: '1–4 Players (501)',
+    equipment: 'Center Height 1.73 m · Throw 2.37 m',
+    overview: 'Relaxing concentration sport focused on smooth repeatable arm release and razor-sharp aim.',
+    rules: [
+      'Standard 501 game starts at 501 and counts down to exactly zero (ending on a double).',
+      'Triple-20 scores 60 points (highest single dart value); Bullseye scores 50.',
+    ],
+    playingGuide: [
+      'Keep shoulders completely still and hinge smoothly only from the elbow.',
+      'Follow through straight at the target every single throw.',
+    ],
+    brandDetails: 'Winmau Blade and Unicorn sisal boards heal dart pinholes automatically.',
+    proTip: 'Pick balanced brass/tungsten darts between 21–24 g for steady beginner flight.',
+  },
+  {
+    id: 'ludo',
+    category: 'indoor',
+    name: 'Ludo Classic Board',
+    brandOrType: 'Family Strategy Board',
+    emoji: '🎲',
+    imageQuery: 'board game dice colorful tabletop',
+    accentColor: '#16a34a',
+    badge: '2–4 Players',
+    players: 'Family & Friends',
+    equipment: '4 Colored Sets + Die',
+    overview: 'Timeless joyful family race balancing lucky dice rolls with smart blocking and capture timing.',
+    rules: [
+      'Roll a 6 to release a token from home yard (rolling 6 also earns a bonus roll).',
+      'Landing on an opponent’s unprotected square sends their token back home.',
+      'Star squares act as safe zones where tokens cannot be captured.',
+    ],
+    playingGuide: [
+      'Spread tokens wisely rather than leaving one isolated behind fast pursuers.',
+      'Prioritize moving lagging pieces safely out of opponent zones.',
+    ],
+    brandDetails: 'Magnetic foldable travel sets keep tokens locked firmly on car and train trips.',
+    proTip: 'Build two-piece safe shields near home stretches to protect your lead.',
+  },
+  {
+    id: 'air-hockey',
+    category: 'indoor',
+    name: 'Air Hockey & Foosball',
+    brandOrType: 'Fast Arcade Tabletop',
+    emoji: '🏒',
+    imageQuery: 'air hockey table arcade game',
+    accentColor: '#0284c7',
+    badge: 'Fast Reflex',
+    players: '1 vs 1 / 2 vs 2',
+    equipment: 'Cushioned Blower Table',
+    overview: 'High-energy indoor crowd-pleaser pairing lightning bank shots, fast goal defense, and instant rematches.',
+    rules: [
+      'First player to 7 goals wins the match.',
+      'Never reach hands past the center line or pin the puck illegally for over 7 seconds.',
+    ],
+    playingGuide: [
+      'Hold your pusher slightly behind the crease in a centered triangle guard.',
+      'Use crisp diagonal side-wall bank shots to catch defenders off balance.',
+    ],
+    brandDetails: 'Modern electric blower tables keep the puck gliding smoothly with crisp score counters.',
+    proTip: 'Strike sharply from the edge of your mallet rather than telegraphing a straight push.',
   },
 ];
-
-export const SCOREBOARD_TICKER_ITEMS = [
-  '🏏 SS TON · 96/100 POWER RATING',
-  '⚡ SWEET SPOT PING · 98% ENERGY TRANSFER',
-  '⚽ FG vs SG STUDS · DRY vs RAIN GRIP',
-  '🏸 YONEX BG80 · 30 LBS PRO TENSION',
-  '🎯 70M ARCHERY · 122CM TARGET FACE',
-  '🤼 KABADDI · 30s RAID CLOCK ACTIVE',
-  '🏃 CARBON PLATE · +3.8% ECONOMY BOOST',
-  '💎 KASHMIR vs ENGLISH WILLOW X-RAY',
-];
-
-export function recommendBatBrand(style: string, pitch: string): BatBrandSpec {
-  const match = BAT_BRANDS.find(
-    (b) => b.bestForStyles.includes(style) && b.bestForPitches.includes(pitch)
-  );
-  if (match) return match;
-  const styleMatch = BAT_BRANDS.find((b) => b.bestForStyles.includes(style));
-  if (styleMatch) return styleMatch;
-  return BAT_BRANDS[0];
-}

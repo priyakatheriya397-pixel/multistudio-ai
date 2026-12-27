@@ -100,6 +100,8 @@ service cloud.firestore {
         'provider',
         'likedStudio',
         'visitsCount',
+        'country',
+        'countryFlag',
         'createdAt',
         'updatedAt'
       ])
@@ -109,6 +111,8 @@ service cloud.firestore {
       && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 64
       && (!('email' in data) || (data.email is string && data.email.size() >= 1 && data.email.size() <= 128))
       && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512 && (data.photoURL == '' || data.photoURL.matches('^https://.*'))))
+      && (!('country' in data) || (data.country is string && data.country.size() >= 1 && data.country.size() <= 64))
+      && (!('countryFlag' in data) || (data.countryFlag is string && data.countryFlag.size() <= 16))
       && data.provider is string && data.provider.size() <= 16 && data.provider in ['google', 'email']
       && data.likedStudio is bool
       && data.visitsCount is number && data.visitsCount >= 0 && data.visitsCount <= 1000000
@@ -201,6 +205,8 @@ service cloud.firestore {
               'displayName',
               'email',
               'photoURL',
+              'country',
+              'countryFlag',
               'likedStudio',
               'visitsCount',
               'updatedAt'
@@ -252,6 +258,54 @@ service cloud.firestore {
         && isOwner(userId)
         && isValidStudioLike(incoming())
         && incoming().likedAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // Validation Blueprint for VisitorLog (called on create)
+    function isValidVisitorLog(data) {
+      return data.keys().hasAll([
+        'userId',
+        'name',
+        'country',
+        'countryFlag',
+        'device',
+        'action',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'userId',
+        'name',
+        'country',
+        'countryFlag',
+        'device',
+        'action',
+        'createdAt'
+      ])
+      && data.userId is string
+      && isValidId(data.userId)
+      && data.userId == request.auth.uid
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 64
+      && data.country is string && data.country.size() >= 1 && data.country.size() <= 64
+      && data.countryFlag is string && data.countryFlag.size() <= 16
+      && data.device is string && data.device.size() >= 1 && data.device.size() <= 96
+      && data.action is string && data.action in ['visit', 'view', 'like']
+      && data.createdAt is timestamp;
+    }
+
+    function isStudioAdmin() {
+      return isSignedIn() && request.auth.token.email == 'priyakatheriya397@gmail.com';
+    }
+
+    // --- Visitor Logs (Owner Write-Once, Owner/Admin Read) ---
+    match /visitorLogs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (existing().userId == request.auth.uid || isStudioAdmin());
+      allow list: if isSignedIn() && (isStudioAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && isValidId(logId)
+        && isValidVisitorLog(incoming())
+        && incoming().createdAt == request.time;
 
       allow update, delete: if false;
     }

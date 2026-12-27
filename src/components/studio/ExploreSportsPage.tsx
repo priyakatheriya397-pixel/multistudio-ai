@@ -1,974 +1,437 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  BookOpen,
-  Crosshair,
-  Flame,
-  Layers,
+  Award,
+  CheckCircle2,
+  Lightbulb,
   Menu,
-  Play,
-  RotateCcw,
-  Search,
-  Sparkles,
-  Volume2,
+  ShieldCheck,
+  Users,
   X,
 } from 'lucide-react';
 import {
-  BAT_BRANDS,
-  BAT_ZONES,
-  GEAR_XRAY_MATRIX,
-  SCOREBOARD_TICKER_ITEMS,
-  SPORTS_ENCYCLOPEDIA,
-  recommendBatBrand,
+  SPORTS_CATEGORIES,
+  SPORTS_ITEMS,
+  SportsCategory,
+  SportsItem,
 } from '../../studio/sportsData';
-import {
-  BatZoneId,
-  playBatZoneSound,
-  playCricketCrack,
-} from '../../studio/explorerAudio';
-
-type SportsTab = 'bat-finder' | 'simulator' | 'matrix' | 'encyclopedia';
+import { playCricketBatCrack } from '../../studio/exploreAudio';
+import { RealPhotoImg } from './RealPhotoImg';
 
 interface ExploreSportsPageProps {
-  onBack?: () => void;
+  onGoHome: () => void;
 }
 
-interface ShotResult {
-  distanceM: number;
-  outcome: 'SIX! 6' | 'FOUR! 4' | 'DOUBLE (2)' | 'DOT / CAUGHT';
-  directionX: number; // -1 to 1 across stadium radar
-  peakHeight: number;
-  color: string;
-  key: number;
-}
-
-const STYLE_OPTIONS = [
-  { id: 'power-hitter', label: 'Power Hitter' },
-  { id: 'classic-timer', label: 'Classic Timer' },
-  { id: 'all-rounder', label: 'All-Rounder' },
-  { id: 't20', label: 'Fast-Hand T20' },
-];
-
-const PITCH_OPTIONS = [
-  { id: 'flat-deck', label: 'Flat Deck' },
-  { id: 'green-seamer', label: 'Green Seamer' },
-  { id: 'dry-spinner', label: 'Dry Spinner' },
-  { id: 'bounce-turf', label: 'Bounce Turf' },
-];
-
-export const ExploreSportsPage: React.FC<ExploreSportsPageProps> = ({ onBack }) => {
-  const [activeTab, setActiveTab] = useState<SportsTab>('bat-finder');
+export const ExploreSportsPage: React.FC<ExploreSportsPageProps> = ({ onGoHome }) => {
+  const [showIntro, setShowIntro] = useState(true);
+  const [impactHit, setImpactHit] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeCategory, setActiveCategory] = useState<SportsCategory>('cricket');
+  const [selectedItem, setSelectedItem] = useState<SportsItem | null>(null);
 
-  // Interactive Bat Sweet-Spot & Brand Finder
-  const [activeZone, setActiveZone] = useState<BatZoneId>('sweet-spot');
-  const [pingPulse, setPingPulse] = useState(0);
-  const [playingStyle, setPlayingStyle] = useState('power-hitter');
-  const [pitchType, setPitchType] = useState('flat-deck');
+  // Play bat-hitting-ball crisp wooden "CRACK!" intro synced with bat swing animation
+  useEffect(() => {
+    playCricketBatCrack();
+    const hitTimer = window.setTimeout(() => {
+      setImpactHit(true);
+    }, 560);
+    const doneTimer = window.setTimeout(() => {
+      setShowIntro(false);
+    }, 2050);
+    return () => {
+      window.clearTimeout(hitTimer);
+      window.clearTimeout(doneTimer);
+    };
+  }, []);
 
-  // Stadium Shot & Trajectory Simulator
-  const [ballSpeed, setBallSpeed] = useState(138); // km/h
-  const [swing, setSwing] = useState(2); // -10 to +10
-  const [batAngle, setBatAngle] = useState(40); // deg
-  const [shotResult, setShotResult] = useState<ShotResult | null>(null);
-
-  // Gear Matrix
-  const [matrixId, setMatrixId] = useState(GEAR_XRAY_MATRIX[0].id);
-
-  // Encyclopedia
-  const [sportFilter, setSportFilter] = useState<string>('all');
-  const [sportSearch, setSportSearch] = useState('');
-  const [selectedSportId, setSelectedSportId] = useState<string>('cricket');
-
-  const recommendedBrand = useMemo(
-    () => recommendBatBrand(playingStyle, pitchType),
-    [playingStyle, pitchType]
+  const currentCat = useMemo(
+    () => SPORTS_CATEGORIES.find((c) => c.id === activeCategory) || SPORTS_CATEGORIES[0],
+    [activeCategory]
   );
 
-  const selectedMatrix = useMemo(
-    () => GEAR_XRAY_MATRIX.find((m) => m.id === matrixId) ?? GEAR_XRAY_MATRIX[0],
-    [matrixId]
+  const visibleItems = useMemo(
+    () => SPORTS_ITEMS.filter((it) => it.category === activeCategory),
+    [activeCategory]
   );
 
-  const filteredSports = useMemo(() => {
-    const q = sportSearch.trim().toLowerCase();
-    return SPORTS_ENCYCLOPEDIA.filter((entry) => {
-      if (sportFilter !== 'all' && entry.category !== sportFilter) return false;
-      if (!q) return true;
-      return (
-        entry.name.toLowerCase().includes(q) ||
-        entry.tagline.toLowerCase().includes(q) ||
-        entry.topBrands.some((b) => b.toLowerCase().includes(q)) ||
-        entry.microDetails.some(
-          (m) => m.label.toLowerCase().includes(q) || m.detail.toLowerCase().includes(q)
-        )
-      );
-    });
-  }, [sportFilter, sportSearch]);
-
-  const activeSport = useMemo(
-    () =>
-      filteredSports.find((s) => s.id === selectedSportId) ??
-      filteredSports[0] ??
-      SPORTS_ENCYCLOPEDIA[0],
-    [filteredSports, selectedSportId]
-  );
-
-  const handleTapZone = (zone: BatZoneId) => {
-    setActiveZone(zone);
-    setPingPulse((p) => p + 1);
-    playBatZoneSound(zone);
+  const handleSelectCategory = (cat: SportsCategory) => {
+    setActiveCategory(cat);
+    setSelectedItem(null);
+    setMenuOpen(false);
+    window.scrollTo(0, 0);
   };
 
-  const handlePlayShot = () => {
-    playCricketCrack();
-    // Physics-inspired approximation for interactive stadium arc
-    const speedBonus = (ballSpeed - 90) / 65; // 0..1
-    const angleEfficiency = Math.sin((batAngle * Math.PI) / 90); // peak around 45°
-    const swingPenalty = Math.abs(swing) * 2.1;
-    const rawDist = 42 + speedBonus * 52 + angleEfficiency * 38 - swingPenalty;
-    const distanceM = Math.max(18, Math.min(126, Math.round(rawDist)));
+  // Full-screen 2-second Bat-Hitting-Ball Intro Splash
+  if (showIntro) {
+    return (
+      <div
+        onClick={() => setShowIntro(false)}
+        className="fixed inset-0 z-[100] bg-white flex flex-col items-center justify-center px-6 cursor-pointer select-none overflow-hidden"
+      >
+        <div className="relative w-72 h-56 flex items-center justify-center mb-3">
+          {/* Animated Cricket Bat & Ball SVG */}
+          <svg viewBox="0 0 280 200" className="w-full h-full">
+            {/* Pitch strip accent */}
+            <ellipse cx="140" cy="172" rx="95" ry="12" fill="#e2e8f0" />
 
-    let outcome: ShotResult['outcome'];
-    let color: string;
-    if (distanceM >= 78 && batAngle >= 24 && batAngle <= 64) {
-      outcome = 'SIX! 6';
-      color = '#facc15';
-    } else if (distanceM >= 60) {
-      outcome = 'FOUR! 4';
-      color = '#34d399';
-    } else if (distanceM >= 38) {
-      outcome = 'DOUBLE (2)';
-      color = '#38bdf8';
-    } else {
-      outcome = 'DOT / CAUGHT';
-      color = '#fb7185';
-    }
+            {/* Impact starburst flash right at contact */}
+            {impactHit && (
+              <g transform="translate(152, 108)">
+                <circle r="38" fill="#fef08a" opacity="0.65">
+                  <animate attributeName="r" values="8;52;42" dur="0.45s" fill="freeze" />
+                  <animate attributeName="opacity" values="1;0.45;0" dur="0.65s" fill="freeze" />
+                </circle>
+                {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+                  <line
+                    key={deg}
+                    x1="14"
+                    y1="0"
+                    x2="42"
+                    y2="0"
+                    stroke="#f59e0b"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    transform={`rotate(${deg})`}
+                  />
+                ))}
+              </g>
+            )}
 
-    setShotResult({
-      distanceM,
-      outcome,
-      directionX: Math.max(-0.88, Math.min(0.88, swing / 10)),
-      peakHeight: Math.round(14 + (batAngle / 75) * 44),
-      color,
-      key: Date.now(),
-    });
-  };
+            {/* Swinging wooden cricket bat */}
+            <g transform="translate(105, 58)">
+              <g>
+                {/* Handle */}
+                <rect x="-5" y="-28" width="10" height="44" rx="4" fill="#0f172a" />
+                <rect x="-5" y="-28" width="10" height="12" rx="4" fill="#10b981" />
+                {/* Blade */}
+                <path
+                  d="M-14 14 L14 14 L12 96 Q0 104 -12 96 Z"
+                  fill="#e5b887"
+                  stroke="#9a6735"
+                  strokeWidth="2.5"
+                />
+                <line x1="0" y1="16" x2="0" y2="94" stroke="#c08d58" strokeWidth="2.5" />
+                <animateTransform
+                  attributeName="transform"
+                  type="rotate"
+                  values="50 0 0; -22 0 0; -68 0 0"
+                  keyTimes="0; 0.3; 1"
+                  dur="1.15s"
+                  fill="freeze"
+                />
+              </g>
+            </g>
 
-  const zoneInfo = BAT_ZONES[activeZone];
+            {/* Incoming -> launched red leather cricket ball */}
+            <g>
+              <circle cx="0" cy="0" r="14" fill="#dc2626" stroke="#7f1d1d" strokeWidth="2" />
+              <path d="M-12 -4 Q0 4 12 -4" fill="none" stroke="#fecaca" strokeWidth="2" strokeDasharray="3 2" />
+              <animateMotion
+                dur="1.45s"
+                fill="freeze"
+                keyTimes="0; 0.4; 1"
+                path="M262 128 L152 108 L268 18"
+              />
+            </g>
+          </svg>
 
-  const TABS: Array<{ id: SportsTab; label: string; icon: React.ReactNode }> = [
-    { id: 'bat-finder', label: 'Bat Sweet-Spot & Brand Finder', icon: <Flame size={15} /> },
-    { id: 'simulator', label: 'Stadium Shot Simulator', icon: <Crosshair size={15} /> },
-    { id: 'matrix', label: 'Pro Gear X-Ray Matrix', icon: <Layers size={15} /> },
-    { id: 'encyclopedia', label: 'A-to-Z Sports Guide', icon: <BookOpen size={15} /> },
-  ];
+          {impactHit && (
+            <span className="absolute -top-2 right-6 px-3.5 py-1 rounded-full bg-amber-400 text-slate-950 text-[16px] font-black tracking-wider shadow-lg animate-bounce">
+              CRACK!
+            </span>
+          )}
+        </div>
+
+        <h1 className="font-display text-3xl sm:text-4xl font-black tracking-tight text-slate-900">
+          Explore Sports
+        </h1>
+        <p className="text-[14px] font-semibold text-emerald-700 mt-1.5">
+          Bats, rules & game guides
+        </p>
+        <span className="text-[11.5px] font-medium text-slate-400 mt-5">
+          Tap anywhere to skip
+        </span>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex-1 w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-5">
-      {/* Live Animated Stadium Scoreboard Ticker */}
-      <div className="overflow-hidden rounded-full bg-[#04140e]/90 border border-amber-400/30 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.28)]">
-        <div className="ms-ticker-track gap-8 text-[11.5px] font-mono font-bold tracking-wider text-amber-300 px-4">
-          {[...SCOREBOARD_TICKER_ITEMS, ...SCOREBOARD_TICKER_ITEMS].map((item, idx) => (
-            <span key={idx} className="inline-flex items-center gap-2 whitespace-nowrap">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              {item}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      {/* Floodlight Glassmorphism Header */}
-      <div className="ms-liquid-glass ms-laser-border rounded-3xl p-5 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            {onBack && (
-              <button
-                type="button"
-                onClick={onBack}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-emerald-400/30 text-[12px] font-semibold text-emerald-700 dark:text-emerald-200 hover:bg-emerald-500/15 cursor-pointer"
-              >
-                <ArrowLeft size={13} />
-                <span>Hub</span>
-              </button>
-            )}
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/18 border border-amber-400/40 text-[11.5px] font-bold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">
-              Stadium Floodlight HUD
-            </span>
-          </div>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-[-0.03em] bg-gradient-to-r from-emerald-600 via-teal-600 to-amber-500 dark:from-emerald-300 dark:via-amber-200 dark:to-yellow-400 bg-clip-text text-transparent">
-            🏏 Explore Sports
-          </h1>
-          <p className="text-[14px] sm:text-[15px] text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
-            Tap real cricket bat sweet-spot zones, test stadium shot trajectories, compare pro equipment X-Ray specs, and browse the complete A-to-Z sports encyclopedia.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setMenuOpen(true)}
-          className="ms-diamond-shimmer inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[linear-gradient(135deg,#10b981,#eab308)] text-[#04110b] font-display font-bold text-[14px] shadow-[0_10px_28px_rgba(16,185,129,0.28)] hover:brightness-105 cursor-pointer shrink-0"
-        >
-          <Menu size={17} />
-          <span>☰ Sports Menu</span>
-        </button>
-      </div>
-
-      {/* Section Tabs */}
-      <div className="flex flex-wrap items-center gap-2">
-        {TABS.map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-bold transition-all cursor-pointer border whitespace-nowrap ${
-                active
-                  ? 'bg-[linear-gradient(135deg,#10b981,#eab308)] text-[#04110b] border-transparent shadow-[0_8px_24px_rgba(16,185,129,0.28)]'
-                  : 'ms-liquid-glass text-slate-700 dark:text-slate-200 hover:border-amber-400/50'
-              }`}
-            >
-              {tab.icon}
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* TAB 1: INTERACTIVE BAT SWEET-SPOT & BRAND FINDER */}
-      {activeTab === 'bat-finder' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Interactive Wooden Bat SVG Diagram */}
-          <div className="lg:col-span-5 ms-liquid-glass ms-laser-border rounded-3xl p-6 flex flex-col items-center gap-4">
-            <div className="w-full flex items-center justify-between">
-              <div className="inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                <Volume2 size={14} />
-                <span>Tap Bat Zones for Real Sound</span>
-              </div>
-              <span className="text-[11px] font-mono text-amber-600 dark:text-amber-300">
-                Willow Acoustic Sim
-              </span>
-            </div>
-
-            <div className="relative flex items-center justify-center py-2">
-              <svg
-                viewBox="0 0 180 390"
-                className="w-[180px] h-[360px] select-none drop-shadow-[0_18px_36px_rgba(0,0,0,0.45)]"
-                role="group"
-                aria-label="Interactive cricket bat diagram"
-              >
-                {/* Handle Zone */}
-                <g
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => handleTapZone('handle')}
-                  onKeyDown={(e) => e.key === 'Enter' && handleTapZone('handle')}
-                  className="cursor-pointer outline-none"
-                >
-                  <rect
-                    x="74"
-                    y="10"
-                    width="32"
-                    height="98"
-                    rx="12"
-                    fill={activeZone === 'handle' ? '#10b981' : '#0f172a'}
-                    stroke={activeZone === 'handle' ? '#fde047' : '#334155'}
-                    strokeWidth="3"
-                  />
-                  {[28, 48, 68, 88].map((y) => (
-                    <line key={y} x1="75" y1={y} x2="105" y2={y} stroke="#facc15" strokeWidth="2.5" opacity="0.7" />
-                  ))}
-                  <text x="90" y="60" textAnchor="middle" fill="#fff" fontSize="10" fontWeight="800" transform="rotate(-90 90 60)">
-                    HANDLE
-                  </text>
-                </g>
-
-                {/* Blade Base */}
-                <path
-                  d="M72 108 L36 145 L34 352 Q34 374 90 376 Q146 374 146 352 L144 145 L108 108 Z"
-                  fill="#eac788"
-                  stroke="#8b5a2b"
-                  strokeWidth="3"
-                />
-
-                {/* Edge Zones (Left & Right) */}
-                <g
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => handleTapZone('edge')}
-                  onKeyDown={(e) => e.key === 'Enter' && handleTapZone('edge')}
-                  className="cursor-pointer outline-none"
-                >
-                  <rect
-                    x="35"
-                    y="150"
-                    width="19"
-                    height="175"
-                    rx="6"
-                    fill={activeZone === 'edge' ? 'rgba(244,63,94,0.65)' : 'rgba(120,72,30,0.22)'}
-                  />
-                  <rect
-                    x="126"
-                    y="150"
-                    width="19"
-                    height="175"
-                    rx="6"
-                    fill={activeZone === 'edge' ? 'rgba(244,63,94,0.65)' : 'rgba(120,72,30,0.22)'}
-                  />
-                  <text x="136" y="242" textAnchor="middle" fill="#1e293b" fontSize="9.5" fontWeight="800" transform="rotate(90 136 242)">
-                    EDGE
-                  </text>
-                </g>
-
-                {/* Sweet Spot Zone */}
-                <g
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => handleTapZone('sweet-spot')}
-                  onKeyDown={(e) => e.key === 'Enter' && handleTapZone('sweet-spot')}
-                  className="cursor-pointer outline-none"
-                >
-                  <rect
-                    x="54"
-                    y="205"
-                    width="72"
-                    height="92"
-                    rx="14"
-                    fill={
-                      activeZone === 'sweet-spot'
-                        ? 'rgba(16,185,129,0.72)'
-                        : 'rgba(16,185,129,0.34)'
-                    }
-                    stroke={activeZone === 'sweet-spot' ? '#fde047' : '#047857'}
-                    strokeWidth="2.5"
-                  />
-                  <text x="90" y="247" textAnchor="middle" fill="#04110b" fontSize="11" fontWeight="900">
-                    SWEET
-                  </text>
-                  <text x="90" y="262" textAnchor="middle" fill="#04110b" fontSize="11" fontWeight="900">
-                    SPOT
-                  </text>
-                  {activeZone === 'sweet-spot' && (
-                    <circle
-                      key={pingPulse}
-                      cx="90"
-                      cy="251"
-                      r="34"
-                      fill="none"
-                      stroke="#fde047"
-                      strokeWidth="3"
-                      className="animate-ping opacity-60"
-                    />
-                  )}
-                </g>
-
-                {/* Toe Zone */}
-                <g
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => handleTapZone('toe')}
-                  onKeyDown={(e) => e.key === 'Enter' && handleTapZone('toe')}
-                  className="cursor-pointer outline-none"
-                >
-                  <path
-                    d="M36 326 L144 326 L144 352 Q144 373 90 375 Q36 373 36 352 Z"
-                    fill={activeZone === 'toe' ? 'rgba(250,204,21,0.78)' : 'rgba(15,23,42,0.78)'}
-                  />
-                  <text
-                    x="90"
-                    y="356"
-                    textAnchor="middle"
-                    fill={activeZone === 'toe' ? '#04110b' : '#f8fafc'}
-                    fontSize="11"
-                    fontWeight="800"
-                  >
-                    TOE
-                  </text>
-                </g>
-              </svg>
-            </div>
-
-            {/* Active Zone Telemetry Box */}
-            <div className="w-full rounded-2xl bg-[#04130e]/90 border border-emerald-400/35 p-4 text-white space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-display font-bold text-[15px] text-amber-300">
-                  {zoneInfo.label}
-                </span>
-                <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
-                  {zoneInfo.pingLabel}
-                </span>
-              </div>
-              <p className="text-[12.5px] text-slate-300 leading-relaxed">
-                {zoneInfo.description}
-              </p>
-              <div className="space-y-1 pt-1">
-                <div className="flex justify-between text-[11px] font-semibold">
-                  <span className="text-slate-400">Energy Transfer</span>
-                  <span className="text-emerald-300 font-mono">{zoneInfo.energyTransfer}%</span>
-                </div>
-                <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-amber-300 transition-all duration-500"
-                    style={{ width: `${zoneInfo.energyTransfer}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Smart Bat Brand Finder */}
-          <div className="lg:col-span-7 flex flex-col gap-4">
-            <div className="ms-liquid-glass rounded-3xl p-5 sm:p-6 space-y-5">
-              <div className="flex items-center gap-2 font-display font-bold text-xl text-slate-900 dark:text-white">
-                <Sparkles size={20} className="text-amber-500 dark:text-amber-300" />
-                <span>Smart Bat Brand Finder</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <div className="text-[11.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Your Playing Style
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {STYLE_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setPlayingStyle(opt.id)}
-                        className={`px-3 py-2 rounded-xl text-[12px] font-bold border cursor-pointer transition-all ${
-                          playingStyle === opt.id
-                            ? 'bg-emerald-500 text-[#04110b] border-emerald-400'
-                            : 'bg-white/60 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="text-[11.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Primary Pitch Type
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {PITCH_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setPitchType(opt.id)}
-                        className={`px-3 py-2 rounded-xl text-[12px] font-bold border cursor-pointer transition-all ${
-                          pitchType === opt.id
-                            ? 'bg-amber-400 text-[#121006] border-amber-300'
-                            : 'bg-white/60 dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Matched Recommendation Card */}
-              <div className="rounded-2xl p-5 bg-gradient-to-br from-emerald-500/18 via-teal-500/10 to-amber-400/18 border border-emerald-400/45 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-700 dark:text-emerald-300">
-                      Recommended Match
-                    </div>
-                    <h3 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
-                      {recommendedBrand.flag} {recommendedBrand.name}
-                    </h3>
-                  </div>
-                  <span className="px-3 py-1 rounded-full bg-amber-400 text-[#121006] font-mono text-[12px] font-extrabold">
-                    {recommendedBrand.priceRange}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-[12px]">
-                  <div className="rounded-xl bg-white/60 dark:bg-black/30 p-2.5">
-                    <div className="text-[10px] uppercase text-slate-500 dark:text-slate-400">Willow</div>
-                    <div className="font-bold text-slate-900 dark:text-white mt-0.5 leading-snug">
-                      {recommendedBrand.willow}
-                    </div>
-                  </div>
-                  <div className="rounded-xl bg-white/60 dark:bg-black/30 p-2.5">
-                    <div className="text-[10px] uppercase text-slate-500 dark:text-slate-400">Sweet Spot</div>
-                    <div className="font-bold text-slate-900 dark:text-white mt-0.5">
-                      {recommendedBrand.sweetSpot}
-                    </div>
-                  </div>
-                  <div className="rounded-xl bg-white/60 dark:bg-black/30 p-2.5">
-                    <div className="text-[10px] uppercase text-slate-500 dark:text-slate-400">Weight</div>
-                    <div className="font-bold text-slate-900 dark:text-white mt-0.5">
-                      {recommendedBrand.weightRange}
-                    </div>
-                  </div>
-                  <div className="rounded-xl bg-white/60 dark:bg-black/30 p-2.5">
-                    <div className="text-[10px] uppercase text-slate-500 dark:text-slate-400">Power</div>
-                    <div className="font-mono font-bold text-emerald-600 dark:text-emerald-300 mt-0.5">
-                      {recommendedBrand.powerScore}/100
-                    </div>
-                  </div>
-                </div>
-                <p className="text-[12.5px] text-slate-700 dark:text-slate-200">
-                  <strong>Used by:</strong> {recommendedBrand.signaturePlayers} ·{' '}
-                  <strong>Profile:</strong> {recommendedBrand.edgeProfile}
-                </p>
-              </div>
-            </div>
-
-            {/* All 6 Pro Brands Quick Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {BAT_BRANDS.map((brand) => (
-                <div key={brand.id} className="ms-liquid-glass rounded-2xl p-4 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-display font-bold text-[14.5px] text-slate-900 dark:text-white">
-                      {brand.flag} {brand.name.split(' ')[0]} {brand.name.split(' ')[1] || ''}
-                    </span>
-                    <span className="text-[11px] font-mono font-bold text-emerald-600 dark:text-emerald-300">
-                      {brand.pingScore} ping
-                    </span>
-                  </div>
-                  <div className="text-[11.5px] text-slate-500 dark:text-slate-400">
-                    Sweet Spot: {brand.sweetSpot} · {brand.weightRange}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 2: LIVE STADIUM SHOT & TRAJECTORY SIMULATOR */}
-      {activeTab === 'simulator' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-4 ms-liquid-glass ms-laser-border rounded-3xl p-5 sm:p-6 space-y-5">
-            <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
-              Tune Delivery &amp; Swing
-            </h2>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-[12.5px] font-semibold">
-                <span className="text-slate-600 dark:text-slate-300">Ball Speed</span>
-                <span className="font-mono text-emerald-600 dark:text-emerald-300">{ballSpeed} km/h</span>
-              </div>
-              <input
-                type="range"
-                min={90}
-                max={155}
-                value={ballSpeed}
-                onChange={(e) => setBallSpeed(Number(e.target.value))}
-                className="w-full accent-emerald-500 cursor-pointer"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-[12.5px] font-semibold">
-                <span className="text-slate-600 dark:text-slate-300">Swing / Spin Direction</span>
-                <span className="font-mono text-amber-600 dark:text-amber-300">
-                  {swing === 0 ? 'Straight' : swing > 0 ? `+${swing} Off-Side` : `${swing} Leg-Side`}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={-10}
-                max={10}
-                value={swing}
-                onChange={(e) => setSwing(Number(e.target.value))}
-                className="w-full accent-amber-400 cursor-pointer"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-[12.5px] font-semibold">
-                <span className="text-slate-600 dark:text-slate-300">Bat Loft Angle</span>
-                <span className="font-mono text-cyan-600 dark:text-cyan-300">{batAngle}°</span>
-              </div>
-              <input
-                type="range"
-                min={15}
-                max={75}
-                value={batAngle}
-                onChange={(e) => setBatAngle(Number(e.target.value))}
-                className="w-full accent-cyan-400 cursor-pointer"
-              />
-            </div>
-
-            <div className="flex gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={handlePlayShot}
-                className="ms-diamond-shimmer flex-1 min-h-[46px] rounded-xl bg-[linear-gradient(135deg,#10b981,#eab308)] text-[#04110b] font-display font-bold text-[14.5px] inline-flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Play size={16} />
-                <span>Play Shot</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShotResult(null)}
-                aria-label="Reset shot simulator"
-                className="px-3.5 rounded-xl bg-white/70 dark:bg-white/10 border border-slate-300 dark:border-white/15 text-slate-700 dark:text-slate-200 cursor-pointer"
-              >
-                <RotateCcw size={16} />
-              </button>
-            </div>
-          </div>
-
-          {/* 3D Glowing Stadium Radar Visualizer */}
-          <div className="lg:col-span-8 ms-liquid-glass rounded-3xl p-5 sm:p-6 flex flex-col gap-4">
-            <div className="relative h-80 sm:h-96 rounded-2xl bg-[radial-gradient(circle_at_50%_60%,#0a3322_0%,#051b13_56%,#020906_100%)] border border-emerald-400/35 overflow-hidden flex items-center justify-center">
-              <svg viewBox="0 0 500 320" className="w-full h-full" aria-label="Stadium shot radar visualizer">
-                {/* Outer Stadium Boundary Oval */}
-                <ellipse
-                  cx="250"
-                  cy="178"
-                  rx="210"
-                  ry="118"
-                  fill="rgba(16,185,129,0.08)"
-                  stroke="#facc15"
-                  strokeWidth="2.5"
-                  strokeDasharray="8 6"
-                />
-                {/* 30-Yard Circle */}
-                <ellipse
-                  cx="250"
-                  cy="178"
-                  rx="105"
-                  ry="58"
-                  fill="rgba(16,185,129,0.12)"
-                  stroke="rgba(255,255,255,0.45)"
-                  strokeWidth="1.5"
-                />
-                {/* 22-Yard Pitch Strip */}
-                <rect x="239" y="148" width="22" height="60" rx="3" fill="#d4b180" opacity="0.88" />
-                <circle cx="250" cy="196" r="5" fill="#fde047" />
-
-                {/* Animated Shot Trajectory Arc */}
-                {shotResult && (() => {
-                  const endX = 250 + shotResult.directionX * Math.min(205, shotResult.distanceM * 1.9);
-                  const endY = 196 - Math.min(158, shotResult.distanceM * 1.25);
-                  const ctrlX = (250 + endX) / 2;
-                  const ctrlY = Math.min(endY, 120) - shotResult.peakHeight;
-                  return (
-                    <g key={shotResult.key}>
-                      <path
-                        d={`M 250 196 Q ${ctrlX} ${ctrlY} ${endX} ${endY}`}
-                        fill="none"
-                        stroke={shotResult.color}
-                        strokeWidth="4"
-                        strokeLinecap="round"
-                        style={{ filter: `drop-shadow(0 0 10px ${shotResult.color})` }}
-                      />
-                      <circle cx={endX} cy={endY} r="8" fill={shotResult.color} className="animate-ping opacity-70" />
-                      <circle cx={endX} cy={endY} r="6" fill="#fff" stroke={shotResult.color} strokeWidth="2.5" />
-                    </g>
-                  );
-                })()}
-              </svg>
-
-              {/* Result HUD Overlay */}
-              <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2 pointer-events-none">
-                <span className="px-3 py-1 rounded-full bg-black/55 border border-emerald-400/35 font-mono text-[12px] font-bold text-emerald-300">
-                  Boundary: 78m
-                </span>
-                {shotResult && (
-                  <div
-                    className="px-4 py-1.5 rounded-full bg-black/75 border-2 font-display font-black text-[15px] tracking-wide shadow-xl"
-                    style={{ borderColor: shotResult.color, color: shotResult.color }}
-                  >
-                    {shotResult.outcome} · {shotResult.distanceM}m
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: PRO GEAR X-RAY COMPARISON MATRIX */}
-      {activeTab === 'matrix' && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap gap-2">
-            {GEAR_XRAY_MATRIX.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setMatrixId(cat.id)}
-                className={`px-4 py-2 rounded-xl text-[12.5px] font-bold border cursor-pointer transition-all ${
-                  matrixId === cat.id
-                    ? 'bg-emerald-500 text-[#04110b] border-emerald-400'
-                    : 'ms-liquid-glass text-slate-700 dark:text-slate-200'
-                }`}
-              >
-                {cat.sportLabel} · {cat.title.split(' vs ')[0]}
-              </button>
-            ))}
-          </div>
-
-          <div className="ms-liquid-glass ms-laser-border rounded-3xl p-5 sm:p-7 space-y-5">
-            <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white text-center">
-              {selectedMatrix.title}
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {[selectedMatrix.optionA, selectedMatrix.optionB].map((opt, idx) => (
-                <div
-                  key={opt.name}
-                  className="rounded-2xl p-5 bg-white/60 dark:bg-[#050e0b]/75 border border-emerald-400/25 space-y-4"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-                        {opt.name}
-                      </h3>
-                      <p className="text-[12.5px] text-slate-500 dark:text-slate-300">{opt.subtitle}</p>
-                    </div>
-                    <span
-                      className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold whitespace-nowrap ${
-                        idx === 0
-                          ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
-                          : 'bg-amber-400/20 text-amber-700 dark:text-amber-300'
-                      }`}
-                    >
-                      {opt.badge}
-                    </span>
-                  </div>
-
-                  <div className="space-y-3">
-                    {opt.stats.map((st) => (
-                      <div key={st.label} className="space-y-1">
-                        <div className="flex justify-between text-[12px] font-semibold">
-                          <span className="text-slate-600 dark:text-slate-300">{st.label}</span>
-                          <span className="font-mono text-slate-900 dark:text-white">{st.value}/100</span>
-                        </div>
-                        <div className="h-2.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all duration-700 ${
-                              idx === 0
-                                ? 'bg-gradient-to-r from-emerald-500 to-teal-300'
-                                : 'bg-gradient-to-r from-amber-500 to-yellow-300'
-                            }`}
-                            style={{ width: `${st.value}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <p className="text-[12px] text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-200/80 dark:border-white/10">
-                    {opt.notes}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 4: A-TO-Z SPORTS ENCYCLOPEDIA */}
-      {activeTab === 'encyclopedia' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-4 space-y-3">
-            <div className="relative">
-              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={sportSearch}
-                onChange={(e) => setSportSearch(e.target.value)}
-                placeholder="Search sports, brands, grip tape..."
-                className="w-full rounded-xl bg-white dark:bg-[#08130e] border border-emerald-400/30 pl-10 pr-4 py-2.5 text-[13.5px] text-slate-900 dark:text-white outline-none"
-              />
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                { id: 'all', label: 'All' },
-                { id: 'cricket', label: 'Cricket' },
-                { id: 'major', label: 'Team & Racket' },
-                { id: 'combat', label: 'Kabaddi / Wrestling' },
-                { id: 'indoor-athletics', label: 'Indoor & Athletics' },
-              ].map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setSportFilter(f.id)}
-                  className={`px-3 py-1.5 rounded-full text-[11.5px] font-bold cursor-pointer transition-all ${
-                    sportFilter === f.id
-                      ? 'bg-emerald-500 text-[#04110b]'
-                      : 'bg-white/70 dark:bg-white/10 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="space-y-2">
-              {filteredSports.map((sport) => (
-                <button
-                  key={sport.id}
-                  type="button"
-                  onClick={() => setSelectedSportId(sport.id)}
-                  className={`w-full text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
-                    activeSport.id === sport.id
-                      ? 'bg-emerald-500/20 border-emerald-400 text-slate-900 dark:text-white shadow-sm'
-                      : 'ms-liquid-glass text-slate-700 dark:text-slate-200 hover:border-emerald-400/40'
-                  }`}
-                >
-                  <div className="font-display font-bold text-[15px]">
-                    {sport.emoji} {sport.name}
-                  </div>
-                  <div className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
-                    {sport.tagline}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="lg:col-span-8 ms-liquid-glass ms-laser-border rounded-3xl p-5 sm:p-7 space-y-5">
-            <div>
-              <div className="text-[11.5px] font-bold uppercase tracking-[0.12em] text-amber-600 dark:text-amber-300">
-                {activeSport.dimensions}
-              </div>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-1">
-                {activeSport.emoji} {activeSport.name}
-              </h2>
-              <p className="text-[13.5px] text-slate-600 dark:text-slate-300 mt-1">
-                {activeSport.tagline}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {activeSport.topBrands.map((b) => (
-                <span
-                  key={b}
-                  className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[12px] font-bold text-emerald-700 dark:text-emerald-200"
-                >
-                  {b}
-                </span>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="rounded-2xl p-4 bg-white/60 dark:bg-black/25 border border-slate-200 dark:border-white/10 space-y-2">
-                <h3 className="font-display font-bold text-[15px] text-slate-900 dark:text-white">
-                  Key Rules
-                </h3>
-                <ul className="space-y-1.5 text-[12.5px] text-slate-700 dark:text-slate-300 list-disc pl-4">
-                  {activeSport.keyRules.map((r) => (
-                    <li key={r}>{r}</li>
-                  ))}
-                </ul>
-              </div>
-              <div className="rounded-2xl p-4 bg-white/60 dark:bg-black/25 border border-slate-200 dark:border-white/10 space-y-2">
-                <h3 className="font-display font-bold text-[15px] text-slate-900 dark:text-white">
-                  Pro Techniques
-                </h3>
-                <ul className="space-y-1.5 text-[12.5px] text-slate-700 dark:text-slate-300 list-disc pl-4">
-                  {activeSport.proTechniques.map((t) => (
-                    <li key={t}>{t}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <h3 className="font-display font-bold text-[15px] text-amber-600 dark:text-amber-300">
-                Micro-Sport &amp; Equipment Details
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {activeSport.microDetails.map((d) => (
-                  <div
-                    key={d.label}
-                    className="rounded-xl p-3.5 bg-emerald-500/8 border border-emerald-400/25"
-                  >
-                    <div className="font-bold text-[13px] text-slate-900 dark:text-white">
-                      {d.label}
-                    </div>
-                    <div className="text-[12px] text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
-                      {d.detail}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Slide-Over ☰ Sports Menu Drawer */}
-      {menuOpen && (
-        <div
-          className="fixed inset-0 z-[100] flex justify-end bg-black/60 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-label="A-to-Z Sports Menu"
-          onClick={() => setMenuOpen(false)}
-        >
-          <aside
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm h-full bg-[#06110d] border-l border-emerald-400/25 p-5 overflow-y-auto studio-scroll text-white flex flex-col gap-5"
+    <div className="min-h-screen bg-white text-slate-900 flex flex-col">
+      {/* Clean Pure-White Top Header with single ☰ Menu */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+        <div className="max-w-6xl mx-auto px-4 h-15 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              if (selectedItem) {
+                setSelectedItem(null);
+                window.scrollTo(0, 0);
+              } else {
+                onGoHome();
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[13.5px] font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
           >
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-xl font-bold text-amber-300">☰ Sports Menu</h2>
+            <ArrowLeft size={16} />
+            <span>{selectedItem ? 'Back' : 'Home'}</span>
+          </button>
+
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-lg leading-none" aria-hidden="true">
+              {selectedItem ? selectedItem.emoji : currentCat.emoji}
+            </span>
+            <h1 className="text-[15.5px] font-extrabold text-slate-900 truncate">
+              {selectedItem ? selectedItem.name : currentCat.label}
+            </h1>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open Sports Menu"
+            className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-slate-200 bg-white text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer shrink-0"
+          >
+            <Menu size={20} />
+          </button>
+        </div>
+      </header>
+
+      {/* Slide-Over Pure-White Sports Menu Drawer */}
+      <div
+        className={`fixed inset-0 z-50 transition-opacity duration-200 ${
+          menuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+        aria-hidden={!menuOpen}
+      >
+        <div
+          className="absolute inset-0 bg-slate-900/35 backdrop-blur-[2px]"
+          onClick={() => setMenuOpen(false)}
+        />
+        <aside
+          className={`absolute top-0 right-0 bottom-0 w-72 max-w-[84vw] bg-white border-l border-slate-200 shadow-2xl p-5 flex flex-col justify-between transition-transform duration-200 ${
+            menuOpen ? 'translate-x-0' : 'translate-x-full'
+          }`}
+        >
+          <div>
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+              <div className="flex items-center gap-2">
+                <span className="text-2xl leading-none" aria-hidden="true">
+                  🏏
+                </span>
+                <span className="text-[16px] font-extrabold text-slate-900">
+                  Explore Sports
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => setMenuOpen(false)}
-                aria-label="Close sports menu"
-                className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+                aria-label="Close Sports Menu"
+                className="w-9 h-9 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-600 cursor-pointer"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="space-y-2">
-              <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-300">
-                Interactive Tools
-              </div>
-              {TABS.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveTab(t.id);
-                    setMenuOpen(false);
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-white/5 hover:bg-emerald-500/20 text-[13.5px] font-semibold text-left cursor-pointer transition-colors"
-                >
-                  {t.icon}
-                  <span>{t.label}</span>
-                </button>
-              ))}
+            <nav aria-label="Sports categories" className="mt-4 flex flex-col gap-1.5">
+              {SPORTS_CATEGORIES.map((cat) => {
+                const isActive = cat.id === activeCategory;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => handleSelectCategory(cat.id)}
+                    className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl text-left text-[15px] font-bold transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                        : 'text-slate-800 hover:bg-slate-100 border border-transparent'
+                    }`}
+                  >
+                    <span className="text-xl leading-none">{cat.emoji}</span>
+                    <span>{cat.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              onGoHome();
+            }}
+            className="w-full py-3 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[14px] font-bold text-slate-700 flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <ArrowLeft size={16} />
+            <span>Exit to Home</span>
+          </button>
+        </aside>
+      </div>
+
+      {/* Main Content */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-5 py-4 sm:py-6">
+        {!selectedItem ? (
+          /* Clean Meesho-Style 2-Column Mobile / 4-Column Desktop Card Grid */
+          <>
+            <div className="mb-4 px-1">
+              <p className="text-[13px] font-medium text-slate-500">
+                {currentCat.description}
+              </p>
             </div>
 
-            <div className="space-y-2 pt-3 border-t border-white/10">
-              <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-amber-300">
-                A-to-Z Sports Guides
-              </div>
-              {SPORTS_ENCYCLOPEDIA.map((entry) => (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 pb-8">
+              {visibleItems.map((item, idx) => (
                 <button
-                  key={entry.id}
+                  key={item.id}
                   type="button"
                   onClick={() => {
-                    setSelectedSportId(entry.id);
-                    setSportFilter('all');
-                    setActiveTab('encyclopedia');
-                    setMenuOpen(false);
+                    setSelectedItem(item);
+                    window.scrollTo(0, 0);
                   }}
-                  className="w-full text-left px-3.5 py-2.5 rounded-xl bg-white/[0.04] hover:bg-amber-400/15 transition-colors cursor-pointer"
+                  className="group text-left bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-[0_2px_10px_rgba(15,23,42,0.04)] hover:shadow-[0_10px_28px_rgba(15,23,42,0.09)] hover:border-emerald-300 transition-all flex flex-col cursor-pointer"
                 >
-                  <div className="font-bold text-[13.5px]">
-                    {entry.emoji} {entry.name}
+                  <div className="relative aspect-[4/3] w-full bg-slate-100 overflow-hidden">
+                    <RealPhotoImg
+                      query={item.imageQuery}
+                      alt={item.name}
+                      emoji={item.emoji}
+                      accentColor={item.accentColor}
+                      fallbackIndex={idx}
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/92 backdrop-blur text-slate-800 text-[10.5px] font-bold shadow-sm">
+                      {item.badge}
+                    </span>
                   </div>
-                  <div className="text-[11.5px] text-slate-400 line-clamp-1">{entry.tagline}</div>
+
+                  <div className="p-3 flex-1 flex flex-col gap-1">
+                    <h2 className="text-[14px] font-extrabold text-slate-900 leading-snug line-clamp-1">
+                      {item.name}
+                    </h2>
+                    <p className="text-[12px] text-slate-500 leading-snug line-clamp-2">
+                      {item.brandOrType}
+                    </p>
+                  </div>
                 </button>
               ))}
             </div>
-          </aside>
-        </div>
-      )}
+          </>
+        ) : (
+          /* Clean Pure-White Sports & Brand Detail Page */
+          <article className="max-w-3xl mx-auto pb-10 space-y-5">
+            <div className="relative aspect-[16/10] w-full rounded-3xl overflow-hidden border border-slate-200 bg-slate-100 shadow-sm">
+              <RealPhotoImg
+                query={selectedItem.imageQuery}
+                alt={selectedItem.name}
+                emoji={selectedItem.emoji}
+                accentColor={selectedItem.accentColor}
+                className="w-full h-full object-cover"
+              />
+              <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-white/95 text-slate-900 text-[12px] font-bold shadow-sm">
+                {selectedItem.badge}
+              </span>
+            </div>
+
+            <div className="space-y-1">
+              <h2 className="text-[24px] sm:text-[28px] font-black text-slate-900 flex items-center gap-2">
+                <span>{selectedItem.emoji}</span>
+                <span>{selectedItem.name}</span>
+              </h2>
+              <p className="text-[14.5px] font-medium text-slate-600">
+                {selectedItem.brandOrType}
+              </p>
+            </div>
+
+            {/* Quick Info Strip */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <Users size={13} className="text-emerald-600" />
+                  <span>Players / Format</span>
+                </div>
+                <p className="text-[13.5px] font-bold text-slate-900 mt-1">
+                  {selectedItem.players}
+                </p>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <ShieldCheck size={13} className="text-sky-600" />
+                  <span>Equipment Spec</span>
+                </div>
+                <p className="text-[13.5px] font-bold text-slate-900 mt-1">
+                  {selectedItem.equipment}
+                </p>
+              </div>
+            </div>
+
+            {/* Overview */}
+            <div className="p-4 rounded-2xl bg-white border border-slate-200">
+              <h3 className="text-[14.5px] font-extrabold text-slate-900">Overview</h3>
+              <p className="text-[14px] text-slate-600 leading-relaxed mt-1.5">
+                {selectedItem.overview}
+              </p>
+            </div>
+
+            {/* Rules */}
+            <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
+              <h3 className="text-[14.5px] font-extrabold text-slate-900">
+                Key Rules & Standards
+              </h3>
+              <ul className="space-y-2">
+                {selectedItem.rules.map((rule, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5 text-[13.5px] text-slate-700 leading-relaxed">
+                    <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">
+                      {idx + 1}
+                    </span>
+                    <span>{rule}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Playing Guide */}
+            <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2.5">
+              <h3 className="text-[14.5px] font-extrabold text-slate-900">
+                Playing & Care Guide
+              </h3>
+              <ul className="space-y-2">
+                {selectedItem.playingGuide.map((step, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5 text-[13.5px] text-slate-700 leading-relaxed">
+                    <CheckCircle2 size={16} className="text-emerald-600 shrink-0 mt-0.5" />
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Brand Details */}
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-start gap-3">
+              <Award size={18} className="text-emerald-700 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-[12px] font-extrabold uppercase tracking-wider text-slate-600">
+                  Brand & Heritage
+                </div>
+                <p className="text-[13.5px] text-slate-800 leading-relaxed mt-0.5">
+                  {selectedItem.brandDetails}
+                </p>
+              </div>
+            </div>
+
+            {/* Pro Tip */}
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-start gap-3">
+              <Lightbulb size={18} className="text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-[12px] font-extrabold uppercase tracking-wider text-amber-800">
+                  Pro Tip
+                </div>
+                <p className="text-[13.5px] text-amber-950 leading-relaxed mt-0.5">
+                  {selectedItem.proTip}
+                </p>
+              </div>
+            </div>
+          </article>
+        )}
+      </main>
     </div>
   );
 };

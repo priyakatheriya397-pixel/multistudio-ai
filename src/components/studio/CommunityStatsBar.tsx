@@ -2,11 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Eye, Heart, Lock, ShieldCheck, Users, X } from 'lucide-react';
 import { playTapSound } from '../../studio/uiSounds';
 import {
+  fetchVisitorLogsFromFirestore,
   hasUserLikedInFirestore,
   recordGlobalVisitOrViewInFirestore,
   recordStudioLikeInFirestore,
+  recordVisitorLogInFirestore,
 } from '../../firebase/studioSync';
-import { useStudioAuth } from './AuthContext';
+import { detectDeviceSummary, useStudioAuth } from './AuthContext';
 
 const COUNTER_BASE = 'https://api.counterapi.dev/v1/multistudio-prateek';
 const VISITED_KEY = 'multistudio_visited';
@@ -24,33 +26,10 @@ interface ActivityEntry {
   id: string;
   action: 'view' | 'visit' | 'like';
   name: string;
+  country?: string;
+  countryFlag?: string;
   device: string;
   createdAt: string;
-}
-
-function detectDeviceSummary(): string {
-  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
-  const os = /Android/i.test(ua)
-    ? 'Android'
-    : /iPhone|iPad|iPod/i.test(ua)
-    ? 'iPhone / iPad'
-    : /Windows/i.test(ua)
-    ? 'Windows'
-    : /Mac OS X/i.test(ua)
-    ? 'macOS'
-    : /Linux/i.test(ua)
-    ? 'Linux'
-    : 'Device';
-  const browser = /Edg\//i.test(ua)
-    ? 'Edge'
-    : /Chrome\//i.test(ua)
-    ? 'Chrome'
-    : /Firefox\//i.test(ua)
-    ? 'Firefox'
-    : /Safari\//i.test(ua)
-    ? 'Safari'
-    : 'Browser';
-  return `${os} · ${browser}`;
 }
 
 function loadCachedStats(): StatsState {
@@ -100,11 +79,17 @@ function appendLocalActivity(entry: ActivityEntry): void {
   }
 }
 
-async function logActivity(action: 'view' | 'visit' | 'like', name = 'Visitor'): Promise<void> {
+async function logActivity(
+  action: 'view' | 'visit' | 'like',
+  name = 'Visitor',
+  meta?: { country?: string; countryFlag?: string; id?: string }
+): Promise<void> {
   const entry: ActivityEntry = {
-    id: `act_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    id: meta?.id || `act_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
     action,
     name: name.trim() || 'Visitor',
+    country: meta?.country?.trim() || undefined,
+    countryFlag: meta?.countryFlag?.trim() || undefined,
     device: detectDeviceSummary(),
     createdAt: new Date().toISOString(),
   };
@@ -204,7 +189,10 @@ export const CommunityStatsBar: React.FC = () => {
         // ignore storage errors
       }
 
-      void logActivity(isNewVisitor ? 'visit' : 'view', profile?.displayName || 'Visitor');
+      void logActivity(isNewVisitor ? 'visit' : 'view', profile?.displayName || 'Visitor', {
+        country: profile?.country,
+        countryFlag: profile?.countryFlag,
+      });
 
       const [fsStats, viewsVal, visitorsVal, likesVal] = await Promise.all([
         recordGlobalVisitOrViewInFirestore(isNewVisitor),
@@ -256,7 +244,24 @@ export const CommunityStatsBar: React.FC = () => {
 
     const resolvedName =
       displayName.trim() || profile?.displayName || user?.displayName || 'Anonymous';
-    void logActivity('like', resolvedName);
+    const resolvedCountry = profile?.country || '';
+    const resolvedFlag = profile?.countryFlag || '';
+
+    let fsLogId: string | null = null;
+    if (user && !user.isAnonymous) {
+      fsLogId = await recordVisitorLogInFirestore({
+        name: resolvedName,
+        country: resolvedCountry || 'India',
+        countryFlag: resolvedFlag || '🇮🇳',
+        device: detectDeviceSummary(),
+        action: 'like',
+      });
+    }
+    void logActivity('like', resolvedName, {
+      id: fsLogId || undefined,
+      country: resolvedCountry || undefined,
+      countryFlag: resolvedFlag || undefined,
+    });
 
     const [fsLikes, serverLikes] = await Promise.all([
       recordStudioLikeInFirestore(resolvedName),
@@ -306,9 +311,15 @@ export const CommunityStatsBar: React.FC = () => {
       }
       const data = await res.json();
       const serverEntries = Array.isArray(data?.entries) ? (data.entries as ActivityEntry[]) : [];
+      const fsEntries = await fetchVisitorLogsFromFirestore();
       const localEntries = loadLocalActivity();
       const mergedMap = new Map<string, ActivityEntry>();
-      [...serverEntries, ...localEntries].forEach((entry) => mergedMap.set(entry.id, entry));
+      [...fsEntries, ...serverEntries, ...localEntries].forEach((entry) => {
+        const existing = mergedMap.get(entry.id);
+        if (!existing || (!existing.country && entry.country)) {
+          mergedMap.set(entry.id, entry);
+        }
+      });
       const merged = Array.from(mergedMap.values()).sort(
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       );
@@ -546,6 +557,7 @@ export const CommunityStatsBar: React.FC = () => {
                     <thead>
                       <tr className="border-b border-slate-200 text-slate-500 text-[11px] uppercase tracking-wider">
                         <th className="py-2 pr-3 font-semibold">Name / Device</th>
+                        <th className="py-2 px-3 font-semibold">Country</th>
                         <th className="py-2 px-3 font-semibold">Action</th>
                         <th className="py-2 pl-3 font-semibold text-right">Date &amp; Time</th>
                       </tr>
@@ -556,6 +568,18 @@ export const CommunityStatsBar: React.FC = () => {
                           <td className="py-2.5 pr-3">
                             <div className="font-semibold text-slate-900">{entry.name}</div>
                             <div className="text-[11px] text-slate-500">{entry.device}</div>
+                          </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            {entry.country ? (
+                              <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-slate-800">
+                                <span className="text-[15px] leading-none" aria-hidden="true">
+                                  {entry.countryFlag || '🌍'}
+                                </span>
+                                <span>{entry.country}</span>
+                              </span>
+                            ) : (
+                              <span className="text-[11.5px] text-slate-400">—</span>
+                            )}
                           </td>
                           <td className="py-2.5 px-3">
                             <span

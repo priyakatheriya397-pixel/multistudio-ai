@@ -4,10 +4,15 @@ import { CreationMode } from './studio/types';
 import { ActivePage, StudioNavbar } from './components/studio/StudioNavbar';
 import { HeroSection } from './components/studio/HeroSection';
 import { CreationHubPage } from './components/studio/CreationHubPage';
+import { CompanyAppBuilderPage } from './components/studio/CompanyAppBuilderPage';
+import { PresentationStudioPage } from './components/studio/PresentationStudioPage';
 import { StudioWorkspace } from './components/studio/StudioWorkspace';
 import { WebsiteBuilderPage } from './components/studio/WebsiteBuilderPage';
 import { PublishedViewerPage } from './components/studio/PublishedViewerPage';
+import { InstalledAppViewer } from './components/studio/InstalledAppViewer';
 import { IronBellGamePage } from './components/studio/IronBellGamePage';
+import { ExploreFarmingPage } from './components/studio/ExploreFarmingPage';
+import { ExploreSportsPage } from './components/studio/ExploreSportsPage';
 import { UpgradeModal } from './components/studio/UpgradeModal';
 import { AboutSection } from './components/studio/AboutSection';
 import { ContactSection } from './components/studio/ContactSection';
@@ -18,21 +23,20 @@ import { BrandEmblem } from './components/studio/BrandEmblem';
 import { SpaceBot } from './components/studio/SpaceBot';
 import { PageAmbientBackground } from './components/studio/PageAmbientBackground';
 import { IntroSplashScreen } from './components/studio/IntroSplashScreen';
-import { ExploreFarmingPage } from './components/studio/ExploreFarmingPage';
-import { ExploreSportsPage } from './components/studio/ExploreSportsPage';
-import { CricketIntroSplash } from './components/studio/CricketIntroSplash';
 import { playTapSound, playWhooshSound, primeUiAudio, setAmbientAllowed } from './studio/uiSounds';
 import { decodePlayableHtml } from './studio/publishedStore';
 
 const THEME_KEY = 'multi_studio_theme_v1';
 
 const PAGE_LABELS: Record<Exclude<ActivePage, 'home'>, string> = {
-  'create-hub': 'Website Hub',
+  'create-hub': 'Creation Hub',
   website: 'Create Website',
-  farming: 'Explore Farming',
-  sports: 'Explore Sports',
+  app: 'Create App',
+  presentation: 'Create Presentation',
   game: 'Create Game',
   'play-game': 'IRON BELL',
+  farming: 'Explore Farming',
+  sports: 'Explore Sports',
   about: 'About Us',
   contact: 'Contact Us',
 };
@@ -52,13 +56,25 @@ function parseInlinePlayHtml(): string | null {
   return decodePlayableHtml(raw);
 }
 
+function parseInstalledAppId(): string | null {
+  try {
+    const id = new URLSearchParams(window.location.search).get('app_id');
+    return id ? id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) : null;
+  } catch {
+    return null;
+  }
+}
+
 const StudioAppContent: React.FC = () => {
-  const { authReady, isAuthenticatedOrGuest } = useStudioAuth();
+  const { authReady, isAuthenticatedOrGuest, needsOnboarding } = useStudioAuth();
   const [activePage, setActivePage] = useState<ActivePage>('home');
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [ironBellPlaying, setIronBellPlaying] = useState(false);
   const [pendingPrompt, setPendingPrompt] = useState('');
   const [pendingPhoto, setPendingPhoto] = useState<string | null>(null);
+  const [installedAppId, setInstalledAppId] = useState<string | null>(() =>
+    parseInstalledAppId()
+  );
   const [publishedProjectId, setPublishedProjectId] = useState<string | null>(() =>
     parsePublishedProjectId()
   );
@@ -66,9 +82,8 @@ const StudioAppContent: React.FC = () => {
     parseInlinePlayHtml()
   );
   const [showIntro, setShowIntro] = useState<boolean>(
-    () => !parsePublishedProjectId() && !parseInlinePlayHtml()
+    () => !parseInstalledAppId() && !parsePublishedProjectId() && !parseInlinePlayHtml()
   );
-  const [sportsIntroOpen, setSportsIntroOpen] = useState(false);
   const [spaceBotOpen, setSpaceBotOpen] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
@@ -137,6 +152,18 @@ const StudioAppContent: React.FC = () => {
     );
   }, [isAuthenticatedOrGuest, showIntro, activePage, spaceBotOpen]);
 
+  if (installedAppId) {
+    return (
+      <InstalledAppViewer
+        appId={installedAppId}
+        onExit={() => {
+          window.history.replaceState({}, '', window.location.pathname);
+          setInstalledAppId(null);
+        }}
+      />
+    );
+  }
+
   if (inlinePlayHtml || publishedProjectId) {
     return (
       <PublishedViewerPage
@@ -156,10 +183,11 @@ const StudioAppContent: React.FC = () => {
     return <div className="fixed inset-0 bg-[#05080f]" aria-hidden="true" />;
   }
 
-  // Step 1: Always present the luxury full-screen Login Page before the 3D Remote Splash Screen
-  if (!isAuthenticatedOrGuest) {
+  // Step 1: Always present the luxury full-screen Login Page (and post-sign-in Name/Country step)
+  if (!isAuthenticatedOrGuest || needsOnboarding) {
     return (
       <AuthLoginPage
+        startAtOnboarding={Boolean(isAuthenticatedOrGuest && needsOnboarding)}
         onAuthenticated={() => {
           setShowIntro(true);
         }}
@@ -171,12 +199,6 @@ const StudioAppContent: React.FC = () => {
     if (!preservePending) {
       setPendingPrompt('');
       setPendingPhoto(null);
-    }
-    if (page === 'sports' && activePage !== 'sports') {
-      setSportsIntroOpen(true);
-      setActivePage('sports');
-      window.scrollTo(0, 0);
-      return;
     }
     if (page !== activePage) {
       playWhooshSound();
@@ -191,11 +213,27 @@ const StudioAppContent: React.FC = () => {
     navigateToPage('website', true);
   };
 
+  const handleSelectMode = (mode: CreationMode) => {
+    if (mode === 'website') {
+      navigateToPage('website');
+    } else if (mode === 'app') {
+      navigateToPage('app');
+    } else if (mode === 'presentation' || mode === 'animation') {
+      navigateToPage('presentation');
+    } else {
+      navigateToPage('game');
+    }
+  };
+
   const isStudioMode = activePage === 'game';
 
   const isFullScreenEditor =
     activePage === 'website' ||
+    activePage === 'app' ||
     activePage === 'game' ||
+    activePage === 'presentation' ||
+    activePage === 'farming' ||
+    activePage === 'sports' ||
     (activePage === 'play-game' && ironBellPlaying);
 
   return (
@@ -223,9 +261,8 @@ const StudioAppContent: React.FC = () => {
 
           {activePage === 'create-hub' && (
             <CreationHubPage
-              onCreateWebsite={() => navigateToPage('website')}
-              onExploreFarming={() => navigateToPage('farming')}
-              onExploreSports={() => navigateToPage('sports')}
+              onSelectMode={handleSelectMode}
+              onOpenPresentation={() => navigateToPage('presentation')}
               onSubmitPrompt={handleHeroPromptSubmit}
             />
           )}
@@ -256,24 +293,27 @@ const StudioAppContent: React.FC = () => {
             />
           )}
 
+          {activePage === 'app' && (
+            <CompanyAppBuilderPage onGoHome={() => navigateToPage('home')} />
+          )}
+
           {isStudioMode && (
             <StudioWorkspace
               mode={activePage as CreationMode}
               initialPrompt={pendingPrompt}
               initialImageDataUrl={pendingPhoto}
-              onModeChange={() => navigateToPage('website')}
+              onModeChange={handleSelectMode}
               onOpenUpgrade={() => setUpgradeOpen(true)}
               onGoHome={() => navigateToPage('home')}
               onGoAbout={() => navigateToPage('about')}
             />
           )}
 
-          {activePage === 'farming' && (
-            <ExploreFarmingPage onBack={() => navigateToPage('create-hub')} />
-          )}
-
-          {activePage === 'sports' && (
-            <ExploreSportsPage onBack={() => navigateToPage('create-hub')} />
+          {activePage === 'presentation' && (
+            <PresentationStudioPage
+              initialPrompt={pendingPrompt}
+              onGoHome={() => navigateToPage('home')}
+            />
           )}
 
           {activePage === 'play-game' && (
@@ -284,6 +324,14 @@ const StudioAppContent: React.FC = () => {
                 navigateToPage('home');
               }}
             />
+          )}
+
+          {activePage === 'farming' && (
+            <ExploreFarmingPage onGoHome={() => navigateToPage('home')} />
+          )}
+
+          {activePage === 'sports' && (
+            <ExploreSportsPage onGoHome={() => navigateToPage('home')} />
           )}
 
           {activePage === 'about' && <AboutSection />}
@@ -309,6 +357,12 @@ const StudioAppContent: React.FC = () => {
                 <button type="button" onClick={() => navigateToPage('website')} className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer">
                   Create Website
                 </button>
+                <button type="button" onClick={() => navigateToPage('app')} className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer">
+                  Create App
+                </button>
+                <button type="button" onClick={() => navigateToPage('presentation')} className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer">
+                  Create Presentation
+                </button>
                 <button type="button" onClick={() => navigateToPage('play-game')} className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer">
                   🎮 Play Game
                 </button>
@@ -327,11 +381,6 @@ const StudioAppContent: React.FC = () => {
       <UpgradeModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} />
       <AuthModal />
       {!isFullScreenEditor && <SpaceBot onOpenAbout={() => navigateToPage('about')} />}
-
-      {/* 2-second Animated Cricket Bat Hitting Ball Intro before Explore Sports */}
-      {sportsIntroOpen && (
-        <CricketIntroSplash onComplete={() => setSportsIntroOpen(false)} />
-      )}
 
       {/* Step 2: 3D Remote Splash Screen shown smoothly after Sign-In or Guest access */}
       {showIntro && (

@@ -1,10 +1,24 @@
-import React, { useState } from 'react';
-import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, User as UserIcon } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  Eye,
+  EyeOff,
+  Globe,
+  Loader2,
+  Lock,
+  Mail,
+  Search,
+  User as UserIcon,
+} from 'lucide-react';
+import { COUNTRY_OPTIONS, CountryOption } from '../../studio/countries';
 import { useStudioAuth } from './AuthContext';
 import { BrandEmblem } from './BrandEmblem';
 
 interface AuthLoginPageProps {
   onAuthenticated: () => void;
+  startAtOnboarding?: boolean;
 }
 
 function formatLoginError(err: unknown): string {
@@ -38,16 +52,74 @@ function formatLoginError(err: unknown): string {
   }
 }
 
-export const AuthLoginPage: React.FC<AuthLoginPageProps> = ({ onAuthenticated }) => {
-  const { signInWithGoogle, signInWithEmail, signUpWithEmail, continueAsGuest } = useStudioAuth();
+export const AuthLoginPage: React.FC<AuthLoginPageProps> = ({
+  onAuthenticated,
+  startAtOnboarding = false,
+}) => {
+  const {
+    user,
+    profile,
+    signInWithGoogle,
+    signInWithEmail,
+    signUpWithEmail,
+    completeOnboarding,
+    continueAsGuest,
+  } = useStudioAuth();
+  const [step, setStep] = useState<'auth' | 'onboarding'>(
+    startAtOnboarding ? 'onboarding' : 'auth'
+  );
   const [tab, setTab] = useState<'signin' | 'signup'>('signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [busy, setBusy] = useState<'google' | 'email' | 'guest' | null>(null);
+
+  // Onboarding fields (Step 2)
+  const [fullName, setFullName] = useState('');
+  const [selectedCountry, setSelectedCountry] = useState<CountryOption>(COUNTRY_OPTIONS[0]);
+  const [countryDropdownOpen, setCountryDropdownOpen] = useState(false);
+  const [countrySearch, setCountrySearch] = useState('');
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+
+  const [busy, setBusy] = useState<'google' | 'email' | 'guest' | 'onboarding' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [exiting, setExiting] = useState(false);
+
+  useEffect(() => {
+    if (startAtOnboarding) {
+      setStep('onboarding');
+    }
+  }, [startAtOnboarding]);
+
+  useEffect(() => {
+    if (step !== 'onboarding') return;
+    setFullName((cur) => cur || user?.displayName || profile?.displayName || name || '');
+    if (profile?.country) {
+      const matched = COUNTRY_OPTIONS.find(
+        (c) => c.name.toLowerCase() === profile.country?.toLowerCase()
+      );
+      if (matched) setSelectedCountry(matched);
+    }
+  }, [step, user?.displayName, profile?.displayName, profile?.country, name]);
+
+  useEffect(() => {
+    if (!countryDropdownOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setCountryDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
+  }, [countryDropdownOpen]);
+
+  const filteredCountries = useMemo(() => {
+    const q = countrySearch.trim().toLowerCase();
+    if (!q) return COUNTRY_OPTIONS;
+    return COUNTRY_OPTIONS.filter(
+      (c) => c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)
+    );
+  }, [countrySearch]);
 
   const finishTransition = () => {
     setExiting(true);
@@ -61,7 +133,8 @@ export const AuthLoginPage: React.FC<AuthLoginPageProps> = ({ onAuthenticated })
     setBusy('google');
     try {
       await signInWithGoogle();
-      finishTransition();
+      setBusy(null);
+      setStep('onboarding');
     } catch (err) {
       setError(formatLoginError(err));
       setBusy(null);
@@ -88,9 +161,28 @@ export const AuthLoginPage: React.FC<AuthLoginPageProps> = ({ onAuthenticated })
         await signInWithEmail(trimmedEmail, password);
       }
       setPassword('');
-      finishTransition();
+      setBusy(null);
+      setStep('onboarding');
     } catch (err) {
       setError(formatLoginError(err));
+      setBusy(null);
+    }
+  };
+
+  const handleOnboardingSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const trimmed = fullName.trim();
+    if (!trimmed) {
+      setError('Please enter your full name to continue.');
+      return;
+    }
+    setBusy('onboarding');
+    try {
+      await completeOnboarding(trimmed, selectedCountry.name, selectedCountry.flag);
+      finishTransition();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save your profile. Please try again.');
       setBusy(null);
     }
   };
@@ -151,16 +243,173 @@ export const AuthLoginPage: React.FC<AuthLoginPageProps> = ({ onAuthenticated })
 
         {/* Luxury Glass Auth Card */}
         <div className="ms-liquid-glass ms-laser-border rounded-3xl p-6 sm:p-8">
-          <div className="mb-6">
-            <h1 className="font-display text-[24px] sm:text-[26px] font-bold tracking-[-0.025em] text-white leading-tight">
-              {tab === 'signin' ? 'Welcome back' : 'Create your account'}
-            </h1>
-            <p className="text-[13.5px] text-slate-400 mt-1 leading-relaxed">
-              {tab === 'signin'
-                ? 'Sign in to access your workspace, saved profile, and live preview.'
-                : 'Start crafting responsive websites in seconds.'}
-            </p>
-          </div>
+          {step === 'onboarding' ? (
+            <form onSubmit={(e) => void handleOnboardingSubmit(e)} className="space-y-4" noValidate>
+              <div className="mb-2">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/12 border border-emerald-400/25 text-[11px] font-semibold uppercase tracking-wider text-emerald-300 mb-3">
+                  <Globe size={12} />
+                  <span>One Quick Step</span>
+                </div>
+                <h1 className="font-display text-[23px] sm:text-[25px] font-bold tracking-[-0.025em] text-white leading-tight">
+                  Complete your profile
+                </h1>
+                <p className="text-[13.5px] text-slate-400 mt-1 leading-relaxed">
+                  Confirm your name and country before entering the studio.
+                </p>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="ms-onboard-name"
+                  className="block text-[12.5px] font-semibold text-slate-300 mb-1.5"
+                >
+                  Full Name
+                </label>
+                <div className="relative">
+                  <UserIcon
+                    size={16}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                  <input
+                    id="ms-onboard-name"
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => {
+                      setFullName(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    placeholder="Enter your full name"
+                    maxLength={64}
+                    autoComplete="name"
+                    className="w-full min-h-[48px] rounded-xl bg-[#060a14]/90 border border-white/12 focus:border-emerald-400/70 pl-10 pr-3.5 py-2.5 text-[14.5px] text-white placeholder:text-slate-500 outline-none transition-colors"
+                  />
+                </div>
+              </div>
+
+              <div ref={dropdownRef} className="relative">
+                <label className="block text-[12.5px] font-semibold text-slate-300 mb-1.5">
+                  Country
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setCountryDropdownOpen((open) => !open)}
+                  aria-haspopup="listbox"
+                  aria-expanded={countryDropdownOpen}
+                  className="w-full min-h-[48px] rounded-xl bg-[#060a14]/90 border border-white/12 hover:border-white/25 focus:border-emerald-400/70 px-3.5 py-2.5 text-[14.5px] text-white flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0 truncate">
+                    <span className="text-[19px] leading-none shrink-0" aria-hidden="true">
+                      {selectedCountry.flag}
+                    </span>
+                    <span className="truncate font-medium">{selectedCountry.name}</span>
+                  </span>
+                  <ChevronDown
+                    size={17}
+                    className={`text-slate-400 shrink-0 transition-transform ${
+                      countryDropdownOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {countryDropdownOpen && (
+                  <div className="mt-2 rounded-2xl bg-[#080e1c] border border-white/15 shadow-2xl overflow-hidden z-30">
+                    <div className="p-2 border-b border-white/10">
+                      <div className="relative">
+                        <Search
+                          size={15}
+                          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        />
+                        <input
+                          type="text"
+                          value={countrySearch}
+                          onChange={(e) => setCountrySearch(e.target.value)}
+                          placeholder="Search country..."
+                          autoFocus
+                          className="w-full rounded-lg bg-[#05080f] border border-white/12 focus:border-emerald-400/60 pl-9 pr-3 py-2 text-[13px] text-white placeholder:text-slate-500 outline-none"
+                        />
+                      </div>
+                    </div>
+                    <ul
+                      role="listbox"
+                      aria-label="Select country"
+                      className="max-h-52 overflow-y-auto studio-scroll py-1"
+                    >
+                      {filteredCountries.length === 0 ? (
+                        <li className="px-3.5 py-3 text-[13px] text-slate-400 text-center">
+                          No country matches &ldquo;{countrySearch}&rdquo;
+                        </li>
+                      ) : (
+                        filteredCountries.map((country) => {
+                          const isSelected = country.code === selectedCountry.code;
+                          return (
+                            <li key={country.code}>
+                              <button
+                                type="button"
+                                role="option"
+                                aria-selected={isSelected}
+                                onClick={() => {
+                                  setSelectedCountry(country);
+                                  setCountryDropdownOpen(false);
+                                  setCountrySearch('');
+                                }}
+                                className={`w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left text-[13.5px] transition-colors cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-emerald-500/18 text-emerald-200 font-semibold'
+                                    : 'text-slate-200 hover:bg-white/[0.06]'
+                                }`}
+                              >
+                                <span className="flex items-center gap-2.5 truncate">
+                                  <span className="text-[18px] leading-none shrink-0" aria-hidden="true">
+                                    {country.flag}
+                                  </span>
+                                  <span className="truncate">{country.name}</span>
+                                </span>
+                                {isSelected && (
+                                  <Check size={15} className="text-emerald-300 shrink-0" />
+                                )}
+                              </button>
+                            </li>
+                          );
+                        })
+                      )}
+                    </ul>
+                  </div>
+                )}
+              </div>
+
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-rose-400/35 bg-rose-500/12 px-3.5 py-2.5 text-[12.5px] text-rose-200 leading-snug"
+                >
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={busy !== null}
+                className="ms-diamond-shimmer w-full min-h-[48px] mt-1 py-3 px-5 rounded-xl bg-[linear-gradient(135deg,#10b981,#eab308)] hover:brightness-110 text-[#04110b] font-display font-bold text-[15px] flex items-center justify-center gap-2 shadow-[0_12px_32px_rgba(16,185,129,0.28)] transition-all duration-150 cursor-pointer disabled:opacity-60"
+              >
+                {busy === 'onboarding' ? <Loader2 size={17} className="animate-spin" /> : null}
+                <span>Continue to Studio</span>
+                {busy !== 'onboarding' && <ArrowRight size={16} strokeWidth={2.5} />}
+              </button>
+            </form>
+          ) : (
+            <>
+              <div className="mb-6">
+                <h1 className="font-display text-[24px] sm:text-[26px] font-bold tracking-[-0.025em] text-white leading-tight">
+                  {tab === 'signin' ? 'Welcome back' : 'Create your account'}
+                </h1>
+                <p className="text-[13.5px] text-slate-400 mt-1 leading-relaxed">
+                  {tab === 'signin'
+                    ? 'Sign in to access your workspace, saved profile, and live preview.'
+                    : 'Start crafting responsive websites in seconds.'}
+                </p>
+              </div>
 
           {/* Primary Google Sign-In */}
           <button
@@ -346,6 +595,8 @@ export const AuthLoginPage: React.FC<AuthLoginPageProps> = ({ onAuthenticated })
               <span>Continue as Guest</span>
             </button>
           </div>
+            </>
+          )}
         </div>
 
         <p className="mt-5 text-center text-[12px] text-slate-500">

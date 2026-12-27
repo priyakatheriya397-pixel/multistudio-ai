@@ -1,8 +1,13 @@
 import { User } from 'firebase/auth';
 import {
+  collection,
   doc,
   getDoc,
+  getDocs,
   increment,
+  limit,
+  orderBy,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -17,9 +22,22 @@ export interface StudioUserProfile {
   displayName: string;
   email?: string;
   photoURL?: string;
+  country?: string;
+  countryFlag?: string;
   provider: 'google' | 'email';
   likedStudio: boolean;
   visitsCount: number;
+}
+
+export interface FirestoreVisitorLogEntry {
+  id: string;
+  userId: string;
+  name: string;
+  country: string;
+  countryFlag: string;
+  device: string;
+  action: 'visit' | 'view' | 'like';
+  createdAt: string;
 }
 
 export interface GlobalStatsDoc {
@@ -54,7 +72,12 @@ function resolveProvider(user: User): 'google' | 'email' {
 
 export async function upsertStudioUserProfile(
   user: User,
-  options?: { displayName?: string; incrementVisit?: boolean }
+  options?: {
+    displayName?: string;
+    country?: string;
+    countryFlag?: string;
+    incrementVisit?: boolean;
+  }
 ): Promise<StudioUserProfile | null> {
   const uid = user.uid;
   if (!auth.currentUser || auth.currentUser.uid !== uid || !USER_ID_PATTERN.test(uid)) {
@@ -67,6 +90,8 @@ export async function upsertStudioUserProfile(
   const email = user.email?.trim().slice(0, 128) || '';
   const photoURL = resolvePhotoUrl(user.photoURL);
   const provider = resolveProvider(user);
+  const country = options?.country?.trim().slice(0, 64) || '';
+  const countryFlag = options?.countryFlag?.trim().slice(0, 16) || '';
 
   try {
     const snap = await getDoc(ref);
@@ -85,6 +110,8 @@ export async function upsertStudioUserProfile(
       };
       if (email) updatePayload.email = email;
       if (photoURL) updatePayload.photoURL = photoURL;
+      if (country) updatePayload.country = country;
+      if (countryFlag) updatePayload.countryFlag = countryFlag;
 
       await updateDoc(ref, updatePayload);
       return {
@@ -92,6 +119,8 @@ export async function upsertStudioUserProfile(
         displayName,
         email: email || (typeof existing.email === 'string' ? existing.email : undefined),
         photoURL: photoURL || (typeof existing.photoURL === 'string' ? existing.photoURL : undefined),
+        country: country || (typeof existing.country === 'string' ? existing.country : undefined),
+        countryFlag: countryFlag || (typeof existing.countryFlag === 'string' ? existing.countryFlag : undefined),
         provider: existing.provider === 'google' || existing.provider === 'email' ? existing.provider : provider,
         likedStudio: Boolean(existing.likedStudio),
         visitsCount: nextVisits,
@@ -110,6 +139,8 @@ export async function upsertStudioUserProfile(
     };
     if (email) createPayload.email = email;
     if (photoURL) createPayload.photoURL = photoURL;
+    if (country) createPayload.country = country;
+    if (countryFlag) createPayload.countryFlag = countryFlag;
 
     await setDoc(ref, createPayload);
     return {
@@ -117,12 +148,78 @@ export async function upsertStudioUserProfile(
       displayName,
       email: email || undefined,
       photoURL: photoURL || undefined,
+      country: country || undefined,
+      countryFlag: countryFlag || undefined,
       provider,
       likedStudio: false,
       visitsCount: initialVisits,
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function recordVisitorLogInFirestore(params: {
+  name: string;
+  country: string;
+  countryFlag: string;
+  device: string;
+  action: 'visit' | 'view' | 'like';
+}): Promise<string | null> {
+  const user = auth.currentUser;
+  if (!user || !USER_ID_PATTERN.test(user.uid)) return null;
+  const logId = `vl_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const path = `visitorLogs/${logId}`;
+  try {
+    await setDoc(doc(db, 'visitorLogs', logId), {
+      userId: user.uid,
+      name: (params.name.trim() || 'Visitor').slice(0, 64),
+      country: (params.country.trim() || 'India').slice(0, 64),
+      countryFlag: (params.countryFlag.trim() || '🇮🇳').slice(0, 16),
+      device: (params.device.trim() || 'Web Browser').slice(0, 96),
+      action: params.action,
+      createdAt: serverTimestamp(),
+    });
+    return logId;
+  } catch (error) {
+    console.warn('Firestore visitorLogs write unavailable:', error);
+    return null;
+  }
+}
+
+export async function fetchVisitorLogsFromFirestore(): Promise<FirestoreVisitorLogEntry[]> {
+  if (!auth.currentUser) return [];
+  try {
+    const q = query(
+      collection(db, 'visitorLogs'),
+      orderBy('createdAt', 'desc'),
+      limit(150)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data();
+      const ts = data.createdAt;
+      const iso =
+        ts && typeof ts.toDate === 'function'
+          ? ts.toDate().toISOString()
+          : new Date().toISOString();
+      return {
+        id: d.id,
+        userId: String(data.userId || ''),
+        name: String(data.name || 'Visitor'),
+        country: String(data.country || ''),
+        countryFlag: String(data.countryFlag || ''),
+        device: String(data.device || 'Web Browser'),
+        action:
+          data.action === 'like' || data.action === 'visit' || data.action === 'view'
+            ? data.action
+            : 'visit',
+        createdAt: iso,
+      };
+    });
+  } catch (error) {
+    console.warn('Firestore visitorLogs read unavailable:', error);
+    return [];
   }
 }
 

@@ -126,6 +126,17 @@
           "type": "number",
           "description": "Number of signed-in visits recorded."
         },
+        "country": {
+          "type": "string",
+          "description": "Selected country name.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "countryFlag": {
+          "type": "string",
+          "description": "Selected country emoji flag.",
+          "maxLength": 16
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -197,6 +208,55 @@
         }
       },
       "required": ["userId", "displayName", "likedAt"]
+    },
+    "VisitorLog": {
+      "title": "VisitorLog",
+      "description": "Signed-in visitor & liker log entry with name, country, flag, device, and timestamp.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the visitor.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name entered by the visitor.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "country": {
+          "type": "string",
+          "description": "Country selected by the visitor.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "countryFlag": {
+          "type": "string",
+          "description": "Emoji flag for the selected country.",
+          "maxLength": 16
+        },
+        "device": {
+          "type": "string",
+          "description": "Device OS and browser summary.",
+          "minLength": 1,
+          "maxLength": 96
+        },
+        "action": {
+          "type": "string",
+          "description": "Recorded visitor action.",
+          "enum": ["visit", "view", "like"],
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the log entry was created."
+        }
+      },
+      "required": ["userId", "name", "country", "countryFlag", "device", "action", "createdAt"]
     }
   },
   "firestore": {
@@ -223,6 +283,12 @@
         "$ref": "#/entities/StudioLike"
       },
       "description": "One-per-account like receipt writable and readable only by its owning authenticated user."
+    },
+    "/visitorLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/VisitorLog"
+      },
+      "description": "Visitor & liker activity log writable by authenticated owner and readable by owner or studio admin."
     }
   }
 }

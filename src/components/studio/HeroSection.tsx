@@ -182,24 +182,25 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       ring2.rotation.z = Math.PI * 0.18;
       studioGroup.add(ring2);
 
-      const particleCount = 1000;
+      const particleCount = 1200;
       const positions = new Float32Array(particleCount * 3);
       const colors = new Float32Array(particleCount * 3);
+      const cWhite = new THREE.Color(isDark ? 0xe2e8f0 : 0x334155);
       const cCyan = new THREE.Color(isDark ? 0x22d3ee : 0x0284c7);
       const cViolet = new THREE.Color(isDark ? 0xa78bfa : 0x7c3aed);
       const cGold = new THREE.Color(isDark ? 0xfbbf24 : 0xd97706);
 
       for (let i = 0; i < particleCount; i++) {
         const i3 = i * 3;
-        const radius = 3.2 + Math.random() * 14;
+        const radius = 3.2 + Math.random() * 15;
         const theta = Math.random() * Math.PI * 2;
         const phi = Math.acos(2 * Math.random() - 1);
         positions[i3] = radius * Math.sin(phi) * Math.cos(theta);
         positions[i3 + 1] = radius * Math.sin(phi) * Math.sin(theta) * 0.72;
         positions[i3 + 2] = radius * Math.cos(phi) - 1.5;
 
-        const pick = i % 10;
-        const col = pick < 5 ? cCyan : pick < 8 ? cViolet : cGold;
+        const pick = i % 12;
+        const col = pick < 5 ? cWhite : pick < 8 ? cCyan : pick < 10 ? cViolet : cGold;
         colors[i3] = col.r;
         colors[i3 + 1] = col.g;
         colors[i3 + 2] = col.b;
@@ -210,10 +211,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       pGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
       const pMat = new THREE.PointsMaterial({
-        size: isDark ? 0.085 : 0.095,
+        size: isDark ? 0.072 : 0.085,
         vertexColors: true,
         transparent: true,
-        opacity: isDark ? 0.8 : 0.55,
+        opacity: isDark ? 0.85 : 0.55,
         blending: isDark ? THREE.AdditiveBlending : THREE.NormalBlending,
         depthWrite: false,
       });
@@ -345,20 +346,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         </p>
 
         <h1
-          className="ms-luxury-heading font-display font-bold tracking-[-0.03em] leading-[1.04] mx-auto max-w-[900px] bg-gradient-to-r from-emerald-600 via-teal-600 to-amber-500 dark:from-emerald-300 dark:via-teal-100 dark:to-amber-300 bg-clip-text text-transparent"
-          style={{ fontSize: 'clamp(2.8rem, 6.2vw, 5.1rem)' }}
+          className="ms-luxury-heading font-display font-bold tracking-[-0.03em] leading-[1.08] mx-auto max-w-[940px] bg-gradient-to-r from-emerald-600 via-teal-600 to-amber-500 dark:from-emerald-300 dark:via-teal-100 dark:to-amber-300 bg-clip-text text-transparent"
+          style={{ fontSize: 'clamp(2.2rem, 5.2vw, 4.35rem)' }}
         >
-          <span>Create</span>{' '}
-          <span
-            className="ms-luxury-ampersand bg-gradient-to-tr from-emerald-500 via-amber-400 to-yellow-200 dark:from-emerald-300 dark:via-amber-300 dark:to-yellow-100 bg-clip-text text-transparent drop-shadow-[0_0_24px_rgba(234,179,8,0.35)]"
-          >
-            &amp;
-          </span>{' '}
-          <span>Explore</span>
+          Create Websites, Apps &amp; Presentations in Seconds
         </h1>
 
-        <p className="mt-5 text-[15px] sm:text-[17px] leading-[1.6] text-slate-600 dark:text-slate-300 max-w-xl mx-auto">
-          Describe your vision and craft responsive, launch-ready websites with live preview and instant code export.
+        <p className="mt-5 text-[15px] sm:text-[17px] leading-[1.6] text-slate-600 dark:text-slate-300 max-w-2xl mx-auto">
+          Describe your idea and launch into dedicated AI studios for responsive websites, interactive mobile-ready apps, and visual presentations.
         </p>
 
         <div className="mt-9 flex items-center justify-center">
