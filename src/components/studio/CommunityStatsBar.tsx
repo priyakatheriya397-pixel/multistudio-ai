@@ -462,7 +462,10 @@ export const CommunityStatsBar: React.FC = () => {
 
   return (
     <>
-      <div className="relative z-10 w-full px-4 pb-5 pt-6 flex justify-center">
+      <div
+        id="visitors-views-section"
+        className="relative z-10 w-full px-4 pb-5 pt-6 flex justify-center scroll-mt-32"
+      >
         <div
           role="region"
           aria-label="Global Live Community Stats"

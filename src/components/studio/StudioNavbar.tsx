@@ -1,5 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LogIn, LogOut, Menu, Moon, ScanLine, Sun, X } from 'lucide-react';
+import {
+  Bot,
+  Eye,
+  Gamepad2,
+  Home,
+  Info,
+  Layers,
+  LogIn,
+  LogOut,
+  Mail,
+  Menu,
+  Moon,
+  ScanLine,
+  Sun,
+  UserCheck,
+  X,
+} from 'lucide-react';
 import { BrandEmblem } from './BrandEmblem';
 import { formatFirebaseAuthError, useStudioAuth } from './AuthContext';
 import { AccentGemSwitcher } from './AccentGemSwitcher';
@@ -63,6 +79,8 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
       }
     };
     const onDocClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-account-trigger="true"]')) return;
       if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
         setAccountOpen(false);
       }
@@ -93,10 +111,46 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
     });
   };
 
+  const handleJumpToVisitorsViews = () => {
+    setDrawerOpen(false);
+    if (activePage !== 'home') {
+      onSelectPage('home');
+      window.setTimeout(() => {
+        document
+          .getElementById('visitors-views-section')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 120);
+    } else {
+      document
+        .getElementById('visitors-views-section')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
+  const handleOpenSpaceBot = () => {
+    setDrawerOpen(false);
+    window.dispatchEvent(new CustomEvent('multi-studio:open-spacebot'));
+  };
+
+  const handleProfileOrLoginClick = () => {
+    if (showProfileBadge) {
+      setAccountOpen((v) => !v);
+    } else {
+      openAuthModal();
+    }
+  };
+
+  const isStudioTabActive =
+    activePage === 'create-hub' ||
+    activePage === 'website' ||
+    activePage === 'app' ||
+    activePage === 'presentation' ||
+    activePage === 'game';
+
   return (
     <>
-      <header className="sticky top-0 left-0 right-0 z-50 bg-white/92 dark:bg-[#090A0F]/88 backdrop-blur-xl border-b border-slate-200 dark:border-indigo-400/18">
-        {/* Top Bar: Brand + Google Auth / Account + Controls */}
+      <header className="sticky top-0 left-0 right-0 z-50 bg-white/92 dark:bg-[#090A0F]/88 backdrop-blur-xl border-b border-slate-200 dark:border-indigo-400/20 shadow-[0_8px_30px_rgba(0,0,0,0.06)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.45)]">
+        {/* Top Row: MULTI STUDIO Brand Title + Account / Theme Controls + Menu Drawer Toggle */}
         <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-5">
           <button
             type="button"
@@ -107,7 +161,7 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
               size={30}
               className="drop-shadow-[0_0_12px_rgba(16,185,129,0.45)] transition-transform duration-200 group-hover:scale-105"
             />
-            <span className="font-display text-[15px] sm:text-[17px] font-bold tracking-[0.04em] text-slate-900 dark:text-slate-50 whitespace-nowrap">
+            <span className="font-display text-[15px] sm:text-[18px] font-bold tracking-[0.04em] text-slate-900 dark:text-slate-50 whitespace-nowrap">
               MULTI STUDIO
             </span>
             <span
@@ -117,54 +171,6 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
               M
             </span>
           </button>
-
-          <nav
-            aria-label="Primary navigation"
-            className="hidden xl:flex items-center gap-4 text-[13px] font-medium text-slate-600 dark:text-slate-300"
-          >
-            {NAV_ITEMS.map((item) => {
-              const isActive = item.matchPages
-                ? item.matchPages.includes(activePage)
-                : activePage === item.page;
-              if (item.page === 'draw-to-game') {
-                return (
-                  <button
-                    key={item.page}
-                    type="button"
-                    onClick={() => handlePick(item.page)}
-                    className={`relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg whitespace-nowrap shrink-0 border transition-all duration-150 cursor-pointer ${
-                      isActive
-                        ? 'bg-indigo-500/25 border-cyan-400/65 text-white font-semibold shadow-[0_0_18px_rgba(99,102,241,0.35)]'
-                        : 'bg-indigo-500/12 border-indigo-400/35 text-indigo-700 dark:text-cyan-200 hover:bg-indigo-500/22 hover:border-cyan-400/55 shadow-[0_0_14px_rgba(99,102,241,0.16)]'
-                    }`}
-                  >
-                    <ScanLine size={13} className="text-indigo-500 dark:text-cyan-300 shrink-0" />
-                    <span>{item.shortLabel || item.label}</span>
-                    <span className="px-1 py-[1px] rounded text-[9px] font-extrabold tracking-wider uppercase bg-gradient-to-r from-indigo-500 to-cyan-400 text-[#050811]">
-                      NEW
-                    </span>
-                  </button>
-                );
-              }
-              return (
-                <button
-                  key={item.page}
-                  type="button"
-                  onClick={() => handlePick(item.page)}
-                  className={`relative py-1.5 whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
-                    isActive
-                      ? 'text-emerald-700 dark:text-emerald-300 font-semibold'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  {item.shortLabel || item.label}
-                  {isActive && (
-                    <span className="absolute left-0 right-0 -bottom-0.5 h-[2px] bg-[linear-gradient(135deg,#10b981,#eab308)] rounded-full" />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <AccentGemSwitcher />
@@ -192,7 +198,7 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
                   <path fill="#FBBC05" d="M5.28 14.24A7.18 7.18 0 0 1 4.9 12c0-.78.14-1.54.38-2.24V6.62H1.29A11.995 11.995 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.99-3.14Z" />
                   <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.69 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
                 </svg>
-                <span className="hidden xs:inline sm:inline">Sign In</span>
+                <span className="hidden sm:inline">Sign In</span>
               </button>
             )}
 
@@ -268,43 +274,197 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
               Get Started
             </button>
 
-            {/* Desktop Menu Button */}
             <button
               type="button"
               onClick={() => setDrawerOpen((v) => !v)}
-              className="hidden xl:inline-flex items-center justify-center w-10 h-10 rounded-lg border border-slate-300 dark:border-slate-400/25 bg-white/90 dark:bg-slate-900/80 text-slate-800 dark:text-slate-100 hover:text-cyan-600 dark:hover:text-cyan-300 hover:border-cyan-500/40 transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 h-9 sm:h-10 rounded-lg border border-slate-300 dark:border-slate-400/25 bg-white/90 dark:bg-slate-900/80 text-slate-800 dark:text-slate-100 hover:text-cyan-600 dark:hover:text-cyan-300 hover:border-cyan-500/40 transition-colors cursor-pointer shrink-0"
               aria-label={drawerOpen ? 'Close menu' : 'Open menu'}
               title={drawerOpen ? 'Close menu' : 'Menu'}
               aria-expanded={drawerOpen}
             >
-              {drawerOpen ? <X size={20} /> : <Menu size={20} />}
+              {drawerOpen ? <X size={18} /> : <Menu size={18} />}
+              <span className="hidden md:inline text-[12.5px] font-semibold">Menu</span>
             </button>
           </div>
         </div>
 
-        {/* Mobile/Tablet Secondary Row: Main Menu clearly positioned BELOW "Continue with Google" / Sign-In header */}
-        <div className="xl:hidden border-t border-slate-200/80 dark:border-indigo-400/14 bg-white/96 dark:bg-[#090A0F]/94">
-          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-11 flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setDrawerOpen((v) => !v)}
-              aria-label={drawerOpen ? 'Close menu' : 'Open menu'}
-              aria-expanded={drawerOpen}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-emerald-400/30 bg-slate-50 dark:bg-slate-900/90 text-[13px] font-semibold text-slate-800 dark:text-slate-100 hover:border-emerald-500/60 transition-colors cursor-pointer"
-            >
-              {drawerOpen ? <X size={17} /> : <Menu size={17} />}
-              <span>Menu</span>
-            </button>
+        {/* Prominent Horizontal Glassmorphism Navigation Bar DIRECTLY BELOW "MULTI STUDIO" */}
+        <nav
+          aria-label="Primary navigation"
+          className="relative border-t border-slate-200/80 dark:border-indigo-400/18 bg-white/72 dark:bg-[#0c1224]/78 backdrop-blur-2xl"
+        >
+          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto flex-nowrap md:flex-wrap md:justify-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {/* Home */}
+              <button
+                type="button"
+                onClick={() => handlePick('home')}
+                aria-current={activePage === 'home' ? 'page' : undefined}
+                className={`relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-semibold whitespace-nowrap shrink-0 border transition-all duration-150 cursor-pointer ${
+                  activePage === 'home'
+                    ? 'bg-gradient-to-r from-emerald-500/18 to-cyan-500/18 border-emerald-400/60 text-emerald-800 dark:text-white shadow-[0_0_20px_rgba(16,185,129,0.28)]'
+                    : 'bg-white/40 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/[0.07] text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-white/[0.09] hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Home size={14} className={activePage === 'home' ? 'text-emerald-600 dark:text-emerald-300' : 'opacity-75'} />
+                <span>Home</span>
+                {activePage === 'home' && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-3 right-3 -bottom-[1px] h-[2px] rounded-full bg-gradient-to-r from-emerald-400 via-cyan-300 to-teal-300 shadow-[0_0_10px_rgba(52,211,153,0.85)]"
+                  />
+                )}
+              </button>
 
-            <button
-              type="button"
-              onClick={() => handlePick('create-hub')}
-              className="sm:hidden inline-flex items-center justify-center px-3.5 py-1.5 text-[12.5px] font-semibold text-[#04110b] rounded-lg bg-[linear-gradient(135deg,#10b981,#eab308)] hover:brightness-105 transition-all whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Get Started
-            </button>
+              {/* Studio */}
+              <button
+                type="button"
+                onClick={() => handlePick('create-hub')}
+                aria-current={isStudioTabActive ? 'page' : undefined}
+                className={`relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-semibold whitespace-nowrap shrink-0 border transition-all duration-150 cursor-pointer ${
+                  isStudioTabActive
+                    ? 'bg-gradient-to-r from-emerald-500/18 to-amber-500/18 border-emerald-400/60 text-emerald-800 dark:text-white shadow-[0_0_20px_rgba(16,185,129,0.25)]'
+                    : 'bg-white/40 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/[0.07] text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-white/[0.09] hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Layers size={14} className={isStudioTabActive ? 'text-amber-500 dark:text-amber-300' : 'opacity-75'} />
+                <span>Studio</span>
+                {isStudioTabActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-3 right-3 -bottom-[1px] h-[2px] rounded-full bg-gradient-to-r from-emerald-400 to-amber-300 shadow-[0_0_10px_rgba(234,179,8,0.75)]"
+                  />
+                )}
+              </button>
+
+              {/* Draw to Game (Featured) */}
+              <button
+                type="button"
+                onClick={() => handlePick('draw-to-game')}
+                aria-current={activePage === 'draw-to-game' ? 'page' : undefined}
+                className={`relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-semibold whitespace-nowrap shrink-0 border transition-all duration-150 cursor-pointer ${
+                  activePage === 'draw-to-game'
+                    ? 'bg-gradient-to-r from-indigo-500/30 to-cyan-500/25 border-cyan-400/75 text-indigo-900 dark:text-white shadow-[0_0_22px_rgba(34,211,238,0.38)]'
+                    : 'bg-indigo-500/10 dark:bg-indigo-500/14 border-indigo-400/35 text-indigo-700 dark:text-cyan-100 hover:bg-indigo-500/20 hover:border-cyan-400/60 shadow-[0_0_14px_rgba(99,102,241,0.16)]'
+                }`}
+              >
+                <ScanLine size={14} className="text-indigo-500 dark:text-cyan-300 shrink-0" />
+                <span>Draw to Game</span>
+                <span className="px-1.5 py-[1px] rounded text-[9px] font-extrabold tracking-wider uppercase bg-gradient-to-r from-indigo-500 to-cyan-400 text-[#050811]">
+                  NEW
+                </span>
+                {activePage === 'draw-to-game' && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-3 right-3 -bottom-[1px] h-[2px] rounded-full bg-gradient-to-r from-indigo-400 to-cyan-300 shadow-[0_0_10px_rgba(34,211,238,0.85)]"
+                  />
+                )}
+              </button>
+
+              {/* Space Bot */}
+              <button
+                type="button"
+                onClick={handleOpenSpaceBot}
+                className="relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-semibold whitespace-nowrap shrink-0 border bg-white/40 dark:bg-sky-500/[0.08] border-sky-300/50 dark:border-sky-400/28 text-sky-700 dark:text-sky-200 hover:bg-sky-50 dark:hover:bg-sky-500/20 hover:border-cyan-400/60 transition-all duration-150 cursor-pointer"
+              >
+                <Bot size={14} className="text-sky-500 dark:text-cyan-300 shrink-0" />
+                <span>Space Bot</span>
+              </button>
+
+              {/* Visitors & Views */}
+              <button
+                type="button"
+                onClick={handleJumpToVisitorsViews}
+                className="relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-semibold whitespace-nowrap shrink-0 border bg-white/40 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/[0.07] text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-white/[0.09] hover:text-slate-900 dark:hover:text-white transition-all duration-150 cursor-pointer"
+              >
+                <Eye size={14} className="text-cyan-600 dark:text-cyan-300 shrink-0" />
+                <span>Visitors &amp; Views</span>
+              </button>
+
+              {/* Play Game */}
+              <button
+                type="button"
+                onClick={() => handlePick('play-game')}
+                aria-current={activePage === 'play-game' ? 'page' : undefined}
+                className={`relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-semibold whitespace-nowrap shrink-0 border transition-all duration-150 cursor-pointer ${
+                  activePage === 'play-game'
+                    ? 'bg-gradient-to-r from-violet-500/25 to-cyan-500/20 border-violet-400/70 text-violet-900 dark:text-white shadow-[0_0_20px_rgba(139,92,246,0.3)]'
+                    : 'bg-white/40 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/[0.07] text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-white/[0.09] hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Gamepad2 size={14} className={activePage === 'play-game' ? 'text-violet-500 dark:text-violet-300' : 'opacity-75'} />
+                <span>Play Game</span>
+                {activePage === 'play-game' && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-3 right-3 -bottom-[1px] h-[2px] rounded-full bg-gradient-to-r from-violet-400 to-cyan-300 shadow-[0_0_10px_rgba(139,92,246,0.8)]"
+                  />
+                )}
+              </button>
+
+              {/* About */}
+              <button
+                type="button"
+                onClick={() => handlePick('about')}
+                aria-current={activePage === 'about' ? 'page' : undefined}
+                className={`relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-semibold whitespace-nowrap shrink-0 border transition-all duration-150 cursor-pointer ${
+                  activePage === 'about'
+                    ? 'bg-gradient-to-r from-emerald-500/18 to-cyan-500/18 border-cyan-400/60 text-cyan-900 dark:text-white shadow-[0_0_18px_rgba(34,211,238,0.24)]'
+                    : 'bg-white/40 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/[0.07] text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-white/[0.09] hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Info size={14} className={activePage === 'about' ? 'text-cyan-500 dark:text-cyan-300' : 'opacity-75'} />
+                <span>About</span>
+                {activePage === 'about' && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-3 right-3 -bottom-[1px] h-[2px] rounded-full bg-gradient-to-r from-cyan-400 to-emerald-300 shadow-[0_0_10px_rgba(34,211,238,0.75)]"
+                  />
+                )}
+              </button>
+
+              {/* Contact */}
+              <button
+                type="button"
+                onClick={() => handlePick('contact')}
+                aria-current={activePage === 'contact' ? 'page' : undefined}
+                className={`relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-semibold whitespace-nowrap shrink-0 border transition-all duration-150 cursor-pointer ${
+                  activePage === 'contact'
+                    ? 'bg-gradient-to-r from-emerald-500/18 to-cyan-500/18 border-cyan-400/60 text-cyan-900 dark:text-white shadow-[0_0_18px_rgba(34,211,238,0.24)]'
+                    : 'bg-white/40 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/[0.07] text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-white/[0.09] hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Mail size={14} className={activePage === 'contact' ? 'text-cyan-500 dark:text-cyan-300' : 'opacity-75'} />
+                <span>Contact</span>
+                {activePage === 'contact' && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-3 right-3 -bottom-[1px] h-[2px] rounded-full bg-gradient-to-r from-cyan-400 to-emerald-300 shadow-[0_0_10px_rgba(34,211,238,0.75)]"
+                  />
+                )}
+              </button>
+
+              {/* Profile / Login */}
+              <button
+                type="button"
+                data-account-trigger="true"
+                onClick={handleProfileOrLoginClick}
+                className={`relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-semibold whitespace-nowrap shrink-0 border transition-all duration-150 cursor-pointer ${
+                  showProfileBadge
+                    ? 'bg-emerald-500/12 border-emerald-400/45 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-500/20'
+                    : 'bg-white/40 dark:bg-white/[0.03] border-emerald-400/40 text-emerald-700 dark:text-emerald-200 hover:bg-emerald-500/14'
+                }`}
+              >
+                {showProfileBadge ? (
+                  <UserCheck size={14} className="text-emerald-600 dark:text-emerald-300 shrink-0" />
+                ) : (
+                  <LogIn size={14} className="text-emerald-600 dark:text-emerald-300 shrink-0" />
+                )}
+                <span>{showProfileBadge ? displayName : 'Login'}</span>
+              </button>
+            </div>
           </div>
-        </div>
+        </nav>
       </header>
 
       {/* Slide-Over Drawer: Continue with Google / Account Section AT TOP, Main Menu DIRECTLY BELOW */}
