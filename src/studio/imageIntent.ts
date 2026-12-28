@@ -7,11 +7,11 @@ export function isImageGenerationPrompt(raw: string): boolean {
   if (text.length < 4) return false;
 
   const explicitImageCommand =
-    /\b(draw|sketch|paint|illustrate)\b/i.test(text) ||
-    /\b(generate|create|make|design|render|produce|show)\s+(an?\s+|me\s+an?\s+|some\s+)?(3d\s+|2d\s+|hd\s+|4k\s+|8k\s+|realistic\s+|ultra\s+|futuristic\s+|neon\s+|cyber(?:punk)?\s+|anime\s+|fantasy\s+|cinematic\s+|cool\s+|cute\s+|epic\s+|dark\s+|glowing\s+|minimal(?:ist)?\s+)*(image|picture|pic|photo|art|artwork|illustration|render|portrait|character|logo|icon|poster|wallpaper|avatar|scene|visual|drawing|painting|sketch|dragon|car|warrior|city|robot|controller|spaceship)\b/i.test(
+    /\b(draw|sketch|paint|illustrate|photograph)\b/i.test(text) ||
+    /\b(generate|create|make|design|render|produce|show|capture)\s+(an?\s+|me\s+an?\s+|some\s+)?(3d\s+|2d\s+|hd\s+|4k\s+|8k\s+|ultra[\s-]?realistic\s+|photorealistic\s+|realistic\s+|hyper[\s-]?detailed\s+|macro\s+|nasa\s+|telescope\s+|ultra\s+|futuristic\s+|neon\s+|cyber(?:punk)?\s+|anime\s+|fantasy\s+|cinematic\s+|cool\s+|cute\s+|epic\s+|dark\s+|glowing\s+|minimal(?:ist)?\s+)*(image|picture|pic|photo|photograph|shot|art|artwork|illustration|render|portrait|character|logo|icon|poster|wallpaper|avatar|scene|visual|drawing|painting|sketch|dragon|car|warrior|city|robot|controller|spaceship|galaxy|nebula|planet|tiger|lion|mountain|sunset)\b/i.test(
       text
     ) ||
-    /\b(3d\s+visual|3d\s+render|3d\s+art|3d\s+image|ai\s+image|image\s+of|picture\s+of|photo\s+of)\b/i.test(
+    /\b(3d\s+visual|3d\s+render|3d\s+art|3d\s+image|ai\s+image|image\s+of|picture\s+of|photo\s+of|photograph\s+of|macro\s+shot\s+of|telescope\s+photo\s+of|ultra[\s-]?realistic\s+photo|photorealistic\s+photo|cinematic\s+8k\s+photo)\b/i.test(
       text
     ) ||
     /\b(image|picture|photo|logo|3d\s*render|3d\s*art|tasveer|drawing)\s+(banao|bana\s*do|dikhao|generate|create)\b/i.test(

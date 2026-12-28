@@ -23,8 +23,17 @@ import {
   Star,
   Trash2,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { isImageGenerationPrompt } from '../../studio/imageIntent';
+import {
+  ASPECT_RATIOS,
+  AspectRatioOption,
+  REALISM_PRESETS,
+  RealismPresetId,
+  resolveRealismPreset,
+} from '../../studio/imagePresets';
 import { buildSpaceBotFallbackReply } from '../../studio/spaceBotFallback';
 import { SpaceBotMarkdown } from './SpaceBotMarkdown';
 import { HoloEarthGlobe, SpaceBotAvatar, SpaceBotRobot } from './SpaceBotMascot';
@@ -40,6 +49,9 @@ interface ChatMessage {
   imageDataUrl?: string;
   generatedImageUrl?: string;
   imagePrompt?: string;
+  imageStyleLabel?: string;
+  imageStylePreset?: RealismPresetId;
+  imageAspectRatio?: AspectRatioOption;
   animateOnMount?: boolean;
 }
 
@@ -76,8 +88,9 @@ const CAPABILITY_CARDS = [
   },
   {
     id: 'image',
-    label: 'Generate Images',
-    prompt: 'Draw a 3D futuristic cyber dragon flying above a glowing neon city.',
+    label: 'Generate Photos',
+    prompt:
+      'Generate a photorealistic photo of a majestic Bengal tiger walking through sunlit misty jungle ferns.',
     icon: ImageIcon,
     accent: 'text-violet-300',
   },
@@ -177,7 +190,17 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
 
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
   const [loadingLabel, setLoadingLabel] = useState('Crafting full-width answer...');
+  const [stylePreset, setStylePreset] = useState<RealismPresetId>('ultra-photo');
+  const [aspectRatio, setAspectRatio] = useState<AspectRatioOption>('16:9');
+  const [lightboxImage, setLightboxImage] = useState<{
+    url: string;
+    prompt: string;
+    styleLabel?: string;
+    aspectRatio?: string;
+  } | null>(null);
+  const [lightboxZoomed, setLightboxZoomed] = useState(false);
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
 
@@ -234,13 +257,20 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
   }, []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open && !lightboxImage) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        if (lightboxImage) {
+          setLightboxImage(null);
+          setLightboxZoomed(false);
+        } else {
+          setOpen(false);
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [open, lightboxImage]);
 
   const triggerAuroraSweep = () => {
     if (sweepTimerRef.current) window.clearTimeout(sweepTimerRef.current);
@@ -343,14 +373,28 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
     }, delayMs);
   };
 
-  const generateImageReply = async (imagePrompt: string, threadId: string) => {
-    setLoadingLabel('Drawing your 3D visual...');
+  const generateImageReply = async (
+    imagePrompt: string,
+    threadId: string,
+    presetOverride?: RealismPresetId,
+    ratioOverride?: AspectRatioOption
+  ) => {
+    const activePresetId = presetOverride ?? stylePreset;
+    const activeRatio = ratioOverride ?? aspectRatio;
+    const activePreset = resolveRealismPreset(activePresetId);
+
+    setIsGeneratingImage(true);
+    setLoadingLabel('Generating Photorealistic Image...');
     setLoading(true);
     try {
       const res = await fetch('/api/spacebot/image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: imagePrompt }),
+        body: JSON.stringify({
+          prompt: imagePrompt,
+          stylePreset: activePresetId,
+          aspectRatio: activeRatio,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.imageDataUrl) {
@@ -360,17 +404,22 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
         );
       }
 
+      setIsGeneratingImage(false);
       revealWithSweep(threadId, {
         id: `img_${Date.now()}`,
         role: 'assistant',
         text: data.caption
           ? String(data.caption)
-          : `Generated 3D visual for **"${imagePrompt}"**`,
+          : `Photorealistic **${activePreset.label}** render (${activeRatio}) for **"${imagePrompt}"**`,
         generatedImageUrl: String(data.imageDataUrl),
         imagePrompt,
+        imageStyleLabel: String(data.styleLabel || activePreset.label),
+        imageStylePreset: activePresetId,
+        imageAspectRatio: activeRatio,
         animateOnMount: true,
       });
     } catch (err) {
+      setIsGeneratingImage(false);
       const msg =
         err instanceof Error
           ? err.message
@@ -380,6 +429,8 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
         role: 'assistant',
         text: `### Image Generation Notice\n\n${msg}\n\n> **Tip:** Set a billing-enabled Gemini key inside **Settings > Secrets**, then tap **Regenerate**.`,
         imagePrompt,
+        imageStylePreset: activePresetId,
+        imageAspectRatio: activeRatio,
         animateOnMount: true,
       });
     }
@@ -769,44 +820,104 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
                           className="h-[2px] w-full bg-gradient-to-r from-cyan-400 via-violet-400 to-amber-300"
                         />
                         <div className="px-5 sm:px-8 py-3 flex items-center justify-between gap-3 border-b border-sky-400/20">
-                          <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
                             <SpaceBotAvatar size={32} />
-                            <span className="font-display text-[12px] font-bold uppercase tracking-[0.1em] text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-sky-200 to-fuchsia-300">
+                            <span className="font-display text-[12px] font-bold uppercase tracking-[0.1em] text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-sky-200 to-fuchsia-300 truncate">
                               {m.generatedImageUrl
-                                ? 'SPACE BOT · 3D AI Visual'
+                                ? `SPACE BOT · ${m.imageStyleLabel || 'Photorealistic HD'}`
                                 : 'SPACE BOT · Full-Width Answer'}
                             </span>
+                            {m.generatedImageUrl && m.imageAspectRatio && (
+                              <span className="hidden sm:inline px-2 py-0.5 rounded-md font-mono text-[10.5px] font-bold bg-white/10 border border-cyan-300/30 text-cyan-200 shrink-0">
+                                {m.imageAspectRatio}
+                              </span>
+                            )}
                           </div>
                           {!m.generatedImageUrl && <CopyReplyButton text={m.text} />}
                         </div>
 
                         <div className="px-5 sm:px-8 py-6 w-full space-y-5 text-[18px]">
                           {m.generatedImageUrl && (
-                            <div className="w-full rounded-xl overflow-hidden border border-cyan-400/45 bg-[#030714] shadow-[0_0_32px_rgba(34,211,238,0.22)]">
-                              <img
-                                src={m.generatedImageUrl}
-                                alt={m.imagePrompt || 'AI generated visual'}
-                                className="w-full h-auto max-h-[540px] object-contain block bg-[#030714]"
-                              />
-                              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-sky-400/25 bg-[#061130]/95">
+                            <div className="group/frame w-full rounded-2xl overflow-hidden border border-cyan-300/45 bg-[#040814]/90 backdrop-blur-xl shadow-[0_18px_56px_rgba(0,0,0,0.65),0_0_38px_rgba(34,211,238,0.2)]">
+                              <div className="relative bg-[#030712] flex items-center justify-center overflow-hidden">
+                                <img
+                                  src={m.generatedImageUrl}
+                                  alt={m.imagePrompt || 'Photorealistic AI generated image'}
+                                  onClick={() => {
+                                    setLightboxZoomed(false);
+                                    setLightboxImage({
+                                      url: m.generatedImageUrl!,
+                                      prompt: m.imagePrompt || 'space-bot-hd-photo',
+                                      styleLabel: m.imageStyleLabel,
+                                      aspectRatio: m.imageAspectRatio,
+                                    });
+                                  }}
+                                  className="w-full h-auto max-h-[600px] object-contain block cursor-zoom-in transition-transform duration-300 group-hover/frame:scale-[1.01]"
+                                />
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    downloadGeneratedImage(
-                                      m.generatedImageUrl!,
-                                      m.imagePrompt || 'space-bot-render'
-                                    )
-                                  }
-                                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-bold text-[#04110b] bg-[linear-gradient(135deg,#10b981,#eab308)] hover:brightness-110 cursor-pointer"
+                                  onClick={() => {
+                                    setLightboxZoomed(false);
+                                    setLightboxImage({
+                                      url: m.generatedImageUrl!,
+                                      prompt: m.imagePrompt || 'space-bot-hd-photo',
+                                      styleLabel: m.imageStyleLabel,
+                                      aspectRatio: m.imageAspectRatio,
+                                    });
+                                  }}
+                                  aria-label="Inspect full-resolution image"
+                                  title="Zoom / Fullscreen Preview"
+                                  className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#050a18]/80 backdrop-blur-md border border-cyan-300/40 text-[12px] font-semibold text-cyan-100 hover:bg-cyan-500/25 cursor-pointer shadow-lg"
                                 >
-                                  <Download size={14} />
-                                  <span>Download Image</span>
+                                  <ZoomIn size={14} />
+                                  <span className="hidden sm:inline">Fullscreen</span>
                                 </button>
+                              </div>
+
+                              <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3.5 border-t border-cyan-400/22 bg-[#061130]/92 backdrop-blur-md">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      downloadGeneratedImage(
+                                        m.generatedImageUrl!,
+                                        m.imagePrompt || 'space-bot-hd-photo'
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-bold text-[#04110b] bg-[linear-gradient(135deg,#10b981,#eab308)] hover:brightness-110 shadow-[0_6px_22px_rgba(16,185,129,0.28)] cursor-pointer"
+                                  >
+                                    <Download size={14} />
+                                    <span>Download HD Image</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setLightboxZoomed(false);
+                                      setLightboxImage({
+                                        url: m.generatedImageUrl!,
+                                        prompt: m.imagePrompt || 'space-bot-hd-photo',
+                                        styleLabel: m.imageStyleLabel,
+                                        aspectRatio: m.imageAspectRatio,
+                                      });
+                                    }}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[13px] font-semibold border border-white/20 bg-white/8 text-slate-100 hover:bg-white/16 cursor-pointer"
+                                  >
+                                    <Maximize2 size={13} />
+                                    <span>Zoom</span>
+                                  </button>
+                                </div>
                                 {m.imagePrompt && (
                                   <button
                                     type="button"
                                     disabled={loading}
-                                    onClick={() => void generateImageReply(m.imagePrompt!, activeThread.id)}
+                                    onClick={() =>
+                                      void generateImageReply(
+                                        m.imagePrompt!,
+                                        activeThread.id,
+                                        stylePreset,
+                                        aspectRatio
+                                      )
+                                    }
                                     className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold border border-cyan-400/45 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-45 cursor-pointer"
                                   >
                                     <RefreshCw size={14} />
@@ -830,18 +941,57 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
                   )}
 
                   {loading && (
-                    <div
-                      className="w-full px-6 py-5 rounded-2xl bg-[#061334]/82 backdrop-blur-xl border border-cyan-400/35 shadow-[0_12px_32px_rgba(0,0,0,0.4)] flex items-center gap-4"
-                      aria-live="polite"
-                    >
-                      <SpaceBotAvatar size={36} />
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-cyan-300 animate-ms-typing-dot" style={{ animationDelay: '0ms' }} />
-                        <span className="w-2.5 h-2.5 rounded-full bg-violet-300 animate-ms-typing-dot" style={{ animationDelay: '160ms' }} />
-                        <span className="w-2.5 h-2.5 rounded-full bg-sky-300 animate-ms-typing-dot" style={{ animationDelay: '320ms' }} />
+                    isGeneratingImage ? (
+                      <div
+                        className="w-full rounded-2xl overflow-hidden bg-[#061334]/82 backdrop-blur-xl border border-cyan-400/45 shadow-[0_18px_50px_rgba(0,0,0,0.48),0_0_32px_rgba(34,211,238,0.16)]"
+                        aria-live="polite"
+                      >
+                        <div className="px-5 py-3 border-b border-cyan-400/20 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <SpaceBotAvatar size={32} />
+                            <span className="text-[14.5px] font-bold text-cyan-200">
+                              Generating Photorealistic Image...
+                            </span>
+                          </div>
+                          <span className="font-mono text-[11px] font-bold text-sky-200/90 px-2 py-0.5 rounded-md bg-white/8 border border-cyan-300/25">
+                            {resolveRealismPreset(stylePreset).label} · {aspectRatio}
+                          </span>
+                        </div>
+                        <div
+                          className={`relative w-full overflow-hidden bg-slate-950/90 flex items-center justify-center ${
+                            aspectRatio === '9:16'
+                              ? 'max-w-xs mx-auto aspect-[9/16]'
+                              : aspectRatio === '1:1'
+                              ? 'max-w-md mx-auto aspect-square'
+                              : 'aspect-video max-h-[420px]'
+                          }`}
+                        >
+                          <div
+                            aria-hidden="true"
+                            className="absolute inset-0 bg-[linear-gradient(110deg,rgba(15,23,42,0.9)_18%,rgba(56,189,248,0.22)_44%,rgba(129,140,248,0.28)_52%,rgba(15,23,42,0.9)_78%)] bg-[length:220%_100%] animate-ms-shimmer"
+                          />
+                          <div className="relative z-10 flex flex-col items-center gap-2.5 text-center px-4">
+                            <Camera size={28} className="text-cyan-300 animate-pulse" />
+                            <span className="text-[13px] font-medium text-sky-100/90">
+                              Applying optical lighting, sharp textures &amp; high-definition detail…
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                      <span className="text-[16px] text-sky-100 font-medium">{loadingLabel}</span>
-                    </div>
+                    ) : (
+                      <div
+                        className="w-full px-6 py-5 rounded-2xl bg-[#061334]/82 backdrop-blur-xl border border-cyan-400/35 shadow-[0_12px_32px_rgba(0,0,0,0.4)] flex items-center gap-4"
+                        aria-live="polite"
+                      >
+                        <SpaceBotAvatar size={36} />
+                        <div className="flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full bg-cyan-300 animate-ms-typing-dot" style={{ animationDelay: '0ms' }} />
+                          <span className="w-2.5 h-2.5 rounded-full bg-violet-300 animate-ms-typing-dot" style={{ animationDelay: '160ms' }} />
+                          <span className="w-2.5 h-2.5 rounded-full bg-sky-300 animate-ms-typing-dot" style={{ animationDelay: '320ms' }} />
+                        </div>
+                        <span className="text-[16px] text-sky-100 font-medium">{loadingLabel}</span>
+                      </div>
+                    )
                   )}
 
                   <div ref={listEndRef} />
@@ -932,8 +1082,128 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
                     <Send size={18} />
                   </button>
                 </div>
+
+                {/* Photorealistic Style Preset Chips & Aspect Ratio Controls BELOW Prompt Box */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Image realism presets">
+                    {REALISM_PRESETS.map((preset) => {
+                      const active = stylePreset === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => setStylePreset(preset.id)}
+                          title={preset.shortDesc}
+                          className={`px-3 py-1.5 rounded-full text-[11.5px] sm:text-[12px] font-semibold border transition-all cursor-pointer whitespace-nowrap ${
+                            active
+                              ? 'bg-gradient-to-r from-cyan-500/30 to-indigo-500/30 border-cyan-300/80 text-white shadow-[0_0_16px_rgba(34,211,238,0.28)]'
+                              : 'bg-[#071535]/75 border-sky-400/25 text-sky-200/85 hover:text-white hover:border-cyan-300/50 hover:bg-sky-500/15'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center gap-1" role="group" aria-label="Image aspect ratio">
+                    {ASPECT_RATIOS.map((ratio) => {
+                      const active = aspectRatio === ratio.value;
+                      return (
+                        <button
+                          key={ratio.value}
+                          type="button"
+                          onClick={() => setAspectRatio(ratio.value)}
+                          className={`px-2.5 py-1 rounded-lg font-mono text-[11px] font-bold border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-cyan-400/25 border-cyan-300/80 text-cyan-100'
+                              : 'bg-[#071535]/70 border-sky-400/20 text-sky-300/75 hover:text-white hover:border-sky-300/45'
+                          }`}
+                        >
+                          {ratio.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Fullscreen Zoom Lightbox Preview for Generated Photorealistic Images */}
+      {lightboxImage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Full-resolution image preview"
+          onClick={() => {
+            setLightboxImage(null);
+            setLightboxZoomed(false);
+          }}
+          className="fixed inset-0 z-[120] bg-[#02040b]/92 backdrop-blur-lg flex flex-col animate-ms-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-cyan-400/20 bg-[#050b1c]/90"
+          >
+            <div className="min-w-0">
+              <div className="font-display text-[14px] font-bold text-white truncate">
+                {lightboxImage.styleLabel || 'Photorealistic HD Preview'}
+                {lightboxImage.aspectRatio ? ` · ${lightboxImage.aspectRatio}` : ''}
+              </div>
+              <div className="text-[12px] text-sky-200/75 truncate max-w-xl">
+                {lightboxImage.prompt}
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setLightboxZoomed((z) => !z)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] font-semibold border border-cyan-400/40 bg-cyan-500/15 text-cyan-100 hover:bg-cyan-500/25 cursor-pointer"
+              >
+                {lightboxZoomed ? <ZoomOut size={15} /> : <ZoomIn size={15} />}
+                <span>{lightboxZoomed ? 'Fit' : 'Zoom 2x'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadGeneratedImage(lightboxImage.url, lightboxImage.prompt)
+                }
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12.5px] font-bold text-[#04110b] bg-[linear-gradient(135deg,#10b981,#eab308)] hover:brightness-110 cursor-pointer"
+              >
+                <Download size={14} />
+                <span>Download HD Image</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLightboxImage(null);
+                  setLightboxZoomed(false);
+                }}
+                aria-label="Close fullscreen preview"
+                className="p-2 rounded-xl text-sky-200 hover:text-white hover:bg-white/10 cursor-pointer"
+              >
+                <X size={20} />
+              </button>
+            </div>
+          </div>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex-1 overflow-auto flex items-center justify-center p-4 sm:p-8"
+          >
+            <img
+              src={lightboxImage.url}
+              alt={lightboxImage.prompt}
+              onClick={() => setLightboxZoomed((z) => !z)}
+              className={`rounded-2xl border border-cyan-300/35 shadow-[0_24px_80px_rgba(0,0,0,0.8)] transition-transform duration-300 ${
+                lightboxZoomed
+                  ? 'max-w-none w-[160%] sm:w-[175%] h-auto cursor-zoom-out'
+                  : 'max-w-full max-h-[82vh] w-auto h-auto object-contain cursor-zoom-in'
+              }`}
+            />
           </div>
         </div>
       )}

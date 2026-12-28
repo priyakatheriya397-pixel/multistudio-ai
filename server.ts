@@ -5,6 +5,10 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import { buildSpaceBotFallbackReply } from './src/studio/spaceBotFallback.ts';
+import {
+  enhancePhotorealisticPrompt,
+  resolveAspectRatio,
+} from './src/studio/imagePresets.ts';
 
 dotenv.config();
 
@@ -591,16 +595,20 @@ async function startServer() {
     }
   });
 
-  // SPACE BOT automatic image & 3D render generation endpoint
+  // SPACE BOT photorealistic HD image generation endpoint
   const PRIMARY_IMAGE_MODEL = 'gemini-2.5-flash-image';
   const FALLBACK_IMAGE_MODEL = 'gemini-3.1-flash-lite-image';
 
   app.post('/api/spacebot/image', async (req, res) => {
     try {
-      const { prompt } = req.body as { prompt?: string };
-      const safePrompt = typeof prompt === 'string' ? prompt.trim().slice(0, 800) : '';
+      const { prompt, stylePreset, aspectRatio: rawAspectRatio } = req.body as {
+        prompt?: string;
+        stylePreset?: string;
+        aspectRatio?: string;
+      };
+      const safePrompt = typeof prompt === 'string' ? prompt.trim().slice(0, 900) : '';
       if (safePrompt.length < 3) {
-        return res.status(400).json({ error: 'Please describe the image you want to draw.' });
+        return res.status(400).json({ error: 'Please describe the photo or image you want to generate.' });
       }
 
       const ai = getGeminiClient();
@@ -610,10 +618,11 @@ async function startServer() {
         });
       }
 
-      const styledPrompt = [
+      const aspectRatio = resolveAspectRatio(rawAspectRatio);
+      const { enhancedPrompt, preset, appliedModifiers } = enhancePhotorealisticPrompt(
         safePrompt,
-        'Ultra-high-resolution, crisp cinematic lighting, rich materials and depth, studio-grade composition, zero watermarks, zero distorted text.',
-      ].join('. ');
+        stylePreset
+      );
 
       let base64 = '';
       let mimeType = 'image/png';
@@ -621,13 +630,16 @@ async function startServer() {
       let usedModel = PRIMARY_IMAGE_MODEL;
       let lastErrMsg = '';
 
-      // 1) Primary: gemini-2.5-flash-image via ai.models.generateContent
+      // 1) Primary: gemini-2.5-flash-image configured for high-fidelity photography & chosen aspect ratio
       try {
         const genRes = await ai.models.generateContent({
           model: PRIMARY_IMAGE_MODEL,
-          contents: styledPrompt,
+          contents: enhancedPrompt,
           config: {
             responseModalities: ['IMAGE', 'TEXT'],
+            imageConfig: {
+              aspectRatio,
+            },
           },
         });
         const parts = genRes.candidates?.[0]?.content?.parts ?? [];
@@ -650,10 +662,10 @@ async function startServer() {
           usedModel = FALLBACK_IMAGE_MODEL;
           const interaction = await ai.interactions.create({
             model: FALLBACK_IMAGE_MODEL,
-            input: styledPrompt,
+            input: enhancedPrompt,
             response_format: {
               type: 'image',
-              aspect_ratio: '16:9',
+              aspect_ratio: aspectRatio,
             },
             store: false,
           });
@@ -695,6 +707,11 @@ async function startServer() {
       return res.json({
         imageDataUrl: `data:${mimeType};base64,${base64}`,
         prompt: safePrompt,
+        enhancedPrompt,
+        stylePreset: preset.id,
+        styleLabel: preset.label,
+        appliedModifiers,
+        aspectRatio,
         model: usedModel,
         caption,
       });
