@@ -5,11 +5,6 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import { buildSpaceBotFallbackReply } from './src/studio/spaceBotFallback.ts';
-import {
-  buildPollinationsImageUrl,
-  enhancePhotorealisticPrompt,
-  resolveAspectRatio,
-} from './src/studio/imagePresets.ts';
 
 dotenv.config();
 
@@ -528,8 +523,7 @@ async function startServer() {
         '  • Start with a crisp `##` heading or punchy 1-line summary.',
         '  • Highlight important terms in **bold**.',
         '  • Organize steps, ideas, or features with clean bullet points (`- `).',
-        '- When sharing prompts, HTML, JS, CSS, or snippets for coding questions, wrap them inside proper fenced code blocks.',
-        '- CRITICAL: If the creator asks you to generate, draw, paint, or create an image/photo/picture, NEVER output raw SVG markup, HTML/Canvas drawings, JSON, or base64 strings. Reply in one short sentence saying the photorealistic image generator handles visuals directly.',
+        '- When sharing prompts, HTML, JS, CSS, or snippets, wrap them inside proper fenced code blocks.',
         '- End helpful answers with a brief blockquote takeaway (`> **Key Takeaway:** ...`).',
         '- Keep tone inspiring, sharp, and effortless to scan—cleaner and richer than a plain wall of text.',
         '- Match the user language naturally (English, Hindi, or Hinglish) when they ask in that language.',
@@ -597,136 +591,65 @@ async function startServer() {
     }
   });
 
-  // SPACE BOT direct photorealistic image generation endpoint (Gemini + zero-key Pollinations AI fallback)
-  const PRIMARY_IMAGE_MODEL = 'gemini-2.5-flash-image';
-  const FALLBACK_IMAGE_MODEL = 'gemini-3.1-flash-lite-image';
+  // Original SPACE BOT image generation endpoint (Gemini image models only)
+  const IMAGE_MODEL = 'gemini-2.5-flash-image';
 
   app.post('/api/spacebot/image', async (req, res) => {
-    const { prompt, stylePreset, aspectRatio: rawAspectRatio, seed } = req.body as {
-      prompt?: string;
-      stylePreset?: string;
-      aspectRatio?: string;
-      seed?: number;
-    };
-    const safePrompt = typeof prompt === 'string' ? prompt.trim().slice(0, 900) : '';
-    if (safePrompt.length < 2) {
-      return res.status(400).json({ error: 'Please describe the image you want to create.' });
-    }
-
-    const aspectRatio = resolveAspectRatio(rawAspectRatio);
-    const { enhancedPrompt, preset, appliedModifiers } = enhancePhotorealisticPrompt(
-      safePrompt,
-      stylePreset
-    );
-
-    const buildInstantFallback = (reason?: string) => {
-      if (reason) {
-        console.warn('[MULTI STUDIO] Using direct Pollinations photorealistic image fallback:', reason);
-      }
-      const fallbackUrl = buildPollinationsImageUrl(safePrompt, preset.id, aspectRatio, seed);
-      return res.json({
-        imageDataUrl: fallbackUrl,
-        prompt: safePrompt,
-        enhancedPrompt,
-        stylePreset: preset.id,
-        styleLabel: preset.label,
-        appliedModifiers,
-        aspectRatio,
-        model: 'pollinations-photoreal',
-        caption: '',
-      });
-    };
-
     try {
+      const { prompt } = req.body as { prompt?: string };
+      const safePrompt = typeof prompt === 'string' ? prompt.trim().slice(0, 800) : '';
+      if (safePrompt.length < 2) {
+        return res.status(400).json({ error: 'Please describe the image you want to create.' });
+      }
       const ai = getGeminiClient();
       if (!ai) {
-        return buildInstantFallback('No GEMINI_API_KEY configured');
-      }
-
-      let base64 = '';
-      let mimeType = 'image/png';
-      let usedModel = PRIMARY_IMAGE_MODEL;
-      let lastErrMsg = '';
-
-      // 1) Primary: gemini-2.5-flash-image with STRICT image-only modality
-      try {
-        const genRes = await ai.models.generateContent({
-          model: PRIMARY_IMAGE_MODEL,
-          contents: enhancedPrompt,
-          config: {
-            responseModalities: ['IMAGE'],
-            imageConfig: {
-              aspectRatio,
-            },
-          },
+        return res.status(503).json({
+          error: 'Image generation is not configured yet. Please add GEMINI_API_KEY on the server.',
         });
-        const parts = genRes.candidates?.[0]?.content?.parts ?? [];
-        for (const part of parts) {
-          if (part.inlineData?.data && !base64) {
-            base64 = part.inlineData.data;
-            mimeType = part.inlineData.mimeType || 'image/png';
-          }
-        }
-      } catch (err1) {
-        lastErrMsg = err1 instanceof Error ? err1.message : String(err1);
-        console.warn(`[MULTI STUDIO] ${PRIMARY_IMAGE_MODEL} error, trying fallback:`, lastErrMsg);
       }
 
-      // 2) Secondary: gemini-3.1-flash-lite-image via ai.interactions.create
+      const interaction = await ai.interactions.create({
+        model: IMAGE_MODEL,
+        input: safePrompt,
+        response_format: { type: 'image' },
+        store: false,
+      });
+
+      const outputImg = interaction.output_image;
+      let base64 = outputImg?.data ?? '';
+      let mimeType = outputImg?.mime_type || 'image/png';
+
       if (!base64) {
-        try {
-          usedModel = FALLBACK_IMAGE_MODEL;
-          const interaction = await ai.interactions.create({
-            model: FALLBACK_IMAGE_MODEL,
-            input: enhancedPrompt,
-            response_format: {
-              type: 'image',
-              aspect_ratio: aspectRatio,
-            },
-            store: false,
-          });
-
-          const outputImg = interaction.output_image;
-          base64 = outputImg?.data ?? '';
-          mimeType = outputImg?.mime_type || 'image/png';
-
-          if (!base64) {
-            for (const step of interaction.steps ?? []) {
-              if (step.type === 'model_output') {
-                for (const block of step.content ?? []) {
-                  if (block.type === 'image' && block.data) {
-                    base64 = block.data;
-                    mimeType = block.mime_type || 'image/png';
-                    break;
-                  }
-                }
+        for (const step of interaction.steps ?? []) {
+          if (step.type === 'model_output') {
+            for (const block of step.content ?? []) {
+              if (block.type === 'image' && block.data) {
+                base64 = block.data;
+                mimeType = block.mime_type || 'image/png';
+                break;
               }
-              if (base64) break;
             }
           }
-        } catch (err2) {
-          lastErrMsg = err2 instanceof Error ? err2.message : String(err2);
+          if (base64) break;
         }
       }
 
-      // 3) Instant Zero-Key-Failure Fallback: Pollinations AI photorealistic image URL
       if (!base64) {
-        return buildInstantFallback(lastErrMsg || 'No image bytes returned');
+        return res.status(502).json({
+          error: 'No image was returned for that prompt. Please try rephrasing it.',
+        });
       }
 
       return res.json({
         imageDataUrl: `data:${mimeType};base64,${base64}`,
-        prompt: safePrompt,
-        enhancedPrompt,
-        stylePreset: preset.id,
-        styleLabel: preset.label,
-        appliedModifiers,
-        aspectRatio,
-        model: usedModel,
-        caption: '',
+        caption: `## Generated Image\n\nHere is your artwork for **${safePrompt}**.`,
       });
     } catch (err) {
-      return buildInstantFallback(err instanceof Error ? err.message : String(err));
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not generate image right now. Please try again shortly.';
+      return res.status(502).json({ error: message });
     }
   });
 

@@ -153,18 +153,18 @@ const PLAYER_H = 34;
 const PROMPT_CHIPS: PromptChip[] = [
   {
     icon: '🏝️',
-    label: 'Platformer Adventure',
-    prompt: 'Platformer adventure with golden coins, double jump, and vibrant glowing platforms',
+    label: 'Adventure Platformer',
+    prompt: 'Adventure platformer with golden coins, double jump, and vibrant glowing platforms',
   },
   {
     icon: '🏎️',
-    label: 'Racing Track',
-    prompt: 'High-speed neon racing track with turbo boost, fast turns, and checkered finish line',
+    label: 'Racing Game',
+    prompt: 'Turn this drawing into a car racing track with turbo boost, fast turns, and finish line',
   },
   {
     icon: '🚀',
     label: 'Space Shooter',
-    prompt: 'Fast space shooter with laser blaster, low gravity, and patrolling alien drones',
+    prompt: 'Make this a space shooter game with laser blaster, low gravity, and patrolling alien drones',
   },
   {
     icon: '🧩',
@@ -1684,10 +1684,10 @@ export const SketchToGamePage: React.FC<SketchToGamePageProps> = ({ onGoHome }) 
                 </div>
                 <div className="mt-6 space-y-1.5">
                   <div className="font-display text-2xl font-extrabold text-white group-hover:text-cyan-200 transition-colors">
-                    Take Photo of Drawing
+                    Take Photo / Scan Drawing
                   </div>
                   <p className="text-[13.5px] text-slate-300/90 leading-relaxed max-w-md">
-                    Opens a live viewfinder right inside the studio with a futuristic scanning grid to frame and capture your paper drawing.
+                    Opens your rear camera viewfinder right inside the studio with a scanning grid to frame and capture your paper sketch cleanly.
                   </p>
                 </div>
               </button>
@@ -1967,11 +1967,11 @@ export const SketchToGamePage: React.FC<SketchToGamePageProps> = ({ onGoHome }) 
               </div>
             </div>
 
-            {/* Interactive Prompt / Chat Input Box RIGHT BELOW the scanned drawing */}
+            {/* Interactive Game Chat / Prompt Box RIGHT BELOW the scanned drawing */}
             <div className="rounded-3xl border border-cyan-400/35 bg-white/[0.045] backdrop-blur-xl p-5 sm:p-6 space-y-4 shadow-[0_18px_50px_rgba(99,102,241,0.14)]">
-              <div className="flex items-center gap-2 text-[14px] font-display font-bold text-white">
-                <MessageSquareText size={17} className="text-cyan-300" />
-                <span>Customize Your Game With a Prompt</span>
+              <div className="flex items-center gap-2 text-[14.5px] font-display font-bold text-white">
+                <MessageSquareText size={18} className="text-cyan-300" />
+                <span>Game Chat / Prompt</span>
               </div>
 
               {/* Quick Clickable Suggestion Chips */}
@@ -1996,28 +1996,28 @@ export const SketchToGamePage: React.FC<SketchToGamePageProps> = ({ onGoHome }) 
                 })}
               </div>
 
-              {/* Prompt Input + Generate Playable Game CTA */}
+              {/* Prompt Input + Generate Game CTA */}
               <div className="flex flex-col sm:flex-row gap-3">
                 <textarea
                   rows={3}
                   value={gamePrompt}
                   onChange={(e) => setGamePrompt(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                    if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault();
                       handleGeneratePlayableGame();
                     }
                   }}
-                  placeholder="Describe how you want to turn this drawing into a game... e.g., Make it a fast space shooter, add lava traps, or turn this into a jumping adventure"
+                  placeholder={'Describe what kind of game to build from your drawing... e.g., "Turn this drawing into a car racing track", "Make this a space shooter game", or "Add fire traps and fast jumping"'}
                   className="flex-1 rounded-2xl bg-[#090A0F]/85 border border-indigo-400/30 focus:border-cyan-400 px-4 py-3 text-[14px] text-white placeholder:text-slate-400/90 outline-none resize-none leading-relaxed"
                 />
                 <button
                   type="button"
                   onClick={handleGeneratePlayableGame}
-                  className="sm:self-stretch sm:w-52 inline-flex items-center justify-center gap-2 px-6 py-4 rounded-2xl font-display text-[15px] font-extrabold text-[#04110b] bg-gradient-to-r from-cyan-300 via-indigo-300 to-violet-300 hover:brightness-110 transition-all shadow-[0_12px_36px_rgba(34,211,238,0.3)] cursor-pointer shrink-0"
+                  className="sm:self-stretch sm:w-48 inline-flex items-center justify-center gap-2 px-6 py-4 rounded-2xl font-display text-[15px] font-extrabold text-[#04110b] bg-gradient-to-r from-cyan-300 via-indigo-300 to-violet-300 hover:brightness-110 transition-all shadow-[0_12px_36px_rgba(34,211,238,0.3)] cursor-pointer shrink-0"
                 >
                   <Zap size={18} strokeWidth={2.5} />
-                  <span>Generate Playable Game</span>
+                  <span>Generate Game</span>
                 </button>
               </div>
             </div>

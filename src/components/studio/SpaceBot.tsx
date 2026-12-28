@@ -17,144 +17,16 @@ import {
   Minimize2,
   PanelLeft,
   Plus,
-  RefreshCw,
   Send,
   Sparkles,
   Star,
   Trash2,
   X,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 import { isImageGenerationPrompt } from '../../studio/imageIntent';
-import {
-  ASPECT_RATIOS,
-  AspectRatioOption,
-  REALISM_PRESETS,
-  RealismPresetId,
-  buildPollinationsImageUrl,
-  resolveRealismPreset,
-} from '../../studio/imagePresets';
 import { buildSpaceBotFallbackReply } from '../../studio/spaceBotFallback';
 import { SpaceBotMarkdown } from './SpaceBotMarkdown';
 import { HoloEarthGlobe, SpaceBotAvatar, SpaceBotRobot } from './SpaceBotMascot';
-
-function stripAccidentalSvg(text: string): string {
-  return text.replace(/<svg[\s\S]*?<\/svg>/gi, '').trim();
-}
-
-interface GeneratedImageCardProps {
-  src: string;
-  prompt: string;
-  stylePreset?: RealismPresetId;
-  aspectRatio?: AspectRatioOption;
-  onZoom: (activeSrc: string) => void;
-  onDownload: (activeSrc: string) => void;
-}
-
-const GeneratedImageCard: React.FC<GeneratedImageCardProps> = ({
-  src,
-  prompt,
-  stylePreset,
-  aspectRatio,
-  onZoom,
-  onDownload,
-}) => {
-  const [activeSrc, setActiveSrc] = useState(src);
-  const [loaded, setLoaded] = useState(src.startsWith('data:'));
-  const [retryCount, setRetryCount] = useState(0);
-
-  useEffect(() => {
-    setActiveSrc(src);
-    setLoaded(src.startsWith('data:'));
-    setRetryCount(0);
-  }, [src]);
-
-  const handleError = () => {
-    if (retryCount < 2) {
-      const nextRetry = retryCount + 1;
-      setRetryCount(nextRetry);
-      const fallbackUrl = buildPollinationsImageUrl(
-        prompt,
-        stylePreset,
-        aspectRatio,
-        Date.now() + nextRetry * 7919
-      );
-      setActiveSrc(nextRetry === 2 ? `${fallbackUrl}&model=turbo` : fallbackUrl);
-      setLoaded(false);
-    } else {
-      setLoaded(true);
-    }
-  };
-
-  return (
-    <div className="group/frame w-full rounded-2xl overflow-hidden border border-cyan-300/45 bg-[#040814]/92 backdrop-blur-xl shadow-[0_18px_56px_rgba(0,0,0,0.65),0_0_38px_rgba(34,211,238,0.2)]">
-      <div
-        className={`relative bg-[#030712] flex items-center justify-center overflow-hidden ${
-          !loaded
-            ? aspectRatio === '9:16'
-              ? 'aspect-[9/16] max-h-[560px] mx-auto w-full max-w-sm'
-              : aspectRatio === '1:1'
-              ? 'aspect-square max-h-[520px] mx-auto w-full max-w-lg'
-              : 'aspect-video max-h-[520px] w-full'
-            : ''
-        }`}
-      >
-        {!loaded && (
-          <div
-            aria-live="polite"
-            className="absolute inset-0 flex flex-col items-center justify-center gap-3 z-10 px-4 text-center"
-          >
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-[linear-gradient(110deg,rgba(15,23,42,0.92)_18%,rgba(56,189,248,0.24)_44%,rgba(129,140,248,0.3)_52%,rgba(15,23,42,0.92)_78%)] bg-[length:220%_100%] animate-ms-shimmer"
-            />
-            <Camera size={30} className="relative z-10 text-cyan-300 animate-pulse" />
-            <span className="relative z-10 text-[14px] font-semibold text-sky-100">
-              Creating your image...
-            </span>
-          </div>
-        )}
-
-        <img
-          src={activeSrc}
-          alt={prompt || 'Generated photorealistic image'}
-          loading="eager"
-          onLoad={() => setLoaded(true)}
-          onError={handleError}
-          onClick={() => onZoom(activeSrc)}
-          className={`w-full h-auto max-h-[620px] object-contain block cursor-zoom-in transition-opacity duration-500 ${
-            loaded ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
-
-        {loaded && (
-          <button
-            type="button"
-            onClick={() => onZoom(activeSrc)}
-            aria-label="Inspect full-resolution image"
-            title="Fullscreen Preview"
-            className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#050a18]/80 backdrop-blur-md border border-cyan-300/40 text-[12px] font-semibold text-cyan-100 hover:bg-cyan-500/25 cursor-pointer shadow-lg"
-          >
-            <ZoomIn size={14} />
-            <span className="hidden sm:inline">Fullscreen</span>
-          </button>
-        )}
-      </div>
-
-      <div className="flex items-center justify-end px-4 py-3 border-t border-cyan-400/20 bg-[#061130]/92 backdrop-blur-md">
-        <button
-          type="button"
-          onClick={() => onDownload(activeSrc)}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-bold text-[#04110b] bg-[linear-gradient(135deg,#10b981,#eab308)] hover:brightness-110 shadow-[0_6px_22px_rgba(16,185,129,0.28)] cursor-pointer"
-        >
-          <Download size={14} />
-          <span>Download Image</span>
-        </button>
-      </div>
-    </div>
-  );
-};
 
 interface SpaceBotProps {
   onOpenAbout?: () => void;
@@ -167,9 +39,6 @@ interface ChatMessage {
   imageDataUrl?: string;
   generatedImageUrl?: string;
   imagePrompt?: string;
-  imageStyleLabel?: string;
-  imageStylePreset?: RealismPresetId;
-  imageAspectRatio?: AspectRatioOption;
   animateOnMount?: boolean;
 }
 
@@ -206,9 +75,9 @@ const CAPABILITY_CARDS = [
   },
   {
     id: 'image',
-    label: 'Generate Photos',
+    label: 'Generate Images',
     prompt:
-      'Generate a photorealistic photo of a majestic Bengal tiger walking through sunlit misty jungle ferns.',
+      'Generate a glowing cosmic astronaut standing on a crystal moon overlooking a vibrant neon nebula.',
     icon: ImageIcon,
     accent: 'text-violet-300',
   },
@@ -308,17 +177,7 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
 
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
   const [loadingLabel, setLoadingLabel] = useState('Crafting full-width answer...');
-  const [stylePreset, setStylePreset] = useState<RealismPresetId>('ultra-photo');
-  const [aspectRatio, setAspectRatio] = useState<AspectRatioOption>('16:9');
-  const [lightboxImage, setLightboxImage] = useState<{
-    url: string;
-    prompt: string;
-    styleLabel?: string;
-    aspectRatio?: string;
-  } | null>(null);
-  const [lightboxZoomed, setLightboxZoomed] = useState(false);
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
 
@@ -375,20 +234,13 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
   }, []);
 
   useEffect(() => {
-    if (!open && !lightboxImage) return;
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (lightboxImage) {
-          setLightboxImage(null);
-          setLightboxZoomed(false);
-        } else {
-          setOpen(false);
-        }
-      }
+      if (e.key === 'Escape') setOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, lightboxImage]);
+  }, [open]);
 
   const triggerAuroraSweep = () => {
     if (sweepTimerRef.current) window.clearTimeout(sweepTimerRef.current);
@@ -445,51 +297,24 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
     reader.readAsDataURL(file);
   };
 
-  const downloadGeneratedImage = async (imageUrl: string, promptLabel: string) => {
+  const downloadGeneratedImage = (imageUrl: string, promptLabel: string) => {
+    const ext = /^data:image\/jpe?g/i.test(imageUrl)
+      ? 'jpg'
+      : /^data:image\/webp/i.test(imageUrl)
+      ? 'webp'
+      : 'png';
     const slug =
       promptLabel
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '')
-        .slice(0, 42) || 'space-bot-photo';
-
-    const triggerDownload = (href: string, ext: string) => {
-      const a = document.createElement('a');
-      a.href = href;
-      a.download = `${slug}.${ext}`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    };
-
-    if (imageUrl.startsWith('data:')) {
-      const ext = /^data:image\/jpe?g/i.test(imageUrl)
-        ? 'jpg'
-        : /^data:image\/webp/i.test(imageUrl)
-        ? 'webp'
-        : 'png';
-      triggerDownload(imageUrl, ext);
-      return;
-    }
-
-    try {
-      const res = await fetch(imageUrl, { mode: 'cors' });
-      if (res.ok) {
-        const blob = await res.blob();
-        const blobUrl = URL.createObjectURL(blob);
-        const ext = blob.type.includes('jpeg')
-          ? 'jpg'
-          : blob.type.includes('webp')
-          ? 'webp'
-          : 'png';
-        triggerDownload(blobUrl, ext);
-        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
-        return;
-      }
-    } catch {
-      // fallback below
-    }
-    triggerDownload(imageUrl, 'jpg');
+        .slice(0, 42) || 'space-bot-image';
+    const a = document.createElement('a');
+    a.href = imageUrl;
+    a.download = `${slug}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   };
 
   const revealWithSweep = (threadId: string, assistantMsg: ChatMessage) => {
@@ -518,65 +343,57 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
     }, delayMs);
   };
 
-  const generateImageReply = async (
-    imagePrompt: string,
-    threadId: string,
-    presetOverride?: RealismPresetId,
-    ratioOverride?: AspectRatioOption
-  ) => {
-    const activePresetId = presetOverride ?? stylePreset;
-    const activeRatio = ratioOverride ?? aspectRatio;
-    const activePreset = resolveRealismPreset(activePresetId);
-    const seed = Math.floor(Math.random() * 1_000_000);
-
-    setIsGeneratingImage(true);
-    setLoadingLabel('Creating your image...');
+  const generateImageReply = async (imagePrompt: string, threadId: string) => {
+    setLoadingLabel('Generating your image...');
     setLoading(true);
-
-    let resolvedImageUrl = '';
-    let resolvedStyleLabel = activePreset.label;
 
     try {
       const res = await fetch('/api/spacebot/image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: imagePrompt,
-          stylePreset: activePresetId,
-          aspectRatio: activeRatio,
-          seed,
-        }),
+        body: JSON.stringify({ prompt: imagePrompt }),
       });
       const contentType = (res.headers.get('content-type') || '').toLowerCase();
-      if (contentType.includes('application/json')) {
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && typeof data.imageDataUrl === 'string' && data.imageDataUrl.trim()) {
-          resolvedImageUrl = data.imageDataUrl.trim();
-          if (typeof data.styleLabel === 'string' && data.styleLabel.trim()) {
-            resolvedStyleLabel = data.styleLabel.trim();
-          }
-        }
+      if (!contentType.includes('application/json')) {
+        throw new Error('Image generation endpoint is unavailable on this deployment.');
       }
-    } catch {
-      // Static deploy or network hiccup — seamlessly fall through to direct Pollinations AI URL
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && typeof data.imageDataUrl === 'string' && data.imageDataUrl) {
+        revealWithSweep(threadId, {
+          id: `img_${Date.now()}`,
+          role: 'assistant',
+          text:
+            typeof data.caption === 'string' && data.caption.trim()
+              ? data.caption.trim()
+              : `## Generated Image\n\nHere is your artwork for **${imagePrompt}**.`,
+          generatedImageUrl: data.imageDataUrl,
+          imagePrompt,
+          animateOnMount: true,
+        });
+        return;
+      }
+      const reason =
+        typeof data.error === 'string' && data.error.trim()
+          ? data.error.trim()
+          : 'The image service is temporarily unavailable. Please try again in a moment.';
+      revealWithSweep(threadId, {
+        id: `a_${Date.now()}`,
+        role: 'assistant',
+        text: `## Image Generation Notice\n\n${reason}`,
+        animateOnMount: true,
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not reach the image generation service right now.';
+      revealWithSweep(threadId, {
+        id: `a_${Date.now()}`,
+        role: 'assistant',
+        text: `## Image Generation Notice\n\n${message}`,
+        animateOnMount: true,
+      });
     }
-
-    if (!resolvedImageUrl) {
-      resolvedImageUrl = buildPollinationsImageUrl(imagePrompt, activePresetId, activeRatio, seed);
-    }
-
-    setIsGeneratingImage(false);
-    revealWithSweep(threadId, {
-      id: `img_${Date.now()}`,
-      role: 'assistant',
-      text: '',
-      generatedImageUrl: resolvedImageUrl,
-      imagePrompt,
-      imageStyleLabel: resolvedStyleLabel,
-      imageStylePreset: activePresetId,
-      imageAspectRatio: activeRatio,
-      animateOnMount: true,
-    });
   };
 
   const sendMessage = async (raw?: string) => {
@@ -648,11 +465,10 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
       }
     }
 
-    const cleanedReply = stripAccidentalSvg(finalReply || buildSpaceBotFallbackReply(userText));
     revealWithSweep(threadId, {
       id: `a_${Date.now()}`,
       role: 'assistant',
-      text: cleanedReply,
+      text: finalReply || buildSpaceBotFallbackReply(userText),
       animateOnMount: true,
     });
   };
@@ -699,7 +515,11 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
             <Clock size={14} className="text-cyan-300" />
             <span>History</span>
           </span>
-          {historyExpanded ? <ChevronUp size={15} className="text-sky-300" /> : <ChevronDown size={15} className="text-sky-300" />}
+          {historyExpanded ? (
+            <ChevronUp size={15} className="text-sky-300" />
+          ) : (
+            <ChevronDown size={15} className="text-sky-300" />
+          )}
         </button>
 
         {historyExpanded && (
@@ -725,7 +545,9 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
                   >
                     <MessageSquare
                       size={14}
-                      className={active ? 'text-cyan-300 mt-0.5 shrink-0' : 'text-sky-400/75 mt-0.5 shrink-0'}
+                      className={
+                        active ? 'text-cyan-300 mt-0.5 shrink-0' : 'text-sky-400/75 mt-0.5 shrink-0'
+                      }
                     />
                     <div className="min-w-0">
                       <div className="text-[12.5px] font-semibold text-white truncate">
@@ -866,7 +688,6 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
             {/* Center Content Area */}
             <div className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-8 lg:px-10 py-6 studio-scroll">
               {!hasConversation && !loading ? (
-                /* Sci-Fi Hero Welcome Screen modeled after attached Neon Blue Dashboard */
                 <div className="min-h-full flex flex-col justify-center max-w-6xl mx-auto">
                   <div className="text-center mb-6 sm:mb-8">
                     <h2
@@ -883,19 +704,23 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
                   </div>
 
                   <div className="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)_220px] items-center gap-6">
-                    {/* Left: 3D-Styled Holographic SPACE BOT Mascot on Glowing Pad */}
+                    {/* Left: Holographic SPACE BOT Mascot */}
                     <div className="flex justify-center">
-                      <SpaceBotRobot width={225} className="drop-shadow-[0_0_28px_rgba(34,211,238,0.32)]" />
+                      <SpaceBotRobot
+                        width={225}
+                        className="drop-shadow-[0_0_28px_rgba(34,211,238,0.32)]"
+                      />
                     </div>
 
-                    {/* Center: Welcome Glass Card + "What can I do?" 4 Action Cards */}
+                    {/* Center: Welcome Glass Card + 4 Action Cards */}
                     <div className="space-y-5 min-w-0">
                       <div className="flex items-start gap-3.5 rounded-2xl bg-[#07163b]/80 backdrop-blur-xl border border-sky-400/45 px-5 py-4 shadow-[0_0_32px_rgba(14,165,233,0.22)]">
                         <SpaceBotAvatar size={46} className="shrink-0" />
                         <div className="text-[16px] sm:text-[18px] leading-relaxed text-sky-50">
                           <p className="font-bold text-white">Hello!</p>
                           <p className="mt-0.5">
-                            I&apos;m your AI Assistant. Ask me anything... I&apos;m here to help you craft websites, ideas &amp; visual concepts.
+                            I&apos;m your AI Assistant. Ask me anything... I&apos;m here to help you
+                            craft websites, ideas &amp; visual concepts.
                           </p>
                         </div>
                       </div>
@@ -916,7 +741,9 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
                                 onClick={() => void sendMessage(card.prompt)}
                                 className="group flex flex-col items-center justify-center gap-2.5 p-3.5 rounded-xl bg-[#081b49]/80 border border-sky-400/35 hover:border-cyan-300 hover:bg-sky-500/20 hover:-translate-y-0.5 transition-all cursor-pointer text-center min-h-[112px] shadow-[inset_0_1px_0_rgba(186,230,253,0.2)]"
                               >
-                                <span className={`p-2 rounded-xl bg-sky-500/12 border border-sky-400/25 ${card.accent} group-hover:scale-105 transition-transform`}>
+                                <span
+                                  className={`p-2 rounded-xl bg-sky-500/12 border border-sky-400/25 ${card.accent} group-hover:scale-105 transition-transform`}
+                                >
                                   <Icon size={22} />
                                 </span>
                                 <span className="text-[12.5px] font-semibold text-white leading-tight">
@@ -936,7 +763,6 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
                   </div>
                 </div>
               ) : (
-                /* Full-Width Large Answers Feed (18px+ Body Text) */
                 <div className="w-full space-y-7">
                   {activeThread?.messages.map((m) =>
                     m.role === 'user' ? (
@@ -968,107 +794,73 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
                             <SpaceBotAvatar size={32} />
                             <span className="font-display text-[12px] font-bold uppercase tracking-[0.1em] text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-sky-200 to-fuchsia-300 truncate">
                               {m.generatedImageUrl
-                                ? `SPACE BOT · ${m.imageStyleLabel || 'Photorealistic Photo'}`
+                                ? 'SPACE BOT · Generated Image'
                                 : 'SPACE BOT · Full-Width Answer'}
                             </span>
-                            {m.generatedImageUrl && m.imageAspectRatio && (
-                              <span className="hidden sm:inline px-2 py-0.5 rounded-md font-mono text-[10.5px] font-bold bg-white/10 border border-cyan-300/30 text-cyan-200 shrink-0">
-                                {m.imageAspectRatio}
-                              </span>
-                            )}
                           </div>
                           {!m.generatedImageUrl && <CopyReplyButton text={m.text} />}
                         </div>
 
-                        <div className="px-4 sm:px-6 py-5 w-full space-y-4 text-[18px]">
-                          {m.generatedImageUrl ? (
-                            <GeneratedImageCard
-                              src={m.generatedImageUrl}
-                              prompt={m.imagePrompt || 'space-bot-photo'}
-                              stylePreset={m.imageStylePreset}
-                              aspectRatio={m.imageAspectRatio}
-                              onZoom={(activeSrc) => {
-                                setLightboxZoomed(false);
-                                setLightboxImage({
-                                  url: activeSrc,
-                                  prompt: m.imagePrompt || 'space-bot-photo',
-                                  styleLabel: m.imageStyleLabel,
-                                  aspectRatio: m.imageAspectRatio,
-                                });
-                              }}
-                              onDownload={(activeSrc) =>
-                                void downloadGeneratedImage(
-                                  activeSrc,
-                                  m.imagePrompt || 'space-bot-photo'
-                                )
-                              }
-                            />
-                          ) : (
-                            <SpaceBotMarkdown
-                              content={stripAccidentalSvg(m.text)}
-                              animateReveal={Boolean(m.animateOnMount)}
-                              onRevealTick={() =>
-                                listEndRef.current?.scrollIntoView({ block: 'end' })
-                              }
-                            />
+                        <div className="px-5 sm:px-8 lg:px-10 py-6 w-full space-y-5 text-[18px]">
+                          {m.generatedImageUrl && (
+                            <div className="w-full rounded-2xl overflow-hidden border border-cyan-300/45 bg-[#040814]/90 shadow-[0_12px_40px_rgba(0,0,0,0.5)]">
+                              <img
+                                src={m.generatedImageUrl}
+                                alt={m.imagePrompt || 'Generated image'}
+                                className="w-full h-auto max-h-[560px] object-contain block"
+                              />
+                              <div className="flex items-center justify-end px-4 py-3 border-t border-cyan-400/20 bg-[#061130]/90">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    downloadGeneratedImage(
+                                      m.generatedImageUrl!,
+                                      m.imagePrompt || 'space-bot-image'
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-bold text-[#04110b] bg-[linear-gradient(135deg,#10b981,#eab308)] hover:brightness-110 cursor-pointer"
+                                >
+                                  <Download size={14} />
+                                  <span>Download Image</span>
+                                </button>
+                              </div>
+                            </div>
                           )}
+
+                          <SpaceBotMarkdown
+                            content={m.text}
+                            animateReveal={Boolean(m.animateOnMount)}
+                            onRevealTick={() =>
+                              listEndRef.current?.scrollIntoView({ block: 'end' })
+                            }
+                          />
                         </div>
                       </article>
                     )
                   )}
 
                   {loading && (
-                    isGeneratingImage ? (
-                      <div
-                        className="w-full rounded-2xl overflow-hidden bg-[#061334]/82 backdrop-blur-xl border border-cyan-400/45 shadow-[0_18px_50px_rgba(0,0,0,0.48),0_0_32px_rgba(34,211,238,0.16)]"
-                        aria-live="polite"
-                      >
-                        <div className="px-5 py-3 border-b border-cyan-400/20 flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-3">
-                            <SpaceBotAvatar size={32} />
-                            <span className="text-[14.5px] font-bold text-cyan-200">
-                              Creating your image...
-                            </span>
-                          </div>
-                          <span className="font-mono text-[11px] font-bold text-sky-200/90 px-2 py-0.5 rounded-md bg-white/8 border border-cyan-300/25">
-                            {resolveRealismPreset(stylePreset).label} · {aspectRatio}
-                          </span>
-                        </div>
-                        <div
-                          className={`relative w-full overflow-hidden bg-slate-950/90 flex items-center justify-center ${
-                            aspectRatio === '9:16'
-                              ? 'max-w-xs mx-auto aspect-[9/16]'
-                              : aspectRatio === '1:1'
-                              ? 'max-w-md mx-auto aspect-square'
-                              : 'aspect-video max-h-[420px]'
-                          }`}
-                        >
-                          <div
-                            aria-hidden="true"
-                            className="absolute inset-0 bg-[linear-gradient(110deg,rgba(15,23,42,0.9)_18%,rgba(56,189,248,0.22)_44%,rgba(129,140,248,0.28)_52%,rgba(15,23,42,0.9)_78%)] bg-[length:220%_100%] animate-ms-shimmer"
-                          />
-                          <div className="relative z-10 flex flex-col items-center gap-2.5 text-center px-4">
-                            <Camera size={28} className="text-cyan-300 animate-pulse" />
-                            <span className="text-[13.5px] font-medium text-sky-100/90">
-                              Creating your image...
-                            </span>
-                          </div>
-                        </div>
+                    <div
+                      className="w-full px-6 py-5 rounded-2xl bg-[#061334]/82 backdrop-blur-xl border border-cyan-400/35 shadow-[0_12px_32px_rgba(0,0,0,0.4)] flex items-center gap-4"
+                      aria-live="polite"
+                    >
+                      <SpaceBotAvatar size={36} />
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full bg-cyan-300 animate-ms-typing-dot"
+                          style={{ animationDelay: '0ms' }}
+                        />
+                        <span
+                          className="w-2.5 h-2.5 rounded-full bg-violet-300 animate-ms-typing-dot"
+                          style={{ animationDelay: '160ms' }}
+                        />
+                        <span
+                          className="w-2.5 h-2.5 rounded-full bg-sky-300 animate-ms-typing-dot"
+                          style={{ animationDelay: '320ms' }}
+                        />
                       </div>
-                    ) : (
-                      <div
-                        className="w-full px-6 py-5 rounded-2xl bg-[#061334]/82 backdrop-blur-xl border border-cyan-400/35 shadow-[0_12px_32px_rgba(0,0,0,0.4)] flex items-center gap-4"
-                        aria-live="polite"
-                      >
-                        <SpaceBotAvatar size={36} />
-                        <div className="flex items-center gap-2">
-                          <span className="w-2.5 h-2.5 rounded-full bg-cyan-300 animate-ms-typing-dot" style={{ animationDelay: '0ms' }} />
-                          <span className="w-2.5 h-2.5 rounded-full bg-violet-300 animate-ms-typing-dot" style={{ animationDelay: '160ms' }} />
-                          <span className="w-2.5 h-2.5 rounded-full bg-sky-300 animate-ms-typing-dot" style={{ animationDelay: '320ms' }} />
-                        </div>
-                        <span className="text-[16px] text-sky-100 font-medium">{loadingLabel}</span>
-                      </div>
-                    )
+                      <span className="text-[16px] text-sky-100 font-medium">{loadingLabel}</span>
+                    </div>
                   )}
 
                   <div ref={listEndRef} />
@@ -1076,7 +868,7 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
               )}
             </div>
 
-            {/* Bottom Neon-Blue Input Bar — Photo Upload (📷) & Send ONLY (NO Microphone!) */}
+            {/* Bottom Neon-Blue Input Bar */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -1159,133 +951,13 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
                     <Send size={18} />
                   </button>
                 </div>
-
-                {/* Photorealistic Style Preset Chips & Aspect Ratio Controls BELOW Prompt Box */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Image realism presets">
-                    {REALISM_PRESETS.map((preset) => {
-                      const active = stylePreset === preset.id;
-                      return (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          onClick={() => setStylePreset(preset.id)}
-                          title={preset.shortDesc}
-                          className={`px-3 py-1.5 rounded-full text-[11.5px] sm:text-[12px] font-semibold border transition-all cursor-pointer whitespace-nowrap ${
-                            active
-                              ? 'bg-gradient-to-r from-cyan-500/30 to-indigo-500/30 border-cyan-300/80 text-white shadow-[0_0_16px_rgba(34,211,238,0.28)]'
-                              : 'bg-[#071535]/75 border-sky-400/25 text-sky-200/85 hover:text-white hover:border-cyan-300/50 hover:bg-sky-500/15'
-                          }`}
-                        >
-                          {preset.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex items-center gap-1" role="group" aria-label="Image aspect ratio">
-                    {ASPECT_RATIOS.map((ratio) => {
-                      const active = aspectRatio === ratio.value;
-                      return (
-                        <button
-                          key={ratio.value}
-                          type="button"
-                          onClick={() => setAspectRatio(ratio.value)}
-                          className={`px-2.5 py-1 rounded-lg font-mono text-[11px] font-bold border transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-cyan-400/25 border-cyan-300/80 text-cyan-100'
-                              : 'bg-[#071535]/70 border-sky-400/20 text-sky-300/75 hover:text-white hover:border-sky-300/45'
-                          }`}
-                        >
-                          {ratio.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* Fullscreen Zoom Lightbox Preview for Generated Photorealistic Images */}
-      {lightboxImage && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Full-resolution image preview"
-          onClick={() => {
-            setLightboxImage(null);
-            setLightboxZoomed(false);
-          }}
-          className="fixed inset-0 z-[120] bg-[#02040b]/92 backdrop-blur-lg flex flex-col animate-ms-fade-in"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-cyan-400/20 bg-[#050b1c]/90"
-          >
-            <div className="min-w-0">
-              <div className="font-display text-[14px] font-bold text-white truncate">
-                {lightboxImage.styleLabel || 'Photorealistic HD Preview'}
-                {lightboxImage.aspectRatio ? ` · ${lightboxImage.aspectRatio}` : ''}
-              </div>
-              <div className="text-[12px] text-sky-200/75 truncate max-w-xl">
-                {lightboxImage.prompt}
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setLightboxZoomed((z) => !z)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] font-semibold border border-cyan-400/40 bg-cyan-500/15 text-cyan-100 hover:bg-cyan-500/25 cursor-pointer"
-              >
-                {lightboxZoomed ? <ZoomOut size={15} /> : <ZoomIn size={15} />}
-                <span>{lightboxZoomed ? 'Fit' : 'Zoom 2x'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  downloadGeneratedImage(lightboxImage.url, lightboxImage.prompt)
-                }
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12.5px] font-bold text-[#04110b] bg-[linear-gradient(135deg,#10b981,#eab308)] hover:brightness-110 cursor-pointer"
-              >
-                <Download size={14} />
-                <span>Download HD Image</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setLightboxImage(null);
-                  setLightboxZoomed(false);
-                }}
-                aria-label="Close fullscreen preview"
-                className="p-2 rounded-xl text-sky-200 hover:text-white hover:bg-white/10 cursor-pointer"
-              >
-                <X size={20} />
-              </button>
-            </div>
-          </div>
-
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex-1 overflow-auto flex items-center justify-center p-4 sm:p-8"
-          >
-            <img
-              src={lightboxImage.url}
-              alt={lightboxImage.prompt}
-              onClick={() => setLightboxZoomed((z) => !z)}
-              className={`rounded-2xl border border-cyan-300/35 shadow-[0_24px_80px_rgba(0,0,0,0.8)] transition-transform duration-300 ${
-                lightboxZoomed
-                  ? 'max-w-none w-[160%] sm:w-[175%] h-auto cursor-zoom-out'
-                  : 'max-w-full max-h-[82vh] w-auto h-auto object-contain cursor-zoom-in'
-              }`}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Floating Bottom-Right 3D-Styled Holographic SPACE BOT Orb Button */}
+      {/* Floating Bottom-Right Holographic SPACE BOT Orb Button */}
       {!open && (
         <div className="fixed bottom-5 right-5 z-[60]">
           <button
