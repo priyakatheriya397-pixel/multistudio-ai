@@ -24,7 +24,6 @@ import {
   X,
 } from 'lucide-react';
 import { isImageGenerationPrompt } from '../../studio/imageIntent';
-import { buildSpaceBotFallbackReply } from '../../studio/spaceBotFallback';
 import { SpaceBotMarkdown } from './SpaceBotMarkdown';
 import { HoloEarthGlobe, SpaceBotAvatar, SpaceBotRobot } from './SpaceBotMascot';
 
@@ -436,10 +435,11 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
       return;
     }
 
-    setLoadingLabel('Crafting full-width answer...');
+    setLoadingLabel('Thinking...');
     setLoading(true);
 
     let finalReply = '';
+    let errorDetail = '';
     const payload = JSON.stringify({
       messages: updatedMessages.map((m) => ({ role: m.role, text: m.text })),
       imageDataUrl: pendingImage ?? undefined,
@@ -452,13 +452,26 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
           headers: { 'Content-Type': 'application/json' },
           body: payload,
         });
+        const contentType = (res.headers.get('content-type') || '').toLowerCase();
+        if (!contentType.includes('application/json')) {
+          errorDetail =
+            'The live AI chat endpoint is unavailable on this host. Please open the full-stack server URL to chat with Space Bot.';
+          break;
+        }
         const data = await res.json().catch(() => ({}));
         if (res.ok && typeof data.reply === 'string' && data.reply.trim()) {
           finalReply = data.reply.trim();
+          errorDetail = '';
           break;
         }
-      } catch {
-        // Retry once cleanly before switching to smart local fallback
+        if (typeof data.error === 'string' && data.error.trim()) {
+          errorDetail = data.error.trim();
+        }
+      } catch (err) {
+        errorDetail =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Could not reach the AI chat service.';
       }
       if (attempt === 0) {
         await new Promise((r) => window.setTimeout(r, 450));
@@ -468,7 +481,11 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
     revealWithSweep(threadId, {
       id: `a_${Date.now()}`,
       role: 'assistant',
-      text: finalReply || buildSpaceBotFallbackReply(userText),
+      text:
+        finalReply ||
+        `## Unable to Reach AI Service\n\n${
+          errorDetail || 'I could not get a live AI answer right now. Please try sending your question again.'
+        }`,
       animateOnMount: true,
     });
   };
@@ -927,7 +944,14 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
                     type="text"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        void sendMessage();
+                      }
+                    }}
                     placeholder="Type your message..."
+                    enterKeyHint="send"
                     className="flex-1 min-w-0 bg-transparent px-1.5 py-1.5 text-[16px] sm:text-[17px] text-white placeholder:text-sky-200/55 outline-none"
                   />
 

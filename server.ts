@@ -4,7 +4,6 @@ import crypto from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
-import { buildSpaceBotFallbackReply } from './src/studio/spaceBotFallback.ts';
 
 dotenv.config();
 
@@ -494,13 +493,10 @@ async function startServer() {
       if (!Array.isArray(messages) || messages.length === 0) {
         return res.status(400).json({ error: 'Please send a message.' });
       }
-      const lastUserText =
-        [...messages].reverse().find((m) => m?.role === 'user' && typeof m?.text === 'string')?.text || '';
       const ai = getGeminiClient();
       if (!ai) {
-        return res.json({
-          reply: buildSpaceBotFallbackReply(lastUserText),
-          engine: 'fallback',
+        return res.status(503).json({
+          error: 'AI chat service is not configured yet. Please ensure GEMINI_API_KEY is set on the server.',
         });
       }
       const history = messages
@@ -515,25 +511,23 @@ async function startServer() {
         imageDataUrl.length < 3_500_000;
 
       const systemInstruction = [
-        'You are SPACE BOT, the ultra-premium AI Creation Assistant inside MULTI STUDIO (developed by Prateek).',
-        'Help creators craft extraordinary 2D & 3D Games, Web Apps, Animations, and Presentations, and answer general creative, coding, or studio workflow questions clearly.',
-        'WRITING & FORMATTING RULES (CRITICAL):',
-        '- Always write crystal-clear, accurate, high-value responses with ZERO spelling or grammar errors.',
-        '- Use clean, natural Markdown structure on every reply:',
-        '  • Start with a crisp `##` heading or punchy 1-line summary.',
-        '  • Highlight important terms in **bold**.',
-        '  • Organize steps, ideas, or features with clean bullet points (`- `).',
-        '- When sharing prompts, HTML, JS, CSS, or snippets, wrap them inside proper fenced code blocks.',
-        '- End helpful answers with a brief blockquote takeaway (`> **Key Takeaway:** ...`).',
-        '- Keep tone inspiring, sharp, and effortless to scan—cleaner and richer than a plain wall of text.',
+        'You are SPACE BOT, a helpful, accurate, general-purpose AI assistant inside MULTI STUDIO.',
+        'Directly and accurately answer whatever the user asks—whether general knowledge, current events, science, studies, coding, creative ideas, or website/app help.',
+        'WRITING & FORMATTING RULES:',
+        '- Answer the actual question first clearly and concisely with accurate facts.',
+        '- Use clean Markdown structure: start with a crisp `##` heading when helpful, highlight key terms in **bold**, and use bullet points (`- `) for lists.',
+        '- When sharing code or prompts, wrap them inside proper fenced code blocks.',
         '- Match the user language naturally (English, Hindi, or Hinglish) when they ask in that language.',
+        '- Never reply with generic app menu tips unless the user actually asks how to navigate MULTI STUDIO.',
       ].join('\n');
 
       const promptText = hasImage
-        ? `${history}\n\n[Note: The creator also attached an image/snapshot for reference. Acknowledge it naturally and tailor your response to what they asked.]\nSPACE BOT:`
+        ? `${history}\n\n[Note: The creator attached an image for reference. Acknowledge it naturally and tailor your response to what they asked.]\nSPACE BOT:`
         : `${history}\nSPACE BOT:`;
 
       let replyText = '';
+      let usedEngine = '';
+      let lastErrMsg = '';
 
       if (hasImage) {
         const match = imageDataUrl.match(/^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,(.+)$/i);
@@ -548,12 +542,14 @@ async function startServer() {
                 { type: 'image', data: base64Data, mime_type: mimeType },
               ],
               system_instruction: systemInstruction,
-              generation_config: { temperature: 0.7 },
+              generation_config: { thinking_level: 'low' },
               store: false,
             });
             replyText = multimodalInteraction.output_text?.trim() || '';
-          } catch {
-            // Fall back cleanly to text-only if image payload isn't accepted
+            if (replyText) usedEngine = GENERATION_MODEL;
+          } catch (err) {
+            lastErrMsg = err instanceof Error ? err.message : String(err);
+            console.warn('[SPACE BOT] Multimodal chat error:', lastErrMsg);
           }
         }
       }
@@ -565,29 +561,38 @@ async function startServer() {
               model,
               input: promptText,
               system_instruction: systemInstruction,
-              generation_config: { temperature: 0.7 },
+              generation_config: {
+                thinking_level: model === GENERATION_MODEL ? 'low' : 'minimal',
+              },
               store: false,
             });
             replyText = interaction.output_text?.trim() || '';
-            if (replyText) break;
-          } catch {
-            // Try next active model
+            if (replyText) {
+              usedEngine = model;
+              break;
+            }
+          } catch (err) {
+            lastErrMsg = err instanceof Error ? err.message : String(err);
+            console.warn(`[SPACE BOT] ${model} chat error:`, lastErrMsg);
           }
         }
       }
 
-      const reply = replyText || buildSpaceBotFallbackReply(lastUserText);
-      return res.json({ reply, engine: replyText ? GENERATION_MODEL : 'fallback' });
-    } catch {
-      const reqBody = req.body as { messages?: { role?: string; text?: string }[] };
-      const lastUserText =
-        Array.isArray(reqBody?.messages)
-          ? [...reqBody.messages].reverse().find((m) => m?.role === 'user' && typeof m?.text === 'string')?.text || ''
-          : '';
-      return res.json({
-        reply: buildSpaceBotFallbackReply(lastUserText),
-        engine: 'fallback',
-      });
+      if (!replyText) {
+        return res.status(502).json({
+          error:
+            lastErrMsg ||
+            'The AI assistant could not generate a response right now. Please try again in a moment.',
+        });
+      }
+
+      return res.json({ reply: replyText, engine: usedEngine || GENERATION_MODEL });
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unexpected error while contacting the AI assistant.';
+      return res.status(502).json({ error: msg });
     }
   });
 
