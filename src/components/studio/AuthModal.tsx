@@ -1,60 +1,47 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, Mail, X } from 'lucide-react';
-import { useStudioAuth } from './AuthContext';
+import { Check, Copy, Loader2, Mail, X } from 'lucide-react';
+import { formatFirebaseAuthError, useStudioAuth } from './AuthContext';
 
 function formatAuthError(err: unknown): string {
-  const code =
-    typeof err === 'object' && err && 'code' in err ? String((err as { code?: unknown }).code) : '';
-  const host = typeof window !== 'undefined' ? window.location.hostname : '';
-  switch (code) {
-    case 'auth/popup-closed-by-user':
-    case 'auth/cancelled-popup-request':
-      return 'Sign-in popup was closed before completing. Please try again.';
-    case 'auth/popup-blocked':
-      return 'Popup was blocked by your browser. Please allow popups and try again.';
-    case 'auth/unauthorized-domain':
-      return `Please add "${host}" to Authorized Domains in Firebase Console (Authentication → Settings → Authorized domains).`;
-    case 'auth/network-request-failed':
-      return 'Network error during sign-in. Check your connection and try again.';
-    case 'auth/invalid-email':
-      return 'Please enter a valid email address.';
-    case 'auth/invalid-credential':
-    case 'auth/wrong-password':
-    case 'auth/user-not-found':
-      return 'Incorrect email or password.';
-    case 'auth/email-already-in-use':
-      return 'An account with this email already exists. Try signing in instead.';
-    case 'auth/weak-password':
-      return 'Password should be at least 6 characters.';
-    case 'auth/operation-not-allowed':
-      return 'This sign-in method is not enabled yet in Firebase Console. Enable it under Authentication → Sign-in method.';
-    default:
-      return err instanceof Error ? err.message : 'Unable to sign in right now. Please try again.';
-  }
+  return formatFirebaseAuthError(err);
 }
 
 export const AuthModal: React.FC = () => {
-  const { authModalOpen, closeAuthModal, signInWithGoogle, signInWithEmail, signUpWithEmail } =
-    useStudioAuth();
+  const {
+    authModalOpen,
+    authModalError,
+    closeAuthModal,
+    signInWithGoogle,
+    signInWithEmail,
+    signUpWithEmail,
+  } = useStudioAuth();
   const [tab, setTab] = useState<'signin' | 'signup'>('signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState<'google' | 'email' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copiedHost, setCopiedHost] = useState(false);
+
+  const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
+  const isDomainError = Boolean(error && /authorized domain/i.test(error));
 
   useEffect(() => {
     if (!authModalOpen) {
       setError(null);
       setBusy(null);
+      setCopiedHost(false);
       return;
+    }
+    if (authModalError) {
+      setError(authModalError);
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closeAuthModal();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [authModalOpen, closeAuthModal]);
+  }, [authModalOpen, authModalError, closeAuthModal]);
 
   if (!authModalOpen) return null;
 
@@ -227,9 +214,27 @@ export const AuthModal: React.FC = () => {
           />
 
           {error && (
-            <p className="rounded-xl border border-rose-300/60 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/12 px-3 py-2 text-[12px] text-rose-700 dark:text-rose-200 leading-snug">
-              {error}
-            </p>
+            <div className="rounded-xl border border-rose-300/60 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/12 px-3 py-2 text-[12px] text-rose-700 dark:text-rose-200 leading-snug space-y-1.5">
+              <p>{error}</p>
+              {isDomainError && currentHost && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard
+                      .writeText(currentHost)
+                      .then(() => {
+                        setCopiedHost(true);
+                        window.setTimeout(() => setCopiedHost(false), 1800);
+                      })
+                      .catch(() => {});
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-100 dark:bg-white/10 text-rose-800 dark:text-white text-[11px] font-semibold cursor-pointer"
+                >
+                  {copiedHost ? <Check size={12} /> : <Copy size={12} />}
+                  <span>{copiedHost ? 'Copied!' : `Copy ${currentHost}`}</span>
+                </button>
+              )}
+            </div>
           )}
 
           <button

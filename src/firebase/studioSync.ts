@@ -11,6 +11,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from './config';
@@ -218,8 +219,40 @@ export async function fetchVisitorLogsFromFirestore(): Promise<FirestoreVisitorL
       };
     });
   } catch (error) {
-    console.warn('Firestore visitorLogs read unavailable:', error);
-    return [];
+    console.warn('Firestore visitorLogs admin read unavailable, falling back to own logs:', error);
+    try {
+      const ownQuery = query(
+        collection(db, 'visitorLogs'),
+        where('userId', '==', auth.currentUser.uid),
+        limit(100)
+      );
+      const ownSnap = await getDocs(ownQuery);
+      return ownSnap.docs
+        .map((d) => {
+          const data = d.data();
+          const ts = data.createdAt;
+          const iso =
+            ts && typeof ts.toDate === 'function'
+              ? ts.toDate().toISOString()
+              : new Date().toISOString();
+          return {
+            id: d.id,
+            userId: String(data.userId || ''),
+            name: String(data.name || 'Visitor'),
+            country: String(data.country || ''),
+            countryFlag: String(data.countryFlag || ''),
+            device: String(data.device || 'Web Browser'),
+            action:
+              data.action === 'like' || data.action === 'visit' || data.action === 'view'
+                ? data.action
+                : 'visit',
+            createdAt: iso,
+          };
+        })
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    } catch {
+      return [];
+    }
   }
 }
 

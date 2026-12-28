@@ -1,15 +1,38 @@
 import { initializeApp } from 'firebase/app';
-import { browserLocalPersistence, getAuth, GoogleAuthProvider, setPersistence } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  browserSessionPersistence,
+  getAuth,
+  GoogleAuthProvider,
+  inMemoryPersistence,
+  setPersistence,
+} from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
-setPersistence(auth, browserLocalPersistence).catch(() => {
-  // Fallback silently in restricted browser storage contexts
-});
+
+let persistenceReadyPromise: Promise<void> | null = null;
+
+export function ensureAuthPersistence(): Promise<void> {
+  if (!persistenceReadyPromise) {
+    persistenceReadyPromise = setPersistence(auth, browserLocalPersistence)
+      .catch(() => setPersistence(auth, browserSessionPersistence))
+      .catch(() => setPersistence(auth, inMemoryPersistence))
+      .catch(() => {
+        // Proceed with Firebase default persistence if all storage modes are blocked
+      });
+  }
+  return persistenceReadyPromise;
+}
+
+void ensureAuthPersistence();
+
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.addScope('profile');
+googleProvider.addScope('email');
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export enum OperationType {

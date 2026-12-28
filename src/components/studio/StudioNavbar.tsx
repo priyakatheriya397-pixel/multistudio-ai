@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { LogIn, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import { BrandEmblem } from './BrandEmblem';
-import { useStudioAuth } from './AuthContext';
+import { formatFirebaseAuthError, useStudioAuth } from './AuthContext';
 import { AccentGemSwitcher } from './AccentGemSwitcher';
 
 export type ActivePage =
@@ -84,25 +84,33 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
     onSelectPage(page);
   };
 
+  const handleGoogleFromDrawer = () => {
+    setDrawerOpen(false);
+    void signInWithGoogle().catch((err) => {
+      openAuthModal(formatFirebaseAuthError(err));
+    });
+  };
+
   return (
     <>
       <header className="sticky top-0 left-0 right-0 z-50 bg-white/92 dark:bg-[#060911]/92 backdrop-blur-xl border-b border-slate-200 dark:border-slate-400/14">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+        {/* Top Bar: Brand + Google Auth / Account + Controls */}
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-5">
           <button
             type="button"
             onClick={() => handlePick('home')}
-            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 group cursor-pointer"
+            className="flex items-center gap-2 whitespace-nowrap shrink-0 group cursor-pointer"
           >
             <BrandEmblem
-              size={32}
+              size={30}
               className="drop-shadow-[0_0_12px_rgba(16,185,129,0.45)] transition-transform duration-200 group-hover:scale-105"
             />
-            <span className="font-display text-[17px] font-bold tracking-[0.04em] text-slate-900 dark:text-slate-50 whitespace-nowrap">
+            <span className="font-display text-[15px] sm:text-[17px] font-bold tracking-[0.04em] text-slate-900 dark:text-slate-50 whitespace-nowrap">
               MULTI STUDIO
             </span>
             <span
               aria-hidden="true"
-              className="animate-ms-dance-m font-display text-[18px] font-black leading-none bg-gradient-to-tr from-emerald-400 via-teal-300 to-amber-300 bg-clip-text text-transparent"
+              className="animate-ms-dance-m font-display text-[16px] sm:text-[18px] font-black leading-none bg-gradient-to-tr from-emerald-400 via-teal-300 to-amber-300 bg-clip-text text-transparent"
             >
               M
             </span>
@@ -136,7 +144,7 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
             })}
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <AccentGemSwitcher />
 
             <button
@@ -152,9 +160,9 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
             {authReady && !showProfileBadge && (
               <button
                 type="button"
-                onClick={openAuthModal}
+                onClick={() => openAuthModal()}
                 title="Continue with Google or Email"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-500/40 bg-white/90 dark:bg-slate-900/80 hover:bg-emerald-50 dark:hover:bg-slate-800 text-[12.5px] font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border border-emerald-500/40 bg-white/90 dark:bg-slate-900/80 hover:bg-emerald-50 dark:hover:bg-slate-800 text-[12px] sm:text-[12.5px] font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
               >
                 <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" aria-hidden="true">
                   <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
@@ -162,7 +170,7 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
                   <path fill="#FBBC05" d="M5.28 14.24A7.18 7.18 0 0 1 4.9 12c0-.78.14-1.54.38-2.24V6.62H1.29A11.995 11.995 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.99-3.14Z" />
                   <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.69 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
                 </svg>
-                <span>Sign In</span>
+                <span className="hidden xs:inline sm:inline">Sign In</span>
               </button>
             )}
 
@@ -172,7 +180,7 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
                   type="button"
                   onClick={() => setAccountOpen((v) => !v)}
                   aria-label="Account menu"
-                  className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-slate-300 dark:border-emerald-400/30 bg-white/85 dark:bg-slate-900/80 hover:border-emerald-400/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 sm:gap-2 pl-1 pr-1.5 sm:pl-1.5 sm:pr-2.5 py-1 rounded-full border border-slate-300 dark:border-emerald-400/30 bg-white/85 dark:bg-slate-900/80 hover:border-emerald-400/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {user?.photoURL && !isGuest ? (
                     <img
@@ -238,10 +246,11 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
               Get Started
             </button>
 
+            {/* Desktop Menu Button */}
             <button
               type="button"
               onClick={() => setDrawerOpen((v) => !v)}
-              className="inline-flex items-center justify-center w-10 h-10 rounded-lg border border-slate-300 dark:border-slate-400/25 bg-white/90 dark:bg-slate-900/80 text-slate-800 dark:text-slate-100 hover:text-cyan-600 dark:hover:text-cyan-300 hover:border-cyan-500/40 transition-colors cursor-pointer shrink-0"
+              className="hidden xl:inline-flex items-center justify-center w-10 h-10 rounded-lg border border-slate-300 dark:border-slate-400/25 bg-white/90 dark:bg-slate-900/80 text-slate-800 dark:text-slate-100 hover:text-cyan-600 dark:hover:text-cyan-300 hover:border-cyan-500/40 transition-colors cursor-pointer shrink-0"
               aria-label={drawerOpen ? 'Close menu' : 'Open menu'}
               title={drawerOpen ? 'Close menu' : 'Menu'}
               aria-expanded={drawerOpen}
@@ -250,8 +259,33 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Mobile/Tablet Secondary Row: Main Menu clearly positioned BELOW "Continue with Google" / Sign-In header */}
+        <div className="xl:hidden border-t border-slate-200/80 dark:border-slate-400/12 bg-white/96 dark:bg-[#070b15]/96">
+          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-11 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen((v) => !v)}
+              aria-label={drawerOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={drawerOpen}
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-emerald-400/30 bg-slate-50 dark:bg-slate-900/90 text-[13px] font-semibold text-slate-800 dark:text-slate-100 hover:border-emerald-500/60 transition-colors cursor-pointer"
+            >
+              {drawerOpen ? <X size={17} /> : <Menu size={17} />}
+              <span>Menu</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handlePick('create-hub')}
+              className="sm:hidden inline-flex items-center justify-center px-3.5 py-1.5 text-[12.5px] font-semibold text-[#04110b] rounded-lg bg-[linear-gradient(135deg,#10b981,#eab308)] hover:brightness-105 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Get Started
+            </button>
+          </div>
+        </div>
       </header>
 
+      {/* Slide-Over Drawer: Continue with Google / Account Section AT TOP, Main Menu DIRECTLY BELOW */}
       <div
         className={`fixed inset-0 z-[70] transition-opacity duration-200 ${
           drawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
@@ -263,11 +297,100 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
           onClick={() => setDrawerOpen(false)}
         />
         <aside
-          className={`absolute top-16 right-0 bottom-0 w-full max-w-xs bg-white dark:bg-[#090d19]/98 border-l border-slate-200 dark:border-slate-400/15 p-5 flex flex-col justify-between transition-transform duration-200 ease-out overflow-y-auto ${
+          className={`absolute top-0 right-0 bottom-0 w-full max-w-xs bg-white dark:bg-[#090d19]/98 border-l border-slate-200 dark:border-slate-400/15 p-5 flex flex-col gap-5 transition-transform duration-200 ease-out overflow-y-auto ${
             drawerOpen ? 'translate-x-0' : 'translate-x-full'
           }`}
         >
-          <nav aria-label="Main navigation menu" className="flex flex-col gap-1.5">
+          {/* Drawer Header */}
+          <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-400/15">
+            <div className="flex items-center gap-2">
+              <BrandEmblem size={26} />
+              <span className="font-display text-[15px] font-bold tracking-[0.04em] text-slate-900 dark:text-white">
+                MULTI STUDIO
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(false)}
+              aria-label="Close menu"
+              className="w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          {/* 1) Continue with Google / Account Section FIRST */}
+          <div className="space-y-2.5 pb-4 border-b border-slate-200 dark:border-slate-400/15">
+            {authReady && (!user || isGuest) ? (
+              <>
+                <button
+                  type="button"
+                  onClick={handleGoogleFromDrawer}
+                  className="w-full py-2.5 rounded-lg text-[14px] font-semibold border border-slate-300 dark:border-slate-600/80 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2 min-h-[44px] hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
+                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14A11.995 11.995 0 0 0 12 24Z" />
+                    <path fill="#FBBC05" d="M5.28 14.24A7.18 7.18 0 0 1 4.9 12c0-.78.14-1.54.38-2.24V6.62H1.29A11.995 11.995 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.99-3.14Z" />
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.69 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+                  </svg>
+                  <span>Continue with Google</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    openAuthModal();
+                  }}
+                  className="w-full py-2.5 rounded-lg text-[14px] font-semibold border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-200 flex items-center justify-center gap-2 min-h-[44px] hover:bg-emerald-500/15 transition-colors cursor-pointer"
+                >
+                  <LogIn size={15} />
+                  <span>Sign In with Email</span>
+                </button>
+              </>
+            ) : (
+              showProfileBadge && (
+                <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700/80">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {user?.photoURL && !isGuest ? (
+                      <img
+                        src={user.photoURL}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="w-8 h-8 rounded-full object-cover shrink-0"
+                      />
+                    ) : (
+                      <span className="w-8 h-8 rounded-full bg-[linear-gradient(135deg,#10b981,#eab308)] text-[#04110b] text-[12px] font-extrabold flex items-center justify-center shrink-0">
+                        {avatarInitial}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-[13.5px] font-bold text-slate-900 dark:text-white truncate">
+                        {displayName}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {user?.email || 'Signed in'}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      void signOutUser();
+                    }}
+                    title="Sign Out"
+                    className="p-2 rounded-lg text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/15 cursor-pointer shrink-0"
+                  >
+                    <LogOut size={16} />
+                  </button>
+                </div>
+              )
+            )}
+          </div>
+
+          {/* 2) Main Navigation Menu CLEARLY BELOW Continue with Google */}
+          <nav aria-label="Main navigation menu" className="flex flex-col gap-1.5 flex-1">
             {NAV_ITEMS.map((item) => {
               const isActive = item.matchPages
                 ? item.matchPages.includes(activePage)
@@ -321,53 +444,8 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
             </button>
           </nav>
 
-          <div className="pt-6 border-t border-slate-200 dark:border-slate-400/15 space-y-2.5">
-            {authReady && (!user || isGuest) && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDrawerOpen(false);
-                    void signInWithGoogle().catch(() => {
-                      openAuthModal();
-                    });
-                  }}
-                  className="w-full py-2.5 rounded-lg text-[14px] font-semibold border border-slate-300 dark:border-slate-600/80 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2 min-h-[44px] cursor-pointer"
-                >
-                  <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
-                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
-                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14A11.995 11.995 0 0 0 12 24Z" />
-                    <path fill="#FBBC05" d="M5.28 14.24A7.18 7.18 0 0 1 4.9 12c0-.78.14-1.54.38-2.24V6.62H1.29A11.995 11.995 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.99-3.14Z" />
-                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.69 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
-                  </svg>
-                  <span>Continue with Google</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDrawerOpen(false);
-                    openAuthModal();
-                  }}
-                  className="w-full py-2.5 rounded-lg text-[14px] font-semibold border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-200 flex items-center justify-center gap-2 min-h-[44px] cursor-pointer"
-                >
-                  <LogIn size={15} />
-                  <span>Sign In with Email</span>
-                </button>
-              </>
-            )}
-            {showProfileBadge && (
-              <button
-                type="button"
-                onClick={() => {
-                  setDrawerOpen(false);
-                  void signOutUser();
-                }}
-                className="w-full py-2.5 rounded-lg text-[14px] font-semibold border border-rose-300/60 dark:border-rose-500/35 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-200 flex items-center justify-center gap-2 min-h-[44px] cursor-pointer"
-              >
-                <LogOut size={15} />
-                <span>{isGuest ? 'Exit Guest' : `Sign Out (${displayName})`}</span>
-              </button>
-            )}
+          {/* Primary Studio Action */}
+          <div className="pt-3 border-t border-slate-200 dark:border-slate-400/15">
             <button
               type="button"
               onClick={() => handlePick('create-hub')}

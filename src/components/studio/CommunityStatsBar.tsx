@@ -3,12 +3,27 @@ import { Eye, Heart, Lock, ShieldCheck, Users, X } from 'lucide-react';
 import { playTapSound } from '../../studio/uiSounds';
 import {
   fetchVisitorLogsFromFirestore,
+  getGlobalStatsFromFirestore,
   hasUserLikedInFirestore,
   recordGlobalVisitOrViewInFirestore,
   recordStudioLikeInFirestore,
   recordVisitorLogInFirestore,
 } from '../../firebase/studioSync';
 import { detectDeviceSummary, useStudioAuth } from './AuthContext';
+
+// SHA-256 digest of the studio owner PIN used strictly as a static-host fallback when /api/* is unavailable
+const OWNER_PIN_DIGEST = '5826126bc35b86197ce12e157f1a986f3faa962fbee8accf8420aae69d04e69a';
+
+async function sha256Hex(value: string): Promise<string> {
+  if (typeof window !== 'undefined' && window.crypto?.subtle) {
+    const buf = new TextEncoder().encode(value);
+    const digest = await window.crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  return '';
+}
 
 const COUNTER_BASE = 'https://api.counterapi.dev/v1/multistudio-prateek';
 const VISITED_KEY = 'multistudio_visited';
@@ -150,6 +165,7 @@ export const CommunityStatsBar: React.FC = () => {
   const [pinDialogOpen, setPinDialogOpen] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState(false);
+  const [pinBusy, setPinBusy] = useState(false);
   const [adminLogOpen, setAdminLogOpen] = useState(false);
   const [activityLog, setActivityLog] = useState<ActivityEntry[]>([]);
 
@@ -300,36 +316,104 @@ export const CommunityStatsBar: React.FC = () => {
 
   const handleVerifyPin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleaned = pinInput.trim();
-    if (!cleaned) return;
+    const cleaned = pinInput.replace(/\s+/g, '');
+    if (!cleaned || pinBusy) return;
 
+    setPinBusy(true);
+    setPinError(false);
+
+    let verified = false;
+    let serverEntries: ActivityEntry[] = [];
+
+    // 1) Verify against backend API when running full-stack server
     try {
-      const res = await fetch(`/api/stats/activity?pin=${encodeURIComponent(cleaned)}`);
-      if (!res.ok) {
-        setPinError(true);
-        return;
-      }
-      const data = await res.json();
-      const serverEntries = Array.isArray(data?.entries) ? (data.entries as ActivityEntry[]) : [];
-      const fsEntries = await fetchVisitorLogsFromFirestore();
-      const localEntries = loadLocalActivity();
-      const mergedMap = new Map<string, ActivityEntry>();
-      [...fsEntries, ...serverEntries, ...localEntries].forEach((entry) => {
-        const existing = mergedMap.get(entry.id);
-        if (!existing || (!existing.country && entry.country)) {
-          mergedMap.set(entry.id, entry);
-        }
+      const res = await fetch(`/api/stats/activity?pin=${encodeURIComponent(cleaned)}`, {
+        cache: 'no-store',
       });
-      const merged = Array.from(mergedMap.values()).sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      );
-      setActivityLog(merged);
-      setPinDialogOpen(false);
-      setPinInput('');
-      setPinError(false);
-      setAdminLogOpen(true);
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (contentType.includes('application/json')) {
+        if (res.ok) {
+          const data = await res.json();
+          serverEntries = Array.isArray(data?.entries) ? (data.entries as ActivityEntry[]) : [];
+          verified = true;
+        } else if (res.status === 401 || res.status === 403) {
+          setPinError(true);
+          setPinBusy(false);
+          return;
+        }
+      }
     } catch {
+      // Backend API unreachable (e.g., static Vercel deployment) — fall through to hash verification
+    }
+
+    // 2) Fallback digest verification for static deployments (Vercel) when /api/* is unavailable
+    if (!verified) {
+      try {
+        const digest = await sha256Hex(cleaned);
+        if (digest && digest === OWNER_PIN_DIGEST) {
+          verified = true;
+        }
+      } catch {
+        verified = false;
+      }
+    }
+
+    if (!verified) {
       setPinError(true);
+      setPinBusy(false);
+      return;
+    }
+
+    // Immediately unlock and refresh live Visitor / Views / Likes data & logs
+    const localEntries = loadLocalActivity();
+    const initialMerged = new Map<string, ActivityEntry>();
+    [...serverEntries, ...localEntries].forEach((entry) => {
+      if (entry?.id) initialMerged.set(entry.id, entry);
+    });
+    setActivityLog(
+      Array.from(initialMerged.values()).sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      )
+    );
+    setPinDialogOpen(false);
+    setPinInput('');
+    setPinError(false);
+    setPinBusy(false);
+    setAdminLogOpen(true);
+
+    // Hydrate latest Firestore stats & visitor logs cleanly in parallel
+    try {
+      const [fsStats, fsEntries] = await Promise.all([
+        getGlobalStatsFromFirestore(),
+        fetchVisitorLogsFromFirestore(),
+      ]);
+      if (fsStats) {
+        setStats((prev) => {
+          const updated = {
+            views: Math.max(prev.views, fsStats.views),
+            visitors: Math.max(prev.visitors, fsStats.visitors),
+            likes: Math.max(prev.likes, fsStats.likes),
+          };
+          saveCachedStats(updated);
+          return updated;
+        });
+      }
+      if (fsEntries.length > 0) {
+        const mergedMap = new Map<string, ActivityEntry>();
+        [...fsEntries, ...serverEntries, ...localEntries].forEach((entry) => {
+          const existing = mergedMap.get(entry.id);
+          if (!existing || (!existing.country && entry.country)) {
+            mergedMap.set(entry.id, entry);
+          }
+        });
+        setActivityLog(
+          Array.from(mergedMap.values()).sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          )
+        );
+      }
+    } catch {
+      // Already unlocked with local & server entries
     }
   };
 
@@ -344,7 +428,8 @@ export const CommunityStatsBar: React.FC = () => {
           <button
             type="button"
             onClick={handleOpenAdminGate}
-            className="inline-flex items-center gap-1.5 text-[12.5px] sm:text-[13px] font-medium text-slate-700 dark:text-slate-200 cursor-default bg-transparent border-0 p-0"
+            title="Unlock Views & Visitors log"
+            className="inline-flex items-center gap-1.5 text-[12.5px] sm:text-[13px] font-medium text-slate-700 dark:text-slate-200 cursor-pointer hover:opacity-80 transition-opacity bg-transparent border-0 p-0"
           >
             <Eye size={14} className="text-cyan-600 dark:text-cyan-300 shrink-0" />
             <span className="text-slate-500 dark:text-slate-400">Views</span>
@@ -358,7 +443,8 @@ export const CommunityStatsBar: React.FC = () => {
           <button
             type="button"
             onClick={handleOpenAdminGate}
-            className="inline-flex items-center gap-1.5 text-[12.5px] sm:text-[13px] font-medium text-slate-700 dark:text-slate-200 cursor-default bg-transparent border-0 p-0"
+            title="Unlock Views & Visitors log"
+            className="inline-flex items-center gap-1.5 text-[12.5px] sm:text-[13px] font-medium text-slate-700 dark:text-slate-200 cursor-pointer hover:opacity-80 transition-opacity bg-transparent border-0 p-0"
           >
             <Users size={14} className="text-violet-600 dark:text-violet-300 shrink-0" />
             <span className="text-slate-500 dark:text-slate-400">Visitors</span>
@@ -395,7 +481,8 @@ export const CommunityStatsBar: React.FC = () => {
             <button
               type="button"
               onClick={handleOpenAdminGate}
-              className="font-mono font-bold tabular-nums px-2 py-1 rounded-md bg-white/75 dark:bg-black/30 text-slate-900 dark:text-white text-[12px] cursor-default border-0"
+              title="Unlock Likes & Visitors log"
+              className="font-mono font-bold tabular-nums px-2 py-1 rounded-md bg-white/75 dark:bg-black/30 text-slate-900 dark:text-white text-[12px] cursor-pointer hover:opacity-80 border-0"
             >
               {formatStat(stats.likes)}
             </button>
@@ -505,9 +592,10 @@ export const CommunityStatsBar: React.FC = () => {
             )}
             <button
               type="submit"
-              className="w-full py-2 rounded-xl text-[13px] font-bold bg-slate-900 text-white hover:bg-slate-800 cursor-pointer"
+              disabled={pinBusy}
+              className="w-full py-2 rounded-xl text-[13px] font-bold bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
             >
-              Unlock
+              {pinBusy ? 'Unlocking...' : 'Unlock'}
             </button>
           </form>
         </div>
@@ -546,9 +634,37 @@ export const CommunityStatsBar: React.FC = () => {
               </button>
             </div>
 
+            {/* Live Unlocked Summary Cards */}
+            <div className="grid grid-cols-3 gap-2.5 px-4 pt-4">
+              <div className="rounded-xl bg-cyan-50 border border-cyan-200/80 px-3 py-2.5 text-center">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-cyan-700">
+                  Views
+                </div>
+                <div className="font-mono text-lg font-extrabold text-slate-900 tabular-nums mt-0.5">
+                  {formatStat(stats.views)}
+                </div>
+              </div>
+              <div className="rounded-xl bg-violet-50 border border-violet-200/80 px-3 py-2.5 text-center">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-violet-700">
+                  Visitors
+                </div>
+                <div className="font-mono text-lg font-extrabold text-slate-900 tabular-nums mt-0.5">
+                  {formatStat(stats.visitors)}
+                </div>
+              </div>
+              <div className="rounded-xl bg-rose-50 border border-rose-200/80 px-3 py-2.5 text-center">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-rose-700">
+                  Likes
+                </div>
+                <div className="font-mono text-lg font-extrabold text-slate-900 tabular-nums mt-0.5">
+                  {formatStat(stats.likes)}
+                </div>
+              </div>
+            </div>
+
             <div className="flex-1 overflow-y-auto p-4 studio-scroll">
               {activityLog.length === 0 ? (
-                <div className="py-12 text-center text-[13.5px] text-slate-500">
+                <div className="py-10 text-center text-[13.5px] text-slate-500">
                   No visitor or liker activity recorded yet.
                 </div>
               ) : (

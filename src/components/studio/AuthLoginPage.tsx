@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
+  Copy,
   Eye,
   EyeOff,
   Globe,
@@ -13,7 +14,7 @@ import {
   User as UserIcon,
 } from 'lucide-react';
 import { COUNTRY_OPTIONS, CountryOption } from '../../studio/countries';
-import { useStudioAuth } from './AuthContext';
+import { formatFirebaseAuthError, useStudioAuth } from './AuthContext';
 import { BrandEmblem } from './BrandEmblem';
 
 interface AuthLoginPageProps {
@@ -22,34 +23,7 @@ interface AuthLoginPageProps {
 }
 
 function formatLoginError(err: unknown): string {
-  const code =
-    typeof err === 'object' && err && 'code' in err ? String((err as { code?: unknown }).code) : '';
-  const host = typeof window !== 'undefined' ? window.location.hostname : '';
-  switch (code) {
-    case 'auth/popup-closed-by-user':
-    case 'auth/cancelled-popup-request':
-      return 'Sign-in popup was closed before completing. Please try again.';
-    case 'auth/popup-blocked':
-      return 'Popup was blocked by your browser. Please allow popups and try again.';
-    case 'auth/unauthorized-domain':
-      return `Add "${host}" to Authorized Domains in Firebase Console (Authentication → Settings → Authorized domains).`;
-    case 'auth/network-request-failed':
-      return 'Network error during sign-in. Check your connection and try again.';
-    case 'auth/invalid-email':
-      return 'Please enter a valid email address.';
-    case 'auth/invalid-credential':
-    case 'auth/wrong-password':
-    case 'auth/user-not-found':
-      return 'Incorrect email or password.';
-    case 'auth/email-already-in-use':
-      return 'An account with this email already exists. Try signing in instead.';
-    case 'auth/weak-password':
-      return 'Password should be at least 6 characters.';
-    case 'auth/operation-not-allowed':
-      return 'This sign-in method is not enabled yet in Firebase Console.';
-    default:
-      return err instanceof Error ? err.message : 'Unable to sign in right now. Please try again.';
-  }
+  return formatFirebaseAuthError(err);
 }
 
 export const AuthLoginPage: React.FC<AuthLoginPageProps> = ({
@@ -83,7 +57,22 @@ export const AuthLoginPage: React.FC<AuthLoginPageProps> = ({
 
   const [busy, setBusy] = useState<'google' | 'email' | 'guest' | 'onboarding' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copiedHost, setCopiedHost] = useState(false);
   const [exiting, setExiting] = useState(false);
+
+  const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
+  const isDomainError = Boolean(error && /authorized domain/i.test(error));
+
+  const copyCurrentHost = async () => {
+    if (!currentHost) return;
+    try {
+      await navigator.clipboard.writeText(currentHost);
+      setCopiedHost(true);
+      window.setTimeout(() => setCopiedHost(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   useEffect(() => {
     if (startAtOnboarding) {
@@ -204,7 +193,7 @@ export const AuthLoginPage: React.FC<AuthLoginPageProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Sign in to MULTI STUDIO"
-      className={`fixed inset-0 z-[10000] flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-[#05080f] text-slate-100 transition-all duration-400 ease-out ${
+      className={`fixed inset-0 z-[10000] flex items-start sm:items-center justify-center p-4 sm:p-6 py-6 overflow-y-auto bg-[#05080f] text-slate-100 transition-all duration-400 ease-out ${
         exiting ? 'opacity-0 scale-[0.985] pointer-events-none' : 'opacity-100 scale-100'
       }`}
     >
@@ -562,12 +551,22 @@ export const AuthLoginPage: React.FC<AuthLoginPageProps> = ({
             </div>
 
             {error && (
-              <p
+              <div
                 role="alert"
-                className="rounded-xl border border-rose-400/35 bg-rose-500/12 px-3.5 py-2.5 text-[12.5px] text-rose-200 leading-snug"
+                className="rounded-xl border border-rose-400/35 bg-rose-500/12 px-3.5 py-2.5 text-[12.5px] text-rose-200 leading-snug space-y-2"
               >
-                {error}
-              </p>
+                <p>{error}</p>
+                {isDomainError && currentHost && (
+                  <button
+                    type="button"
+                    onClick={() => void copyCurrentHost()}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11.5px] font-semibold cursor-pointer"
+                  >
+                    {copiedHost ? <Check size={13} className="text-emerald-300" /> : <Copy size={13} />}
+                    <span>{copiedHost ? 'Copied!' : `Copy ${currentHost}`}</span>
+                  </button>
+                )}
+              </div>
             )}
 
             <button

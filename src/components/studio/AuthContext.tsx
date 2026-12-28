@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
@@ -9,7 +9,7 @@ import {
   updateProfile,
   User,
 } from 'firebase/auth';
-import { auth, googleProvider } from '../../firebase/config';
+import { auth, ensureAuthPersistence, googleProvider } from '../../firebase/config';
 import {
   recordVisitorLogInFirestore,
   StudioUserProfile,
@@ -44,6 +44,48 @@ export function detectDeviceSummary(): string {
   return `${os} · ${browser}`;
 }
 
+export function formatFirebaseAuthError(err: unknown): string {
+  const code =
+    typeof err === 'object' && err && 'code' in err ? String((err as { code?: unknown }).code) : '';
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+  switch (code) {
+    case 'auth/popup-closed-by-user':
+      return 'Google sign-in popup was closed before finishing. Please try again.';
+    case 'auth/cancelled-popup-request':
+      return 'Another sign-in popup is already open. Please finish or close it, then try again.';
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the Google sign-in popup. Please allow popups for this site and tap Continue with Google again.';
+    case 'auth/unauthorized-domain':
+      return `Domain "${host}" is not authorized yet in Firebase Console. Go to Authentication → Settings → Authorized domains and add "${host}".`;
+    case 'auth/account-exists-with-different-credential':
+      return 'An account already exists with this email using a different sign-in method. Please sign in with Email/Password instead.';
+    case 'auth/configuration-not-found':
+      return 'Google Sign-In provider is not configured in Firebase Console yet. Enable Google under Authentication → Sign-in method.';
+    case 'auth/invalid-api-key':
+      return 'Firebase API key is invalid or restricted. Check your Firebase project settings.';
+    case 'auth/network-request-failed':
+      return 'Network error during Google sign-in. Check your internet connection and try again.';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Incorrect email or password.';
+    case 'auth/email-already-in-use':
+      return 'An account with this email already exists. Try signing in instead.';
+    case 'auth/weak-password':
+      return 'Password should be at least 6 characters.';
+    case 'auth/operation-not-allowed':
+      return 'This sign-in method is not enabled yet in Firebase Console. Enable it under Authentication → Sign-in method.';
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Please wait a minute and try again.';
+    default:
+      return err instanceof Error && err.message
+        ? err.message
+        : 'Unable to sign in right now. Please try again.';
+  }
+}
+
 interface AuthContextValue {
   user: User | null;
   profile: StudioUserProfile | null;
@@ -52,7 +94,8 @@ interface AuthContextValue {
   isAuthenticatedOrGuest: boolean;
   needsOnboarding: boolean;
   authModalOpen: boolean;
-  openAuthModal: () => void;
+  authModalError: string | null;
+  openAuthModal: (initialError?: string) => void;
   closeAuthModal: () => void;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
@@ -108,6 +151,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [localGuest, setLocalGuest] = useState<boolean>(() => readGuestSession());
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalError, setAuthModalError] = useState<string | null>(null);
+
+  // Deduplicate concurrent Firestore profile writes per UID (prevents onAuthStateChanged vs signInWithPopup race)
+  const inflightSyncRef = useRef<Map<string, Promise<StudioUserProfile | null>>>(new Map());
+  const interactiveSignInRef = useRef(false);
 
   const syncUser = useCallback(
     async (
@@ -119,17 +167,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         incrementVisit?: boolean;
       }
     ) => {
-      try {
-        const saved = await upsertStudioUserProfile(u, {
-          ...options,
-          displayName: options?.displayName || (u.isAnonymous ? 'Guest' : undefined),
-        });
-        if (saved) setProfile(saved);
-        return saved;
-      } catch (err) {
-        console.warn('Could not sync user profile to Firestore:', err);
-        return null;
+      const hasCustomOptions = Boolean(
+        options?.displayName || options?.country || options?.countryFlag || options?.incrementVisit
+      );
+      const existingInflight = inflightSyncRef.current.get(u.uid);
+      if (existingInflight && !hasCustomOptions) {
+        return existingInflight;
       }
+
+      const task = (async () => {
+        try {
+          const saved = await upsertStudioUserProfile(u, {
+            ...options,
+            displayName: options?.displayName || (u.isAnonymous ? 'Guest' : undefined),
+          });
+          if (saved) setProfile(saved);
+          return saved;
+        } catch (err) {
+          console.warn('Could not sync user profile to Firestore:', err);
+          return null;
+        } finally {
+          inflightSyncRef.current.delete(u.uid);
+        }
+      })();
+
+      if (!hasCustomOptions) {
+        inflightSyncRef.current.set(u.uid, task);
+      }
+      return task;
     },
     []
   );
@@ -142,6 +207,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!nextUser.isAnonymous) {
           setLocalGuest(false);
           writeGuestSession(false);
+          // If this state change came from an interactive sign-in button, keep onboarding active immediately
+          if (interactiveSignInRef.current) {
+            setNeedsOnboarding(true);
+          }
         }
         void syncUser(nextUser);
       } else {
@@ -153,38 +222,78 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [syncUser]);
 
   const signInWithGoogle = useCallback(async () => {
-    const cred = await signInWithPopup(auth, googleProvider);
-    setLocalGuest(false);
-    writeGuestSession(false);
-    await syncUser(cred.user);
-    setNeedsOnboarding(true);
-    setAuthModalOpen(false);
+    interactiveSignInRef.current = true;
+    try {
+      await ensureAuthPersistence();
+      const cred = await signInWithPopup(auth, googleProvider);
+      setLocalGuest(false);
+      writeGuestSession(false);
+      setUser(cred.user);
+      // Set onboarding BEFORE awaiting Firestore sync so AuthLoginPage never unmounts prematurely
+      setNeedsOnboarding(true);
+      setAuthModalOpen(false);
+      setAuthModalError(null);
+      void syncUser(cred.user);
+    } catch (err) {
+      interactiveSignInRef.current = false;
+      throw err;
+    } finally {
+      window.setTimeout(() => {
+        interactiveSignInRef.current = false;
+      }, 600);
+    }
   }, [syncUser]);
 
   const signInWithEmail = useCallback(
     async (email: string, password: string) => {
-      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-      setLocalGuest(false);
-      writeGuestSession(false);
-      await syncUser(cred.user);
-      setNeedsOnboarding(true);
-      setAuthModalOpen(false);
+      interactiveSignInRef.current = true;
+      try {
+        await ensureAuthPersistence();
+        const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+        setLocalGuest(false);
+        writeGuestSession(false);
+        setUser(cred.user);
+        setNeedsOnboarding(true);
+        setAuthModalOpen(false);
+        setAuthModalError(null);
+        void syncUser(cred.user);
+      } catch (err) {
+        interactiveSignInRef.current = false;
+        throw err;
+      } finally {
+        window.setTimeout(() => {
+          interactiveSignInRef.current = false;
+        }, 600);
+      }
     },
     [syncUser]
   );
 
   const signUpWithEmail = useCallback(
     async (name: string, email: string, password: string) => {
-      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-      const trimmedName = name.trim().slice(0, 64);
-      if (trimmedName) {
-        await updateProfile(cred.user, { displayName: trimmedName });
+      interactiveSignInRef.current = true;
+      try {
+        await ensureAuthPersistence();
+        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        const trimmedName = name.trim().slice(0, 64);
+        if (trimmedName) {
+          await updateProfile(cred.user, { displayName: trimmedName }).catch(() => {});
+        }
+        setLocalGuest(false);
+        writeGuestSession(false);
+        setUser(cred.user);
+        setNeedsOnboarding(true);
+        setAuthModalOpen(false);
+        setAuthModalError(null);
+        void syncUser(cred.user, { displayName: trimmedName || undefined });
+      } catch (err) {
+        interactiveSignInRef.current = false;
+        throw err;
+      } finally {
+        window.setTimeout(() => {
+          interactiveSignInRef.current = false;
+        }, 600);
       }
-      setLocalGuest(false);
-      writeGuestSession(false);
-      await syncUser(cred.user, { displayName: trimmedName || undefined });
-      setNeedsOnboarding(true);
-      setAuthModalOpen(false);
     },
     [syncUser]
   );
@@ -251,7 +360,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               country: cleanedCountry,
               countryFlag: cleanedFlag,
             }
-          : prev
+          : {
+              userId: currentUser?.uid || 'local',
+              displayName: cleanedName,
+              email: currentUser?.email || undefined,
+              photoURL: currentUser?.photoURL || undefined,
+              country: cleanedCountry,
+              countryFlag: cleanedFlag,
+              provider: currentUser?.providerData?.some((p) => p.providerId === 'google.com')
+                ? 'google'
+                : 'email',
+              likedStudio: false,
+              visitsCount: 1,
+            }
       );
       setNeedsOnboarding(false);
     },
@@ -261,23 +382,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const continueAsGuest = useCallback(async () => {
     setNeedsOnboarding(false);
     try {
+      await ensureAuthPersistence();
       const cred = await signInAnonymously(auth);
       setLocalGuest(false);
       writeGuestSession(false);
-      await syncUser(cred.user, { displayName: 'Guest', incrementVisit: true });
+      setUser(cred.user);
+      void syncUser(cred.user, { displayName: 'Guest', incrementVisit: true });
       setAuthModalOpen(false);
+      setAuthModalError(null);
     } catch {
       // Fallback cleanly if Anonymous Auth is disabled or blocked in Firebase Console
       setLocalGuest(true);
       writeGuestSession(true);
       setAuthModalOpen(false);
+      setAuthModalError(null);
     }
   }, [syncUser]);
 
   const signOutUser = useCallback(async () => {
+    interactiveSignInRef.current = false;
     setLocalGuest(false);
     writeGuestSession(false);
     setNeedsOnboarding(false);
+    setAuthModalError(null);
     if (auth.currentUser) {
       await signOut(auth);
     }
@@ -289,6 +416,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await syncUser(auth.currentUser);
     }
   }, [syncUser]);
+
+  const openAuthModal = useCallback((initialError?: string) => {
+    setAuthModalError(initialError || null);
+    setAuthModalOpen(true);
+  }, []);
+
+  const closeAuthModal = useCallback(() => {
+    setAuthModalOpen(false);
+    setAuthModalError(null);
+  }, []);
 
   const isGuest = Boolean(user?.isAnonymous || (!user && localGuest));
   const isAuthenticatedOrGuest = Boolean(user || localGuest);
@@ -303,8 +440,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAuthenticatedOrGuest,
         needsOnboarding,
         authModalOpen,
-        openAuthModal: () => setAuthModalOpen(true),
-        closeAuthModal: () => setAuthModalOpen(false),
+        authModalError,
+        openAuthModal,
+        closeAuthModal,
         signInWithGoogle,
         signInWithEmail,
         signUpWithEmail,
