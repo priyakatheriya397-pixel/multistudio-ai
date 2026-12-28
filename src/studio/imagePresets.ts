@@ -87,3 +87,31 @@ export function enhancePhotorealisticPrompt(
     appliedModifiers: true,
   };
 }
+
+export function getDimensionsForRatio(raw?: string): { width: number; height: number } {
+  const ratio = resolveAspectRatio(raw);
+  if (ratio === '1:1') return { width: 1024, height: 1024 };
+  if (ratio === '9:16') return { width: 720, height: 1280 };
+  return { width: 1280, height: 720 };
+}
+
+/**
+ * Direct photorealistic image URL fallback (Pollinations AI) so Space Bot ALWAYS
+ * renders a real high-definition image even when an API key hits quota or /api/* is unavailable.
+ */
+export function buildPollinationsImageUrl(
+  rawPrompt: string,
+  presetId?: string,
+  rawAspectRatio?: string,
+  seed?: number
+): string {
+  const { enhancedPrompt } = enhancePhotorealisticPrompt(rawPrompt, presetId);
+  const { width, height } = getDimensionsForRatio(rawAspectRatio);
+  const resolvedSeed =
+    typeof seed === 'number' && Number.isFinite(seed)
+      ? Math.floor(Math.abs(seed))
+      : Math.floor(Math.random() * 1_000_000);
+  const encoded = encodeURIComponent(enhancedPrompt.slice(0, 900));
+  return `https://image.pollinations.ai/prompt/${encoded}?width=${width}&height=${height}&nologo=true&enhance=true&seed=${resolvedSeed}`;
+}
+

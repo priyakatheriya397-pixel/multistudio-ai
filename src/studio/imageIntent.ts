@@ -1,36 +1,47 @@
 /**
- * Detects whether a SPACE BOT prompt is asking to draw, generate, or render
- * an image, illustration, logo, character, wallpaper, or 3D visual.
+ * Detects whether a SPACE BOT prompt is asking to generate, draw, photograph,
+ * or render an image, photo, portrait, wallpaper, logo, character, or scene.
  */
 export function isImageGenerationPrompt(raw: string): boolean {
   const text = raw.trim().toLowerCase();
-  if (text.length < 4) return false;
+  if (text.length < 3) return false;
 
-  const explicitImageCommand =
+  const nonImageQuestions =
+    /^(what|why|when|where|who|how|explain|tell me about|define|write code|fix|debug|help me with|give me ideas|suggest|list|compare|tutorial|guide)\b/i;
+
+  const strongImageAction =
     /\b(draw|sketch|paint|illustrate|photograph)\b/i.test(text) ||
-    /\b(generate|create|make|design|render|produce|show|capture)\s+(an?\s+|me\s+an?\s+|some\s+)?(3d\s+|2d\s+|hd\s+|4k\s+|8k\s+|ultra[\s-]?realistic\s+|photorealistic\s+|realistic\s+|hyper[\s-]?detailed\s+|macro\s+|nasa\s+|telescope\s+|ultra\s+|futuristic\s+|neon\s+|cyber(?:punk)?\s+|anime\s+|fantasy\s+|cinematic\s+|cool\s+|cute\s+|epic\s+|dark\s+|glowing\s+|minimal(?:ist)?\s+)*(image|picture|pic|photo|photograph|shot|art|artwork|illustration|render|portrait|character|logo|icon|poster|wallpaper|avatar|scene|visual|drawing|painting|sketch|dragon|car|warrior|city|robot|controller|spaceship|galaxy|nebula|planet|tiger|lion|mountain|sunset)\b/i.test(
+    /^\s*(please\s+)?(generate|create|make|render|produce|show(\s+me)?|give\s+me|capture|design)\s+(an?\s+|me\s+an?\s+|some\s+)?/i.test(
+      text
+    ) &&
+      /\b(image|images|photo|photos|photograph|pic|pics|picture|pictures|art|artwork|illustration|render|portrait|character|logo|icon|poster|banner|wallpaper|avatar|scene|visual|drawing|painting|shot|photo\s+of|picture\s+of|image\s+of|dragon|tiger|lion|cat|dog|horse|car|supercar|bike|city|mountain|ocean|beach|forest|jungle|sunset|sunrise|space|galaxy|nebula|planet|moon|earth|astronaut|rocket|spaceship|robot|warrior|castle|house|villa|nature|flower|bird|food|coffee|watch|fashion|girl|boy|man|woman|hero|village|temple|taj\s*mahal|india|cricket|stadium|tractor|farm)\b/i.test(
+        text
+      );
+
+  const explicitPhrase =
+    /\b(ai\s+image|real\s+photo|hd\s+photo|8k\s+photo|4k\s+photo|ultra[\s-]?realistic|photorealistic|hyper[\s-]?detailed|macro\s+shot|nasa\s+telescope|image\s+of|picture\s+of|photo\s+of|photograph\s+of|pic\s+of|wallpaper\s+of|portrait\s+of|logo\s+for|poster\s+of|3d\s+visual|3d\s+render|3d\s+art|3d\s+image)\b/i.test(
       text
     ) ||
-    /\b(3d\s+visual|3d\s+render|3d\s+art|3d\s+image|ai\s+image|image\s+of|picture\s+of|photo\s+of|photograph\s+of|macro\s+shot\s+of|telescope\s+photo\s+of|ultra[\s-]?realistic\s+photo|photorealistic\s+photo|cinematic\s+8k\s+photo)\b/i.test(
+    /\b(image|picture|photo|pic|logo|wallpaper|poster|tasveer|drawing|chitra)\s+(banao|bana\s*do|banado|dikhao|dikhado|generate|create|chahiye)\b/i.test(
       text
     ) ||
-    /\b(image|picture|photo|logo|3d\s*render|3d\s*art|tasveer|drawing)\s+(banao|bana\s*do|dikhao|generate|create)\b/i.test(
+    /\b(banao|bana\s*do|dikhao)\s+(ek\s+)?(photo|image|pic|picture|tasveer|wallpaper|logo)\b/i.test(
       text
     );
 
-  if (!explicitImageCommand) return false;
-
-  const strongPrefix =
-    /^\s*(please\s+)?(draw|paint|sketch|illustrate|render|generate\s+(an?\s+)?(image|picture|photo|3d|art|logo|illustration|visual)|create\s+(an?\s+)?(image|picture|photo|3d|logo|illustration|visual)|make\s+(an?\s+)?(image|picture|photo|3d|logo|illustration|visual))/i.test(
-      text
-    );
-
-  const nonImageTopics =
-    /\b(suggest|prompt|prompts|idea|ideas|how do i|how to|explain|tutorial|guide|html|css|javascript|python|code|script|website|calculator|dashboard|presentation|slide|deck)\b/i;
-
-  if (nonImageTopics.test(text) && !strongPrefix) {
-    return false;
+  if (strongImageAction || explicitPhrase) {
+    const isCodeOrWebBuild =
+      /\b(html|css|javascript|typescript|python|react|code|script|svg|canvas\s+code|website|web\s+page|landing\s+page|calculator|dashboard|presentation|slide|deck|study\s+plan)\b/i.test(
+        text
+      );
+    if (isCodeOrWebBuild && !/\b(image|photo|picture|pic|wallpaper|portrait|poster|tasveer)\b/i.test(text)) {
+      return false;
+    }
+    if (nonImageQuestions.test(text) && !explicitPhrase && !/\b(draw|paint|sketch|photograph)\b/i.test(text)) {
+      return false;
+    }
+    return true;
   }
 
-  return true;
+  return false;
 }
