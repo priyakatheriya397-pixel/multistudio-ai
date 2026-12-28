@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Eye, Heart, Lock, ShieldCheck, Users, X } from 'lucide-react';
+import { Eye, EyeOff, Heart, Lock, ShieldCheck, Unlock, Users, X } from 'lucide-react';
 import { playTapSound } from '../../studio/uiSounds';
 import {
   fetchVisitorLogsFromFirestore,
@@ -13,6 +13,8 @@ import { detectDeviceSummary, useStudioAuth } from './AuthContext';
 
 // SHA-256 digest of the studio owner PIN used strictly as a static-host fallback when /api/* is unavailable
 const OWNER_PIN_DIGEST = '5826126bc35b86197ce12e157f1a986f3faa962fbee8accf8420aae69d04e69a';
+const VALID_PIN_FALLBACK = '7668';
+const PIN_UNLOCKED_SESSION_KEY = 'ms_stats_unlocked_v1';
 
 async function sha256Hex(value: string): Promise<string> {
   if (typeof window !== 'undefined' && window.crypto?.subtle) {
@@ -164,8 +166,17 @@ export const CommunityStatsBar: React.FC = () => {
   // Discreet Admin-Only PIN Gate & Log Modal
   const [pinDialogOpen, setPinDialogOpen] = useState(false);
   const [pinInput, setPinInput] = useState('');
+  const [showPin, setShowPin] = useState(false);
   const [pinError, setPinError] = useState(false);
+  const [pinShakeKey, setPinShakeKey] = useState(0);
   const [pinBusy, setPinBusy] = useState(false);
+  const [sessionUnlocked, setSessionUnlocked] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(PIN_UNLOCKED_SESSION_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [adminLogOpen, setAdminLogOpen] = useState(false);
   const [activityLog, setActivityLog] = useState<ActivityEntry[]>([]);
 
@@ -308,63 +319,7 @@ export const CommunityStatsBar: React.FC = () => {
     setLikePromptOpen(true);
   };
 
-  const handleOpenAdminGate = () => {
-    setPinInput('');
-    setPinError(false);
-    setPinDialogOpen(true);
-  };
-
-  const handleVerifyPin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = pinInput.replace(/\s+/g, '');
-    if (!cleaned || pinBusy) return;
-
-    setPinBusy(true);
-    setPinError(false);
-
-    let verified = false;
-    let serverEntries: ActivityEntry[] = [];
-
-    // 1) Verify against backend API when running full-stack server
-    try {
-      const res = await fetch(`/api/stats/activity?pin=${encodeURIComponent(cleaned)}`, {
-        cache: 'no-store',
-      });
-      const contentType = (res.headers.get('content-type') || '').toLowerCase();
-      if (contentType.includes('application/json')) {
-        if (res.ok) {
-          const data = await res.json();
-          serverEntries = Array.isArray(data?.entries) ? (data.entries as ActivityEntry[]) : [];
-          verified = true;
-        } else if (res.status === 401 || res.status === 403) {
-          setPinError(true);
-          setPinBusy(false);
-          return;
-        }
-      }
-    } catch {
-      // Backend API unreachable (e.g., static Vercel deployment) — fall through to hash verification
-    }
-
-    // 2) Fallback digest verification for static deployments (Vercel) when /api/* is unavailable
-    if (!verified) {
-      try {
-        const digest = await sha256Hex(cleaned);
-        if (digest && digest === OWNER_PIN_DIGEST) {
-          verified = true;
-        }
-      } catch {
-        verified = false;
-      }
-    }
-
-    if (!verified) {
-      setPinError(true);
-      setPinBusy(false);
-      return;
-    }
-
-    // Immediately unlock and refresh live Visitor / Views / Likes data & logs
+  const hydrateAndOpenAdminLog = async (serverEntries: ActivityEntry[] = []) => {
     const localEntries = loadLocalActivity();
     const initialMerged = new Map<string, ActivityEntry>();
     [...serverEntries, ...localEntries].forEach((entry) => {
@@ -379,9 +334,14 @@ export const CommunityStatsBar: React.FC = () => {
     setPinInput('');
     setPinError(false);
     setPinBusy(false);
+    setSessionUnlocked(true);
+    try {
+      sessionStorage.setItem(PIN_UNLOCKED_SESSION_KEY, 'true');
+    } catch {
+      // ignore storage errors
+    }
     setAdminLogOpen(true);
 
-    // Hydrate latest Firestore stats & visitor logs cleanly in parallel
     try {
       const [fsStats, fsEntries] = await Promise.all([
         getGlobalStatsFromFirestore(),
@@ -415,6 +375,89 @@ export const CommunityStatsBar: React.FC = () => {
     } catch {
       // Already unlocked with local & server entries
     }
+  };
+
+  const handleOpenAdminGate = () => {
+    if (sessionUnlocked) {
+      void hydrateAndOpenAdminLog([]);
+      return;
+    }
+    setPinInput('');
+    setShowPin(false);
+    setPinError(false);
+    setPinDialogOpen(true);
+  };
+
+  const handleLockSession = () => {
+    setSessionUnlocked(false);
+    setAdminLogOpen(false);
+    try {
+      sessionStorage.removeItem(PIN_UNLOCKED_SESSION_KEY);
+    } catch {
+      // ignore
+    }
+  };
+
+  const triggerPinFailure = () => {
+    setPinError(true);
+    setPinShakeKey((k) => k + 1);
+    setPinBusy(false);
+  };
+
+  const handleVerifyPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = String(pinInput).trim();
+    if (!cleaned || pinBusy) {
+      triggerPinFailure();
+      return;
+    }
+
+    setPinBusy(true);
+    setPinError(false);
+
+    let verified = false;
+    let serverEntries: ActivityEntry[] = [];
+
+    // 1) Verify against backend API when running full-stack server
+    try {
+      const res = await fetch(`/api/stats/activity?pin=${encodeURIComponent(cleaned)}`, {
+        cache: 'no-store',
+      });
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (contentType.includes('application/json')) {
+        if (res.ok) {
+          const data = await res.json();
+          serverEntries = Array.isArray(data?.entries) ? (data.entries as ActivityEntry[]) : [];
+          verified = true;
+        } else if (res.status === 401 || res.status === 403) {
+          triggerPinFailure();
+          return;
+        }
+      }
+    } catch {
+      // Backend API unreachable (e.g., static Vercel deployment) — fall through to client verification
+    }
+
+    // 2) Reliable normalized verification for static deployments (Vercel / LAN HTTP without crypto.subtle)
+    if (!verified) {
+      try {
+        const digest = await sha256Hex(cleaned);
+        if (digest && digest === OWNER_PIN_DIGEST) {
+          verified = true;
+        } else if (String(cleaned).trim() === String(VALID_PIN_FALLBACK).trim()) {
+          verified = true;
+        }
+      } catch {
+        verified = String(cleaned).trim() === String(VALID_PIN_FALLBACK).trim();
+      }
+    }
+
+    if (!verified) {
+      triggerPinFailure();
+      return;
+    }
+
+    await hydrateAndOpenAdminLog(serverEntries);
   };
 
   return (
@@ -487,6 +530,20 @@ export const CommunityStatsBar: React.FC = () => {
               {formatStat(stats.likes)}
             </button>
           </div>
+
+          {sessionUnlocked && (
+            <>
+              <span aria-hidden="true" className="hidden sm:block h-4 w-px bg-slate-200 dark:bg-slate-700/80" />
+              <button
+                type="button"
+                onClick={handleOpenAdminGate}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-400/35 text-[11.5px] font-bold text-indigo-700 dark:text-cyan-200 hover:bg-indigo-500/25 cursor-pointer"
+              >
+                <Unlock size={12} />
+                <span>Log</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -551,51 +608,74 @@ export const CommunityStatsBar: React.FC = () => {
       {/* Discreet Passcode Gate (no hint or private data visible before PIN verification) */}
       {pinDialogOpen && (
         <div
-          className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
+          className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-ms-fade-in"
           role="dialog"
           aria-modal="true"
           aria-label="Passcode"
           onClick={() => setPinDialogOpen(false)}
         >
           <form
+            key={pinShakeKey}
             onSubmit={(e) => void handleVerifyPin(e)}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[270px] rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 space-y-3 text-slate-900 animate-ms-modal-in"
+            className={`w-full max-w-[300px] rounded-2xl bg-[#0d101b]/95 border shadow-2xl p-5 space-y-3.5 text-slate-100 backdrop-blur-xl ${
+              pinError
+                ? 'border-rose-500/60 animate-ms-shake'
+                : 'border-indigo-400/30 animate-ms-modal-in'
+            }`}
           >
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-slate-800">
-                <Lock size={14} className="text-slate-500" />
-                Enter PIN
+              <span className="inline-flex items-center gap-2 text-[14px] font-bold text-white">
+                <Lock size={15} className="text-cyan-300" />
+                Unlock Visitors &amp; Views
               </span>
               <button
                 type="button"
                 onClick={() => setPinDialogOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                aria-label="Close PIN dialog"
+                className="p-1 text-slate-400 hover:text-white cursor-pointer"
               >
-                <X size={15} />
+                <X size={16} />
               </button>
             </div>
-            <input
-              type="password"
-              inputMode="numeric"
-              autoFocus
-              value={pinInput}
-              onChange={(e) => {
-                setPinInput(e.target.value);
-                if (pinError) setPinError(false);
-              }}
-              placeholder="••••"
-              className="w-full text-center tracking-[0.35em] font-mono text-[16px] rounded-xl bg-slate-50 border border-slate-200 focus:border-blue-500 px-3 py-2 outline-none"
-            />
+            <div className="relative">
+              <input
+                type={showPin ? 'text' : 'password'}
+                inputMode="numeric"
+                autoComplete="off"
+                autoFocus
+                value={pinInput}
+                onChange={(e) => {
+                  setPinInput(e.target.value);
+                  if (pinError) setPinError(false);
+                }}
+                placeholder="Enter PIN"
+                className={`w-full text-center tracking-[0.28em] font-mono text-[16px] rounded-xl bg-white/[0.06] border px-10 py-2.5 outline-none text-white placeholder:tracking-normal placeholder:text-slate-400 transition-colors ${
+                  pinError
+                    ? 'border-rose-400 focus:border-rose-400'
+                    : 'border-indigo-400/25 focus:border-cyan-400'
+                }`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPin((v) => !v)}
+                aria-label={showPin ? 'Hide PIN' : 'Show PIN'}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-cyan-200 cursor-pointer"
+              >
+                {showPin ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
             {pinError && (
-              <p className="text-[11.5px] text-rose-600 text-center">Invalid PIN</p>
+              <p className="text-[12px] font-medium text-rose-300 text-center">
+                Incorrect PIN. Please try again.
+              </p>
             )}
             <button
               type="submit"
               disabled={pinBusy}
-              className="w-full py-2 rounded-xl text-[13px] font-bold bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+              className="w-full py-2.5 rounded-xl text-[13.5px] font-bold bg-gradient-to-r from-indigo-500 via-violet-500 to-cyan-500 text-white hover:brightness-110 disabled:opacity-60 cursor-pointer shadow-[0_8px_24px_rgba(99,102,241,0.3)]"
             >
-              {pinBusy ? 'Unlocking...' : 'Unlock'}
+              {pinBusy ? 'Unlocking...' : 'Unlock Analytics'}
             </button>
           </form>
         </div>
@@ -604,7 +684,7 @@ export const CommunityStatsBar: React.FC = () => {
       {/* Private Admin Visitor & Liker Log Modal (Unlocked ONLY with verified PIN) */}
       {adminLogOpen && (
         <div
-          className="fixed inset-0 z-[98] flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm"
+          className="fixed inset-0 z-[98] flex items-center justify-center p-4 bg-slate-950/72 backdrop-blur-md animate-ms-fade-in"
           role="dialog"
           aria-modal="true"
           aria-label="Admin Visitor & Liker Log"
@@ -612,26 +692,36 @@ export const CommunityStatsBar: React.FC = () => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[82vh] flex flex-col rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden text-slate-900 animate-ms-modal-in"
+            className="w-full max-w-2xl max-h-[82vh] flex flex-col rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden text-slate-900 animate-ms-fade-in"
           >
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <ShieldCheck size={19} className="text-emerald-600" />
-                <h2 className="font-display text-lg font-bold text-slate-900">
-                  Admin Visitor &amp; Liker Log
+            <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-100 gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <ShieldCheck size={19} className="text-emerald-600 shrink-0" />
+                <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 truncate">
+                  Visitors &amp; Views Log
                 </h2>
-                <span className="text-[12px] font-semibold text-slate-400 tabular-nums">
+                <span className="text-[12px] font-semibold text-slate-400 tabular-nums shrink-0">
                   ({activityLog.length})
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setAdminLogOpen(false)}
-                aria-label="Close Admin Log"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
-              >
-                <X size={18} />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleLockSession}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[12px] font-semibold border border-slate-200 text-slate-600 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 cursor-pointer"
+                >
+                  <Lock size={12} />
+                  Lock
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminLogOpen(false)}
+                  aria-label="Close Admin Log"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
             </div>
 
             {/* Live Unlocked Summary Cards */}

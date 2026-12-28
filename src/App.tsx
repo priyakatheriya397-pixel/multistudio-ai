@@ -11,6 +11,7 @@ import { WebsiteBuilderPage } from './components/studio/WebsiteBuilderPage';
 import { PublishedViewerPage } from './components/studio/PublishedViewerPage';
 import { InstalledAppViewer } from './components/studio/InstalledAppViewer';
 import { IronBellGamePage } from './components/studio/IronBellGamePage';
+import { SketchToGamePage } from './components/studio/SketchToGamePage';
 import { ExploreFarmingPage } from './components/studio/ExploreFarmingPage';
 import { ExploreSportsPage } from './components/studio/ExploreSportsPage';
 import { UpgradeModal } from './components/studio/UpgradeModal';
@@ -33,6 +34,7 @@ const PAGE_LABELS: Record<Exclude<ActivePage, 'home'>, string> = {
   website: 'Create Website',
   app: 'Create App',
   presentation: 'Create Presentation',
+  'draw-to-game': 'Draw to Game',
   game: 'Create Game',
   'play-game': 'IRON BELL',
   farming: 'Explore Farming',
@@ -232,12 +234,13 @@ const StudioAppContent: React.FC = () => {
     activePage === 'app' ||
     activePage === 'game' ||
     activePage === 'presentation' ||
+    activePage === 'draw-to-game' ||
     activePage === 'farming' ||
     activePage === 'sports' ||
     (activePage === 'play-game' && ironBellPlaying);
 
   return (
-    <div className="relative min-h-screen bg-[#f4f7fb] dark:bg-[#060911] text-slate-900 dark:text-[#f4f7fb] flex flex-col transition-colors duration-200">
+    <div className="relative min-h-screen bg-[#f4f7fb] dark:bg-[#090a0f] text-slate-900 dark:text-[#f4f7fb] flex flex-col transition-colors duration-200">
       <PageAmbientBackground activePage={activePage} />
 
       <div className="relative z-10 flex flex-col min-h-screen">
@@ -314,6 +317,10 @@ const StudioAppContent: React.FC = () => {
               initialPrompt={pendingPrompt}
               onGoHome={() => navigateToPage('home')}
             />
+          )}
+
+          {activePage === 'draw-to-game' && (
+            <SketchToGamePage onGoHome={() => navigateToPage('home')} />
           )}
 
           {activePage === 'play-game' && (

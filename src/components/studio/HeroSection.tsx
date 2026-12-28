@@ -107,7 +107,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     if (!container) return;
 
     const isDark = theme === 'dark';
-    const bgHex = isDark ? 0x060911 : 0xf4f7fb;
+    const bgHex = isDark ? 0x090a0f : 0xf4f7fb;
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let rafId = 0;
     let renderer: THREE.WebGLRenderer | null = null;
@@ -293,7 +293,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         if (!fallbackCanvas) return;
         const w = (fallbackCanvas.width = container.clientWidth || window.innerWidth);
         const h = (fallbackCanvas.height = container.clientHeight || window.innerHeight);
-        ctx.fillStyle = isDark ? '#060911' : '#f4f7fb';
+        ctx.fillStyle = isDark ? '#090a0f' : '#f4f7fb';
         ctx.fillRect(0, 0, w, h);
         for (const p of pts) {
           p.x = (p.x + p.vx + 1) % 1;
@@ -324,7 +324,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       <div ref={containerRef} className="absolute inset-0 z-0 pointer-events-none" aria-hidden="true" />
 
       <div
-        className="absolute inset-0 z-[1] pointer-events-none bg-gradient-to-b from-transparent via-transparent to-[#f4f7fb]/45 dark:to-[#060911]/55"
+        className="absolute inset-0 z-[1] pointer-events-none bg-gradient-to-b from-transparent via-transparent to-[#f4f7fb]/45 dark:to-[#090a0f]/60"
         aria-hidden="true"
       />
 

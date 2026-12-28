@@ -45,6 +45,7 @@ function resolveBackgroundKey(page: ActivePage): BackgroundKey {
   switch (page) {
     case 'home':
     case 'create-hub':
+    case 'draw-to-game':
     case 'farming':
     case 'sports':
       return 'home';
@@ -82,9 +83,9 @@ export const PageAmbientBackground: React.FC<PageAmbientBackgroundProps> = ({ ac
               key={layer.key}
               className={`absolute inset-0 transition-opacity duration-700 ease-out motion-reduce:transition-none ${
                 isActive ? 'opacity-100' : 'opacity-0'
-              } bg-[#f4f7fb] dark:bg-[#060911]`}
+              } bg-[#f4f7fb] dark:bg-[#090a0f]`}
             >
-              <div className="hidden dark:block absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,rgba(15,23,42,0.55),#060911_72%)]" />
+              <div className="hidden dark:block absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,rgba(30,27,75,0.34),#090a0f_72%)]" />
             </div>
           );
         }

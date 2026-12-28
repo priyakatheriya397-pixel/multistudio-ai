@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LogIn, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
+import { LogIn, LogOut, Menu, Moon, ScanLine, Sun, X } from 'lucide-react';
 import { BrandEmblem } from './BrandEmblem';
 import { formatFirebaseAuthError, useStudioAuth } from './AuthContext';
 import { AccentGemSwitcher } from './AccentGemSwitcher';
@@ -10,6 +10,7 @@ export type ActivePage =
   | 'website'
   | 'app'
   | 'presentation'
+  | 'draw-to-game'
   | 'game'
   | 'play-game'
   | 'farming'
@@ -36,6 +37,7 @@ const NAV_ITEMS: NavItem[] = [
   { page: 'website', label: 'Create Website', shortLabel: 'Create Website' },
   { page: 'app', label: 'Create App', shortLabel: 'Create App' },
   { page: 'presentation', label: 'Create Presentation', shortLabel: 'Create Presentation' },
+  { page: 'draw-to-game', label: 'Draw to Game', shortLabel: 'Draw to Game' },
   { page: 'play-game', label: '🎮 Play Game', shortLabel: '🎮 Play Game' },
   { page: 'about', label: 'About Us' },
   { page: 'contact', label: 'Contact Us' },
@@ -93,7 +95,7 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
 
   return (
     <>
-      <header className="sticky top-0 left-0 right-0 z-50 bg-white/92 dark:bg-[#060911]/92 backdrop-blur-xl border-b border-slate-200 dark:border-slate-400/14">
+      <header className="sticky top-0 left-0 right-0 z-50 bg-white/92 dark:bg-[#090A0F]/88 backdrop-blur-xl border-b border-slate-200 dark:border-indigo-400/18">
         {/* Top Bar: Brand + Google Auth / Account + Controls */}
         <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-5">
           <button
@@ -118,12 +120,32 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
 
           <nav
             aria-label="Primary navigation"
-            className="hidden xl:flex items-center gap-5 text-[13px] font-medium text-slate-600 dark:text-slate-300"
+            className="hidden xl:flex items-center gap-4 text-[13px] font-medium text-slate-600 dark:text-slate-300"
           >
             {NAV_ITEMS.map((item) => {
               const isActive = item.matchPages
                 ? item.matchPages.includes(activePage)
                 : activePage === item.page;
+              if (item.page === 'draw-to-game') {
+                return (
+                  <button
+                    key={item.page}
+                    type="button"
+                    onClick={() => handlePick(item.page)}
+                    className={`relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg whitespace-nowrap shrink-0 border transition-all duration-150 cursor-pointer ${
+                      isActive
+                        ? 'bg-indigo-500/25 border-cyan-400/65 text-white font-semibold shadow-[0_0_18px_rgba(99,102,241,0.35)]'
+                        : 'bg-indigo-500/12 border-indigo-400/35 text-indigo-700 dark:text-cyan-200 hover:bg-indigo-500/22 hover:border-cyan-400/55 shadow-[0_0_14px_rgba(99,102,241,0.16)]'
+                    }`}
+                  >
+                    <ScanLine size={13} className="text-indigo-500 dark:text-cyan-300 shrink-0" />
+                    <span>{item.shortLabel || item.label}</span>
+                    <span className="px-1 py-[1px] rounded text-[9px] font-extrabold tracking-wider uppercase bg-gradient-to-r from-indigo-500 to-cyan-400 text-[#050811]">
+                      NEW
+                    </span>
+                  </button>
+                );
+              }
               return (
                 <button
                   key={item.page}
@@ -261,7 +283,7 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
         </div>
 
         {/* Mobile/Tablet Secondary Row: Main Menu clearly positioned BELOW "Continue with Google" / Sign-In header */}
-        <div className="xl:hidden border-t border-slate-200/80 dark:border-slate-400/12 bg-white/96 dark:bg-[#070b15]/96">
+        <div className="xl:hidden border-t border-slate-200/80 dark:border-indigo-400/14 bg-white/96 dark:bg-[#090A0F]/94">
           <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-11 flex items-center justify-between gap-3">
             <button
               type="button"
@@ -395,6 +417,28 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
               const isActive = item.matchPages
                 ? item.matchPages.includes(activePage)
                 : activePage === item.page;
+              if (item.page === 'draw-to-game') {
+                return (
+                  <button
+                    key={item.page}
+                    type="button"
+                    onClick={() => handlePick(item.page)}
+                    className={`w-full flex items-center justify-between gap-2 px-4 py-3 rounded-xl text-[15px] font-bold transition-all whitespace-nowrap min-h-[46px] cursor-pointer border ${
+                      isActive
+                        ? 'bg-gradient-to-r from-indigo-500/30 via-violet-500/25 to-cyan-500/25 border-cyan-400/65 text-indigo-900 dark:text-white shadow-[0_0_24px_rgba(99,102,241,0.3)]'
+                        : 'bg-gradient-to-r from-indigo-500/14 via-violet-500/10 to-cyan-500/14 border-indigo-400/40 text-indigo-800 dark:text-cyan-100 hover:border-cyan-400/60 shadow-[0_0_16px_rgba(99,102,241,0.16)]'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <ScanLine size={16} className="text-indigo-500 dark:text-cyan-300 shrink-0" />
+                      <span>{item.label}</span>
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider uppercase bg-gradient-to-r from-indigo-500 to-cyan-400 text-[#050811]">
+                      NEW
+                    </span>
+                  </button>
+                );
+              }
               return (
                 <button
                   key={item.page}
