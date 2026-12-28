@@ -483,6 +483,31 @@ async function startServer() {
     }
   });
 
+  async function fetchPollinationsTextFallback(userMessage: string): Promise<string> {
+    const cleanPrompt = userMessage.trim().slice(0, 1400);
+    if (!cleanPrompt) return '';
+    const url = `https://text.pollinations.ai/${encodeURIComponent(cleanPrompt)}?model=openai`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    try {
+      const response = await fetch(url, {
+        method: 'GET',
+        signal: controller.signal,
+        headers: { Accept: 'text/plain, text/markdown, */*' },
+      });
+      if (!response.ok) return '';
+      const raw = (await response.text()).trim();
+      if (!raw) return '';
+      if (/^\s*<!doctype|^\s*<html/i.test(raw)) return '';
+      if (/^\s*\{\s*"error"/i.test(raw)) return '';
+      return raw;
+    } catch {
+      return '';
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   // Bouncing SPACE BOT AI assistant endpoint
   app.post('/api/spacebot/chat', async (req, res) => {
     try {
@@ -493,106 +518,134 @@ async function startServer() {
       if (!Array.isArray(messages) || messages.length === 0) {
         return res.status(400).json({ error: 'Please send a message.' });
       }
-      const ai = getGeminiClient();
-      if (!ai) {
-        return res.status(503).json({
-          error: 'AI chat service is not configured yet. Please ensure GEMINI_API_KEY is set on the server.',
-        });
-      }
-      const history = messages
+
+      const validMessages = messages
         .slice(-10)
-        .filter((m) => typeof m?.text === 'string' && m.text.trim())
-        .map((m) => `${m.role === 'user' ? 'Creator' : 'SPACE BOT'}: ${m.text.trim()}`)
-        .join('\n');
+        .filter((m) => typeof m?.text === 'string' && m.text.trim());
 
-      const hasImage =
-        typeof imageDataUrl === 'string' &&
-        /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(imageDataUrl) &&
-        imageDataUrl.length < 3_500_000;
-
-      const systemInstruction = [
-        'You are SPACE BOT, a helpful, accurate, general-purpose AI assistant inside MULTI STUDIO.',
-        'Directly and accurately answer whatever the user asks—whether general knowledge, current events, science, studies, coding, creative ideas, or website/app help.',
-        'WRITING & FORMATTING RULES:',
-        '- Answer the actual question first clearly and concisely with accurate facts.',
-        '- Use clean Markdown structure: start with a crisp `##` heading when helpful, highlight key terms in **bold**, and use bullet points (`- `) for lists.',
-        '- When sharing code or prompts, wrap them inside proper fenced code blocks.',
-        '- Match the user language naturally (English, Hindi, or Hinglish) when they ask in that language.',
-        '- Never reply with generic app menu tips unless the user actually asks how to navigate MULTI STUDIO.',
-      ].join('\n');
-
-      const promptText = hasImage
-        ? `${history}\n\n[Note: The creator attached an image for reference. Acknowledge it naturally and tailor your response to what they asked.]\nSPACE BOT:`
-        : `${history}\nSPACE BOT:`;
+      const lastUserMessage =
+        [...validMessages].reverse().find((m) => m.role === 'user')?.text.trim() ||
+        validMessages[validMessages.length - 1]?.text.trim() ||
+        '';
 
       let replyText = '';
       let usedEngine = '';
-      let lastErrMsg = '';
 
-      if (hasImage) {
-        const match = imageDataUrl.match(/^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,(.+)$/i);
-        if (match) {
-          const mimeType = match[1] === 'image/jpg' ? 'image/jpeg' : match[1];
-          const base64Data = match[2];
-          try {
-            const multimodalInteraction = await ai.interactions.create({
-              model: GENERATION_MODEL,
-              input: [
-                { type: 'text', text: promptText },
-                { type: 'image', data: base64Data, mime_type: mimeType },
-              ],
-              system_instruction: systemInstruction,
-              generation_config: { thinking_level: 'low' },
-              store: false,
-            });
-            replyText = multimodalInteraction.output_text?.trim() || '';
-            if (replyText) usedEngine = GENERATION_MODEL;
-          } catch (err) {
-            lastErrMsg = err instanceof Error ? err.message : String(err);
-            console.warn('[SPACE BOT] Multimodal chat error:', lastErrMsg);
+      const ai = getGeminiClient();
+      if (ai) {
+        const history = validMessages
+          .map((m) => `${m.role === 'user' ? 'Creator' : 'SPACE BOT'}: ${m.text.trim()}`)
+          .join('\n');
+
+        const hasImage =
+          typeof imageDataUrl === 'string' &&
+          /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(imageDataUrl) &&
+          imageDataUrl.length < 3_500_000;
+
+        const systemInstruction = [
+          'You are SPACE BOT, a helpful, accurate, general-purpose AI assistant inside MULTI STUDIO.',
+          'Directly and accurately answer whatever the user asks—whether general knowledge, current events, science, studies, coding, creative ideas, or website/app help.',
+          'WRITING & FORMATTING RULES:',
+          '- Answer the actual question first clearly and concisely with accurate facts.',
+          '- Use clean Markdown structure: start with a crisp `##` heading when helpful, highlight key terms in **bold**, and use bullet points (`- `) for lists.',
+          '- When sharing code or prompts, wrap them inside proper fenced code blocks.',
+          '- Match the user language naturally (English, Hindi, or Hinglish) when they ask in that language.',
+          '- Never reply with generic app menu tips unless the user actually asks how to navigate MULTI STUDIO.',
+        ].join('\n');
+
+        const promptText = hasImage
+          ? `${history}\n\n[Note: The creator attached an image for reference. Acknowledge it naturally and tailor your response to what they asked.]\nSPACE BOT:`
+          : `${history}\nSPACE BOT:`;
+
+        if (hasImage) {
+          const match = imageDataUrl.match(
+            /^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,(.+)$/i
+          );
+          if (match) {
+            const mimeType = match[1] === 'image/jpg' ? 'image/jpeg' : match[1];
+            const base64Data = match[2];
+            try {
+              const multimodalInteraction = await ai.interactions.create({
+                model: GENERATION_MODEL,
+                input: [
+                  { type: 'text', text: promptText },
+                  { type: 'image', data: base64Data, mime_type: mimeType },
+                ],
+                system_instruction: systemInstruction,
+                generation_config: { thinking_level: 'low' },
+                store: false,
+              });
+              replyText = multimodalInteraction.output_text?.trim() || '';
+              if (replyText) usedEngine = GENERATION_MODEL;
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : String(err);
+              console.warn('[SPACE BOT] Multimodal chat error, will fall back if needed:', msg);
+            }
           }
         }
+
+        if (!replyText) {
+          for (const model of [GENERATION_MODEL, FALLBACK_GENERATION_MODEL]) {
+            try {
+              const interaction = await ai.interactions.create({
+                model,
+                input: promptText,
+                system_instruction: systemInstruction,
+                generation_config: {
+                  thinking_level: model === GENERATION_MODEL ? 'low' : 'minimal',
+                },
+                store: false,
+              });
+              replyText = interaction.output_text?.trim() || '';
+              if (replyText) {
+                usedEngine = model;
+                break;
+              }
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : String(err);
+              console.warn(`[SPACE BOT] ${model} chat error, trying fallback:`, msg);
+              if (/429|quota|rate[- ]?limit|resource[_ ]exhausted/i.test(msg)) {
+                break;
+              }
+            }
+          }
+        }
+      } else {
+        console.warn('[SPACE BOT] Primary Gemini client unavailable, using Pollinations fallback.');
       }
 
-      if (!replyText) {
-        for (const model of [GENERATION_MODEL, FALLBACK_GENERATION_MODEL]) {
-          try {
-            const interaction = await ai.interactions.create({
-              model,
-              input: promptText,
-              system_instruction: systemInstruction,
-              generation_config: {
-                thinking_level: model === GENERATION_MODEL ? 'low' : 'minimal',
-              },
-              store: false,
-            });
-            replyText = interaction.output_text?.trim() || '';
-            if (replyText) {
-              usedEngine = model;
-              break;
-            }
-          } catch (err) {
-            lastErrMsg = err instanceof Error ? err.message : String(err);
-            console.warn(`[SPACE BOT] ${model} chat error:`, lastErrMsg);
-          }
+      // Seamless unlimited zero-key fallback via Pollinations AI Text API
+      if (!replyText && lastUserMessage) {
+        const fallbackReply = await fetchPollinationsTextFallback(lastUserMessage);
+        if (fallbackReply) {
+          replyText = fallbackReply;
+          usedEngine = 'pollinations-openai';
         }
       }
 
       if (!replyText) {
         return res.status(502).json({
-          error:
-            lastErrMsg ||
-            'The AI assistant could not generate a response right now. Please try again in a moment.',
+          error: 'Could not generate a response right now. Please try again in a moment.',
         });
       }
 
-      return res.json({ reply: replyText, engine: usedEngine || GENERATION_MODEL });
+      return res.json({ reply: replyText, engine: usedEngine || 'pollinations-openai' });
     } catch (err) {
-      const msg =
-        err instanceof Error && err.message
-          ? err.message
-          : 'Unexpected error while contacting the AI assistant.';
-      return res.status(502).json({ error: msg });
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn('[SPACE BOT] Unexpected route error, attempting Pollinations fallback:', msg);
+      const bodyMessages = (req.body as { messages?: { role?: string; text?: string }[] })?.messages;
+      const lastUserMessage = Array.isArray(bodyMessages)
+        ? [...bodyMessages].reverse().find((m) => m?.role === 'user' && m?.text?.trim())?.text?.trim() || ''
+        : '';
+      if (lastUserMessage) {
+        const fallbackReply = await fetchPollinationsTextFallback(lastUserMessage);
+        if (fallbackReply) {
+          return res.json({ reply: fallbackReply, engine: 'pollinations-openai' });
+        }
+      }
+      return res.status(502).json({
+        error: 'Could not generate a response right now. Please try again in a moment.',
+      });
     }
   });
 

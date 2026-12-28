@@ -127,6 +127,31 @@ function loadThreads(): ChatThread[] {
   return [createThread()];
 }
 
+async function fetchPollinationsText(userMessage: string): Promise<string> {
+  const cleanPrompt = userMessage.trim().slice(0, 1400);
+  if (!cleanPrompt) return '';
+  const url = `https://text.pollinations.ai/${encodeURIComponent(cleanPrompt)}?model=openai`;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 30000);
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      signal: controller.signal,
+      headers: { Accept: 'text/plain, text/markdown, */*' },
+    });
+    if (!res.ok) return '';
+    const raw = (await res.text()).trim();
+    if (!raw) return '';
+    if (/^\s*<!doctype|^\s*<html/i.test(raw)) return '';
+    if (/^\s*\{\s*"error"/i.test(raw)) return '';
+    return raw;
+  } catch {
+    return '';
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 const CopyReplyButton: React.FC<{ text: string }> = ({ text }) => {
   const [copied, setCopied] = useState(false);
 
@@ -176,7 +201,7 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
 
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [loadingLabel, setLoadingLabel] = useState('Crafting full-width answer...');
+  const [loadingLabel, setLoadingLabel] = useState('Space Bot is thinking...');
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
 
@@ -435,47 +460,36 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
       return;
     }
 
-    setLoadingLabel('Thinking...');
+    setLoadingLabel('Space Bot is thinking...');
     setLoading(true);
 
     let finalReply = '';
-    let errorDetail = '';
     const payload = JSON.stringify({
       messages: updatedMessages.map((m) => ({ role: m.role, text: m.text })),
       imageDataUrl: pendingImage ?? undefined,
     });
 
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const res = await fetch('/api/spacebot/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: payload,
-        });
-        const contentType = (res.headers.get('content-type') || '').toLowerCase();
-        if (!contentType.includes('application/json')) {
-          errorDetail =
-            'The live AI chat endpoint is unavailable on this host. Please open the full-stack server URL to chat with Space Bot.';
-          break;
-        }
+    // 1. Primary AI engine (/api/spacebot/chat -> Gemini with server-side Pollinations fallback)
+    try {
+      const res = await fetch('/api/spacebot/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+      });
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      if (res.ok && contentType.includes('application/json')) {
         const data = await res.json().catch(() => ({}));
-        if (res.ok && typeof data.reply === 'string' && data.reply.trim()) {
+        if (typeof data.reply === 'string' && data.reply.trim()) {
           finalReply = data.reply.trim();
-          errorDetail = '';
-          break;
         }
-        if (typeof data.error === 'string' && data.error.trim()) {
-          errorDetail = data.error.trim();
-        }
-      } catch (err) {
-        errorDetail =
-          err instanceof Error && err.message
-            ? err.message
-            : 'Could not reach the AI chat service.';
       }
-      if (attempt === 0) {
-        await new Promise((r) => window.setTimeout(r, 450));
-      }
+    } catch {
+      // Silently fall through to unlimited free Pollinations AI text fallback
+    }
+
+    // 2. Seamless client-side fallback (handles 429/quota, missing API keys, network errors, or static hosts)
+    if (!finalReply) {
+      finalReply = await fetchPollinationsText(userText);
     }
 
     revealWithSweep(threadId, {
@@ -483,9 +497,7 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
       role: 'assistant',
       text:
         finalReply ||
-        `## Unable to Reach AI Service\n\n${
-          errorDetail || 'I could not get a live AI answer right now. Please try sending your question again.'
-        }`,
+        'I had trouble connecting just now. Please check your internet connection and send your question again.',
       animateOnMount: true,
     });
   };
