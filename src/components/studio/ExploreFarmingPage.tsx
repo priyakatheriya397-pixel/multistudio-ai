@@ -244,11 +244,13 @@ export const ExploreFarmingPage: React.FC<ExploreFarmingPageProps> = ({ onGoHome
                 >
                   <div className="relative aspect-[4/3] w-full bg-slate-100 overflow-hidden">
                     <RealPhotoImg
+                      directUrl={item.imageUrl}
                       query={item.imageQuery}
                       alt={item.name}
                       emoji={item.emoji}
                       accentColor={item.accentColor}
                       fallbackIndex={idx}
+                      loading="eager"
                       className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                     <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-white/92 backdrop-blur text-slate-800 text-[10.5px] font-bold shadow-sm">
@@ -282,10 +284,12 @@ export const ExploreFarmingPage: React.FC<ExploreFarmingPageProps> = ({ onGoHome
             {/* Hero Image */}
             <div className="relative aspect-[16/10] w-full rounded-3xl overflow-hidden border border-slate-200 bg-slate-100 shadow-sm">
               <RealPhotoImg
+                directUrl={selectedItem.imageUrl}
                 query={selectedItem.imageQuery}
                 alt={selectedItem.name}
                 emoji={selectedItem.emoji}
                 accentColor={selectedItem.accentColor}
+                loading="eager"
                 className="w-full h-full object-cover"
               />
               <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-white/95 text-slate-900 text-[12px] font-bold shadow-sm">
