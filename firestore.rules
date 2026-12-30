@@ -309,5 +309,95 @@ service cloud.firestore {
 
       allow update, delete: if false;
     }
+
+    function validDragonCharIds() {
+      return ['ronin', 'monk', 'cyber', 'hunter'];
+    }
+
+    // Validation Blueprint for DragonShadowSave (called on BOTH create and update)
+    function isValidDragonShadowSave(data) {
+      return data.keys().hasAll([
+        'userId',
+        'unlockedLevel',
+        'completedLevels',
+        'goldCoins',
+        'cursedCoins',
+        'selectedCharacter',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'userId',
+        'unlockedLevel',
+        'completedLevels',
+        'goldCoins',
+        'cursedCoins',
+        'selectedCharacter',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.userId is string
+      && isValidId(data.userId)
+      && data.userId == request.auth.uid
+      && data.unlockedLevel is number
+      && data.unlockedLevel >= 1
+      && data.unlockedLevel <= 100
+      && data.completedLevels is list
+      && data.completedLevels.size() <= 100
+      && (
+        data.completedLevels.size() == 0
+        || (
+          data.completedLevels[0] is number
+          && data.completedLevels[0] >= 1
+          && data.completedLevels[0] <= 100
+          && data.completedLevels[data.completedLevels.size() - 1] is number
+          && data.completedLevels[data.completedLevels.size() - 1] >= 1
+          && data.completedLevels[data.completedLevels.size() - 1] <= 100
+        )
+      )
+      && data.goldCoins is number && data.goldCoins >= 0 && data.goldCoins <= 50000000
+      && data.cursedCoins is number && data.cursedCoins >= 0 && data.cursedCoins <= 50000000
+      && data.selectedCharacter is string
+      && data.selectedCharacter.size() <= 16
+      && data.selectedCharacter in validDragonCharIds()
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // --- Dragon Shadow Saves (Strict Owner-Only, Permanent Monotonic Progression) ---
+    match /dragonShadowSaves/{userId} {
+      allow list: if false;
+      allow get: if isValidId(userId) && isOwner(userId);
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidDragonShadowSave(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidDragonShadowSave(incoming())
+        && isValidId(userId)
+        && isOwner(userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().unlockedLevel >= existing().unlockedLevel
+        && incoming().goldCoins >= existing().goldCoins
+        && incoming().cursedCoins >= existing().cursedCoins
+        && incoming().completedLevels.size() >= existing().completedLevels.size()
+        && incoming().completedLevels.hasAll(existing().completedLevels)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'unlockedLevel',
+          'completedLevels',
+          'goldCoins',
+          'cursedCoins',
+          'selectedCharacter',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
   }
 }

@@ -10,10 +10,12 @@ import { StudioWorkspace } from './components/studio/StudioWorkspace';
 import { WebsiteBuilderPage } from './components/studio/WebsiteBuilderPage';
 import { PublishedViewerPage } from './components/studio/PublishedViewerPage';
 import { InstalledAppViewer } from './components/studio/InstalledAppViewer';
-import { IronBellGamePage } from './components/studio/IronBellGamePage';
+import { DragonShadowPage } from './components/studio/DragonShadowPage';
 import { SketchToGamePage } from './components/studio/SketchToGamePage';
 import { ExploreFarmingPage } from './components/studio/ExploreFarmingPage';
 import { ExploreSportsPage } from './components/studio/ExploreSportsPage';
+import { SolveQuizPage } from './components/studio/SolveQuizPage';
+import { TimeMachinePage } from './components/studio/TimeMachinePage';
 import { UpgradeModal } from './components/studio/UpgradeModal';
 import { AboutSection } from './components/studio/AboutSection';
 import { ContactSection } from './components/studio/ContactSection';
@@ -24,7 +26,8 @@ import { BrandEmblem } from './components/studio/BrandEmblem';
 import { SpaceBot } from './components/studio/SpaceBot';
 import { PageAmbientBackground } from './components/studio/PageAmbientBackground';
 import { IntroSplashScreen } from './components/studio/IntroSplashScreen';
-import { playTapSound, playWhooshSound, primeUiAudio, setAmbientAllowed } from './studio/uiSounds';
+import { ExitCelebrationModal } from './components/studio/ExitCelebrationModal';
+import { playClickSound, playWhooshSound, primeUiAudio, setAmbientAllowed } from './studio/uiSounds';
 import { decodePlayableHtml } from './studio/publishedStore';
 
 const THEME_KEY = 'multi_studio_theme_v1';
@@ -36,9 +39,11 @@ const PAGE_LABELS: Record<Exclude<ActivePage, 'home'>, string> = {
   presentation: 'Create Presentation',
   'draw-to-game': 'Draw to Game',
   game: 'Create Game',
-  'play-game': 'IRON BELL',
+  'play-game': 'Dragon Shadow',
   farming: 'Explore Farming',
   sports: 'Explore Sports',
+  quiz: 'Solve Quiz',
+  'time-machine': 'AI Time Machine',
   about: 'About Us',
   contact: 'Contact Us',
 };
@@ -87,6 +92,7 @@ const StudioAppContent: React.FC = () => {
     () => !parseInstalledAppId() && !parsePublishedProjectId() && !parseInlinePlayHtml()
   );
   const [spaceBotOpen, setSpaceBotOpen] = useState(false);
+  const [visitorsSectionInView, setVisitorsSectionInView] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
       const saved = localStorage.getItem(THEME_KEY);
@@ -124,7 +130,7 @@ const StudioAppContent: React.FC = () => {
       const target = e.target as HTMLElement | null;
       if (!target) return;
       if (target.closest('button, a, [role="button"], select')) {
-        playTapSound();
+        playClickSound();
       }
     };
     window.addEventListener('pointerdown', handlePointerDown, { passive: true });
@@ -149,10 +155,41 @@ const StudioAppContent: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    if (activePage !== 'home') {
+      setVisitorsSectionInView(false);
+      return;
+    }
+
+    const onVisitorsActive = () => setVisitorsSectionInView(true);
+    window.addEventListener('multi-studio:visitors-active', onVisitorsActive);
+
+    const el = document.getElementById('visitors-views-section');
+    let observer: IntersectionObserver | null = null;
+    if (el && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (entry) setVisitorsSectionInView(entry.isIntersecting && entry.intersectionRatio > 0.25);
+        },
+        { threshold: [0, 0.25, 0.5] }
+      );
+      observer.observe(el);
+    }
+
+    return () => {
+      window.removeEventListener('multi-studio:visitors-active', onVisitorsActive);
+      observer?.disconnect();
+    };
+  }, [activePage]);
+
+  useEffect(() => {
+    // STRICT RULE: Play ambient music ONLY on 3D Rotating Remote Intro & Home hero.
+    // Silence immediately inside ANY inner page, Space Bot, or Visitors & Views section.
     setAmbientAllowed(
-      isAuthenticatedOrGuest && (showIntro || (activePage === 'home' && !spaceBotOpen))
+      isAuthenticatedOrGuest &&
+        (showIntro || (activePage === 'home' && !spaceBotOpen && !visitorsSectionInView))
     );
-  }, [isAuthenticatedOrGuest, showIntro, activePage, spaceBotOpen]);
+  }, [isAuthenticatedOrGuest, showIntro, activePage, spaceBotOpen, visitorsSectionInView]);
 
   if (installedAppId) {
     return (
@@ -259,6 +296,10 @@ const StudioAppContent: React.FC = () => {
               theme={theme}
               onGetStarted={() => navigateToPage('create-hub')}
               onQuickStartPrompt={(prompt) => handleHeroPromptSubmit(prompt, null)}
+              onOpenDrawToGame={() => navigateToPage('draw-to-game')}
+              onOpenSpaceBot={() => window.dispatchEvent(new CustomEvent('multi-studio:open-spacebot'))}
+              onOpenFarming={() => navigateToPage('farming')}
+              onOpenSports={() => navigateToPage('sports')}
             />
           )}
 
@@ -324,9 +365,9 @@ const StudioAppContent: React.FC = () => {
           )}
 
           {activePage === 'play-game' && (
-            <IronBellGamePage
+            <DragonShadowPage
               onPlayingChange={setIronBellPlaying}
-              onExitToHome={() => {
+              onBackToHub={() => {
                 setIronBellPlaying(false);
                 navigateToPage('home');
               }}
@@ -341,13 +382,21 @@ const StudioAppContent: React.FC = () => {
             <ExploreSportsPage onGoHome={() => navigateToPage('home')} />
           )}
 
+          {activePage === 'quiz' && (
+            <SolveQuizPage onGoHome={() => navigateToPage('home')} />
+          )}
+
+          {activePage === 'time-machine' && (
+            <TimeMachinePage onGoHome={() => navigateToPage('home')} />
+          )}
+
           {activePage === 'about' && <AboutSection />}
 
           {activePage === 'contact' && <ContactSection />}
         </main>
 
         {!isFullScreenEditor && (
-          <footer className="border-t border-slate-200/80 dark:border-slate-400/14 bg-white/72 dark:bg-[#05070e]/68 backdrop-blur-md py-7 px-4 sm:px-6 lg:px-8">
+          <footer className="border-t border-slate-200/80 dark:border-white/[0.12] bg-white/75 dark:bg-[#06080f]/75 backdrop-blur-xl py-7 px-4 sm:px-6 lg:px-8">
             <div className="max-w-[1380px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-[13px] text-slate-700 dark:text-slate-300">
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
                 <BrandEmblem size={24} />
@@ -398,6 +447,12 @@ const StudioAppContent: React.FC = () => {
           }}
         />
       )}
+
+      {/* Invisible Exit / Mobile-Back Celebration Confetti & Frosted Card (no Exit button in UI) */}
+      <ExitCelebrationModal
+        isAtRootHome={activePage === 'home'}
+        enabled={isAuthenticatedOrGuest && !needsOnboarding && !showIntro}
+      />
     </div>
   );
 };

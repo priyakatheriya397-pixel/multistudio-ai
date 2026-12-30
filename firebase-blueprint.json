@@ -257,6 +257,62 @@
         }
       },
       "required": ["userId", "name", "country", "countryFlag", "device", "action", "createdAt"]
+    },
+    "DragonShadowSave": {
+      "title": "DragonShadowSave",
+      "description": "Permanent, monotonically advancing Dragon Shadow: Himalayan Treasure game save owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning player.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "unlockedLevel": {
+          "type": "number",
+          "description": "Highest unlocked level (1 to 100); never decreases."
+        },
+        "completedLevels": {
+          "type": "array",
+          "description": "Bounded ascending list of completed level numbers (max 100)."
+        },
+        "goldCoins": {
+          "type": "number",
+          "description": "Cumulative Gold Yuan coin balance; never decreases."
+        },
+        "cursedCoins": {
+          "type": "number",
+          "description": "Cumulative Cursed Fire Dragon Coin balance; never decreases."
+        },
+        "selectedCharacter": {
+          "type": "string",
+          "description": "Currently equipped warrior character ID.",
+          "enum": ["ronin", "monk", "cyber", "hunter"],
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when save document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when save document was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "unlockedLevel",
+        "completedLevels",
+        "goldCoins",
+        "cursedCoins",
+        "selectedCharacter",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -289,6 +345,12 @@
         "$ref": "#/entities/VisitorLog"
       },
       "description": "Visitor & liker activity log writable by authenticated owner and readable by owner or studio admin."
+    },
+    "/dragonShadowSaves/{userId}": {
+      "schema": {
+        "$ref": "#/entities/DragonShadowSave"
+      },
+      "description": "Private, permanent, monotonic Dragon Shadow progression save readable and writable only by its authenticated owner."
     }
   }
 }

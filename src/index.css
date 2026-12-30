@@ -316,50 +316,101 @@
   opacity: 1;
 }
 
-/* ===== Liquid Glassmorphism ===== */
+/* ===== Liquid Glassmorphism (Grand Finale Edition) ===== */
 .ms-liquid-glass {
   background: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.82),
-    rgba(241, 247, 255, 0.62)
+    rgba(255, 255, 255, 0.88),
+    rgba(241, 245, 252, 0.68)
   );
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
-  border: 1px solid rgba(15, 23, 42, 0.09);
+  backdrop-filter: blur(24px) saturate(155%);
+  -webkit-backdrop-filter: blur(24px) saturate(155%);
+  border: 1px solid rgba(15, 23, 42, 0.1);
   box-shadow:
-    0 20px 56px rgba(15, 23, 42, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    0 22px 58px rgba(15, 23, 42, 0.08),
+    0 2px 10px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .dark .ms-liquid-glass {
   background: linear-gradient(
-    145deg,
-    rgba(16, 18, 28, 0.78),
-    rgba(9, 10, 15, 0.68)
+    150deg,
+    rgba(22, 26, 40, 0.72),
+    rgba(10, 12, 20, 0.62)
   );
-  backdrop-filter: blur(16px) saturate(145%);
-  -webkit-backdrop-filter: blur(16px) saturate(145%);
-  border: 1px solid rgba(129, 140, 248, 0.16);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
-    0 24px 68px rgba(0, 0, 0, 0.56),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 0 0 1px rgba(99, 102, 241, 0.06);
+    0 26px 70px rgba(0, 0, 0, 0.58),
+    0 4px 16px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+}
+
+/* ===== Subtle Executive Aurora Mesh Drift (Compositor-only) ===== */
+@keyframes ms-aurora-drift {
+  0%, 100% {
+    transform: translate3d(-4%, 0, 0) scale(1);
+    opacity: 0.78;
+  }
+  50% {
+    transform: translate3d(4%, -2%, 0) scale(1.06);
+    opacity: 1;
+  }
+}
+
+.ms-aurora-mesh {
+  background:
+    radial-gradient(60% 130% at 15% 50%, rgba(16, 185, 129, 0.18), transparent 62%),
+    radial-gradient(50% 140% at 50% 20%, rgba(34, 211, 238, 0.14), transparent 65%),
+    radial-gradient(55% 120% at 85% 55%, rgba(234, 179, 8, 0.14), transparent 60%);
+  filter: blur(26px);
+  animation: ms-aurora-drift 12s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.dark .ms-aurora-mesh {
+  background:
+    radial-gradient(58% 140% at 14% 45%, rgba(16, 185, 129, 0.22), transparent 62%),
+    radial-gradient(48% 145% at 50% 15%, rgba(56, 189, 248, 0.2), transparent 65%),
+    radial-gradient(52% 130% at 86% 55%, rgba(168, 85, 247, 0.18), transparent 60%);
+}
+
+/* ===== Executive Navigation Dock Surface ===== */
+.ms-nav-dock {
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  box-shadow:
+    0 10px 30px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.dark .ms-nav-dock {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 14px 40px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 /* ===== 3D Hover Tilt Card ===== */
 .ms-tilt-card {
   transform-style: preserve-3d;
   transition:
-    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 260ms ease,
-    border-color 220ms ease;
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 300ms ease,
+    border-color 240ms ease;
 }
 
 .ms-tilt-card:hover {
-  transform: perspective(900px) rotateX(2.4deg) rotateY(-2.4deg) translateY(-4px);
+  transform: perspective(950px) rotateX(2.2deg) rotateY(-2deg) translateY(-4px);
   box-shadow:
-    0 20px 44px rgba(0, 0, 0, 0.24),
-    0 0 28px rgba(var(--ms-accent-1-rgb), 0.22);
+    0 24px 52px rgba(0, 0, 0, 0.28),
+    0 0 30px rgba(var(--ms-accent-1-rgb), 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 /* ===== Periodic Diamond Shimmer Sweep ===== */
@@ -521,6 +572,245 @@
   animation: ms-fade-in 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* ===== Grand Finale Photo-Textured Action Buttons ===== */
+.ms-btn-nebula,
+.ms-btn-titanium,
+.ms-btn-crystal,
+.ms-btn-circuit {
+  position: relative;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+  color: #ffffff;
+  font-weight: 700;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms ease,
+    border-color 220ms ease,
+    filter 220ms ease;
+}
+
+.ms-btn-nebula:hover,
+.ms-btn-titanium:hover,
+.ms-btn-crystal:hover,
+.ms-btn-circuit:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.12) saturate(1.12);
+}
+
+.ms-btn-nebula:active,
+.ms-btn-titanium:active,
+.ms-btn-crystal:active,
+.ms-btn-circuit:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.ms-btn-nebula {
+  background-image:
+    linear-gradient(135deg, rgba(6, 10, 28, 0.72), rgba(22, 12, 48, 0.62)),
+    url("./assets/images/btn_cosmic_nebula_1798552753895.jpg");
+  border: 1px solid rgba(34, 211, 238, 0.62);
+  box-shadow:
+    0 10px 28px rgba(8, 145, 178, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.ms-btn-nebula:hover {
+  border-color: rgba(103, 232, 249, 0.92);
+  box-shadow:
+    0 14px 36px rgba(34, 211, 238, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.ms-btn-titanium {
+  background-image:
+    linear-gradient(135deg, rgba(12, 12, 18, 0.74), rgba(34, 24, 10, 0.6)),
+    url("./assets/images/btn_brushed_titanium_1798552754696.jpg");
+  border: 1px solid rgba(250, 204, 21, 0.58);
+  box-shadow:
+    0 10px 28px rgba(234, 179, 8, 0.22),
+    inset 0 1px 0 rgba(254, 240, 138, 0.34);
+}
+
+.ms-btn-titanium:hover {
+  border-color: rgba(253, 224, 71, 0.92);
+  box-shadow:
+    0 14px 36px rgba(234, 179, 8, 0.36),
+    inset 0 1px 0 rgba(254, 249, 195, 0.46);
+}
+
+.ms-btn-crystal {
+  background-image:
+    linear-gradient(135deg, rgba(4, 20, 18, 0.74), rgba(6, 36, 28, 0.62)),
+    url("./assets/images/btn_liquid_crystal_1798552752910.jpg");
+  border: 1px solid rgba(52, 211, 153, 0.64);
+  box-shadow:
+    0 10px 28px rgba(16, 185, 129, 0.28),
+    inset 0 1px 0 rgba(167, 243, 208, 0.34);
+}
+
+.ms-btn-crystal:hover {
+  border-color: rgba(110, 231, 183, 0.95);
+  box-shadow:
+    0 14px 36px rgba(16, 185, 129, 0.44),
+    inset 0 1px 0 rgba(209, 250, 229, 0.48);
+}
+
+.ms-btn-circuit {
+  background-image:
+    linear-gradient(135deg, rgba(16, 10, 32, 0.75), rgba(28, 14, 52, 0.64)),
+    url("./assets/images/btn_cyber_circuit_1798552754873.jpg");
+  border: 1px solid rgba(167, 139, 250, 0.62);
+  box-shadow:
+    0 10px 28px rgba(139, 92, 246, 0.3),
+    inset 0 1px 0 rgba(221, 214, 254, 0.32);
+}
+
+.ms-btn-circuit:hover {
+  border-color: rgba(196, 181, 253, 0.95);
+  box-shadow:
+    0 14px 36px rgba(139, 92, 246, 0.46),
+    inset 0 1px 0 rgba(237, 233, 254, 0.46);
+}
+
+/* ===== Per-Page Interactive Volumetric Background Animations ===== */
+@keyframes ms-grid-scroll {
+  0% {
+    background-position: 0 0, 0 0;
+  }
+  100% {
+    background-position: 0 64px, 0 64px;
+  }
+}
+
+.ms-perspective-grid {
+  background-image:
+    linear-gradient(rgba(34, 211, 238, 0.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(139, 92, 246, 0.14) 1px, transparent 1px);
+  background-size: 64px 64px;
+  transform: perspective(680px) rotateX(62deg) scale(1.6);
+  transform-origin: center bottom;
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.82) 10%, transparent 72%);
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.82) 10%, transparent 72%);
+  animation: ms-grid-scroll 6s linear infinite;
+}
+
+@keyframes ms-orb-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(24px, -28px, 0) scale(1.08);
+  }
+}
+
+.ms-orb-float {
+  animation: ms-orb-float 11s ease-in-out infinite;
+}
+
+@keyframes ms-ray-sweep {
+  0%, 100% {
+    transform: rotate(-18deg) translateX(-6%);
+    opacity: 0.48;
+  }
+  50% {
+    transform: rotate(-14deg) translateX(6%);
+    opacity: 0.82;
+  }
+}
+
+.ms-light-ray {
+  animation: ms-ray-sweep 9s ease-in-out infinite;
+}
+
+@keyframes ms-silk-wave {
+  0%, 100% {
+    transform: translate3d(-3%, 0, 0) rotate(-3deg) scaleY(1);
+  }
+  50% {
+    transform: translate3d(3%, -3%, 0) rotate(2deg) scaleY(1.1);
+  }
+}
+
+.ms-silk-aurora {
+  animation: ms-silk-wave 13s ease-in-out infinite;
+}
+
+@keyframes ms-phone-drift {
+  0%, 100% {
+    transform: translateY(0) rotate(-6deg);
+  }
+  50% {
+    transform: translateY(-16px) rotate(-4deg);
+  }
+}
+
+.ms-phone-drift {
+  animation: ms-phone-drift 8.5s ease-in-out infinite;
+}
+
+@keyframes ms-node-pulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.25);
+  }
+}
+
+.ms-node-pulse {
+  animation: ms-node-pulse 4.2s ease-in-out infinite;
+}
+
+/* ===== Space Bot 3-Stage Sequential Thinking Animation ===== */
+@keyframes ms-sb-orbit {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.ms-sb-orbit-spinner {
+  animation: ms-sb-orbit 1.15s linear infinite;
+}
+
+@keyframes ms-sb-ring-spin {
+  0% {
+    transform: rotate(0deg) scale(0.96);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.04);
+  }
+  100% {
+    transform: rotate(360deg) scale(0.96);
+  }
+}
+
+.ms-sb-ring-wheel {
+  animation: ms-sb-ring-spin 0.95s linear infinite;
+}
+
+@keyframes ms-sb-cube-bounce {
+  0%, 100% {
+    transform: translateY(3px) rotate(12deg) scaleY(0.92) scaleX(1.06);
+  }
+  45% {
+    transform: translateY(-9px) rotate(45deg) scaleY(1.04) scaleX(0.96);
+  }
+  65% {
+    transform: translateY(-3px) rotate(68deg) scaleY(1) scaleX(1);
+  }
+}
+
+.ms-sb-bounce-cube {
+  animation: ms-sb-cube-bounce 0.85s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-ms-modal-in,
   .animate-ms-shimmer,
@@ -534,7 +824,17 @@
   .ms-laser-border::before,
   .ms-diamond-shimmer::after,
   .ms-neural-bar,
-  .ms-founder-seal {
+  .ms-founder-seal,
+  .ms-aurora-mesh,
+  .ms-perspective-grid,
+  .ms-orb-float,
+  .ms-light-ray,
+  .ms-silk-aurora,
+  .ms-phone-drift,
+  .ms-node-pulse,
+  .ms-sb-orbit-spinner,
+  .ms-sb-ring-wheel,
+  .ms-sb-bounce-cube {
     animation: none !important;
   }
   .ms-tilt-card:hover {

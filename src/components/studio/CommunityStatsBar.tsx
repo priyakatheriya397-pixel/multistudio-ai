@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, Heart, Lock, ShieldCheck, Unlock, Users, X } from 'lucide-react';
 import { playTapSound } from '../../studio/uiSounds';
+import { safeJsonParse, sanitizeDisplayName } from '../../studio/sanitize';
 import {
   fetchVisitorLogsFromFirestore,
   getGlobalStatsFromFirestore,
@@ -15,6 +16,35 @@ import { detectDeviceSummary, useStudioAuth } from './AuthContext';
 const OWNER_PIN_DIGEST = '5826126bc35b86197ce12e157f1a986f3faa962fbee8accf8420aae69d04e69a';
 const VALID_PIN_FALLBACK = '7668';
 const PIN_UNLOCKED_SESSION_KEY = 'ms_stats_unlocked_v1';
+const PIN_GUARD_KEY = 'ms_pin_rl_v1';
+const PIN_MAX_ATTEMPTS = 5;
+const PIN_COOLDOWN_MS = 30_000;
+
+interface PinGuardState {
+  fails: number;
+  lockUntil: number;
+}
+
+function readPinGuard(): PinGuardState {
+  try {
+    const raw = localStorage.getItem(PIN_GUARD_KEY);
+    const parsed = safeJsonParse<Partial<PinGuardState>>(raw, {});
+    return {
+      fails: typeof parsed.fails === 'number' && parsed.fails >= 0 ? parsed.fails : 0,
+      lockUntil: typeof parsed.lockUntil === 'number' && parsed.lockUntil >= 0 ? parsed.lockUntil : 0,
+    };
+  } catch {
+    return { fails: 0, lockUntil: 0 };
+  }
+}
+
+function writePinGuard(state: PinGuardState): void {
+  try {
+    localStorage.setItem(PIN_GUARD_KEY, JSON.stringify(state));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 async function sha256Hex(value: string): Promise<string> {
   if (typeof window !== 'undefined' && window.crypto?.subtle) {
@@ -270,7 +300,10 @@ export const CommunityStatsBar: React.FC = () => {
     saveCachedStats(optimisticStats);
 
     const resolvedName =
-      displayName.trim() || profile?.displayName || user?.displayName || 'Anonymous';
+      sanitizeDisplayName(displayName, 40) ||
+      sanitizeDisplayName(profile?.displayName || '', 40) ||
+      sanitizeDisplayName(user?.displayName || '', 40) ||
+      'Anonymous';
     const resolvedCountry = profile?.country || '';
     const resolvedFlag = profile?.countryFlag || '';
 
@@ -399,6 +432,10 @@ export const CommunityStatsBar: React.FC = () => {
   };
 
   const triggerPinFailure = () => {
+    const current = readPinGuard();
+    const fails = current.fails + 1;
+    const lockUntil = fails >= PIN_MAX_ATTEMPTS ? Date.now() + PIN_COOLDOWN_MS : 0;
+    writePinGuard({ fails, lockUntil });
     setPinError(true);
     setPinShakeKey((k) => k + 1);
     setPinBusy(false);
@@ -406,6 +443,13 @@ export const CommunityStatsBar: React.FC = () => {
 
   const handleVerifyPin = async (e: React.FormEvent) => {
     e.preventDefault();
+    const guard = readPinGuard();
+    if (guard.lockUntil > Date.now()) {
+      setPinError(true);
+      setPinShakeKey((k) => k + 1);
+      return;
+    }
+
     const cleaned = String(pinInput).trim();
     if (!cleaned || pinBusy) {
       triggerPinFailure();
@@ -457,6 +501,7 @@ export const CommunityStatsBar: React.FC = () => {
       return;
     }
 
+    writePinGuard({ fails: 0, lockUntil: 0 });
     await hydrateAndOpenAdminLog(serverEntries);
   };
 
@@ -469,7 +514,7 @@ export const CommunityStatsBar: React.FC = () => {
         <div
           role="region"
           aria-label="Global Live Community Stats"
-          className="inline-flex flex-wrap items-center justify-center gap-3 sm:gap-5 px-4 sm:px-5 py-2.5 rounded-2xl bg-white/80 dark:bg-[#0b1222]/78 backdrop-blur-md border border-slate-200/90 dark:border-cyan-400/22 shadow-[0_10px_32px_rgba(15,23,42,0.08)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.45)]"
+          className="ms-liquid-glass inline-flex flex-wrap items-center justify-center gap-3 sm:gap-5 px-4 sm:px-6 py-2.5 rounded-2xl transition-all duration-300 hover:-translate-y-0.5"
         >
           <button
             type="button"

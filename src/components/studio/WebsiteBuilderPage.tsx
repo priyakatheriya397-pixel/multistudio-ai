@@ -30,6 +30,7 @@ import {
   encodePlayableUrl,
 } from '../../studio/publishedStore';
 import { generateSmartFallback } from '../../studio/smartFallback';
+import { sanitizeText } from '../../studio/sanitize';
 import {
   PreviewStyleTheme,
   downloadStandaloneHtml,
@@ -413,7 +414,7 @@ export const WebsiteBuilderPage: React.FC<WebsiteBuilderPageProps> = ({
   };
 
   const handleGenerateWebsite = async (rawPrompt?: string, photoDataUrl?: string | null) => {
-    const text = (rawPrompt ?? chatInput).trim();
+    const text = sanitizeText(rawPrompt ?? chatInput, 1200);
     if (!text || isGenerating) return;
 
     const isRemix = shouldRemixExisting(text, Boolean(activeRawHtml));
@@ -576,15 +577,15 @@ export const WebsiteBuilderPage: React.FC<WebsiteBuilderPageProps> = ({
       : 'w-full h-full';
 
   return (
-    <div className="fixed inset-0 z-[65] flex flex-col bg-gradient-to-br from-[#f2f8ff] via-[#f8fbff] to-[#e7f3ff] text-slate-900 overflow-hidden select-none">
-      {/* Subtle decorative sky-blue bottom wave sweep */}
+    <div className="fixed inset-0 z-[65] flex flex-col bg-gradient-to-br from-[#f2f8ff]/88 via-[#f8fbff]/86 to-[#e7f3ff]/88 dark:from-[#040814]/42 dark:via-[#060b1c]/38 dark:to-[#040712]/52 backdrop-blur-[3px] text-slate-900 overflow-hidden select-none">
+      {/* Subtle decorative cyan-indigo light sweep */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 bottom-0 h-56 bg-[radial-gradient(ellipse_at_8%_95%,rgba(56,189,248,0.22),transparent_55%),radial-gradient(ellipse_at_90%_90%,rgba(96,165,250,0.16),transparent_50%)]"
+        className="pointer-events-none fixed inset-x-0 bottom-0 h-56 bg-[radial-gradient(ellipse_at_8%_95%,rgba(56,189,248,0.22),transparent_55%),radial-gradient(ellipse_at_90%_90%,rgba(99,102,241,0.22),transparent_50%)]"
       />
 
       {/* TOP BAR */}
-      <header className="relative z-30 h-14 shrink-0 px-3 sm:px-5 flex items-center justify-between gap-3 bg-white/88 backdrop-blur-md border-b border-sky-100/90 shadow-[0_2px_16px_rgba(37,99,235,0.05)]">
+      <header className="relative z-30 h-14 shrink-0 px-3 sm:px-5 flex items-center justify-between gap-3 bg-white/84 dark:bg-[#060b1a]/72 backdrop-blur-2xl border-b border-sky-100/90 dark:border-cyan-400/20 shadow-[0_2px_20px_rgba(37,99,235,0.08)]">
         <button
           type="button"
           onClick={onGoHome}
@@ -901,10 +902,10 @@ export const WebsiteBuilderPage: React.FC<WebsiteBuilderPageProps> = ({
                 onClick={() => setXrayOpen((v) => !v)}
                 disabled={!guardedPreviewHtml}
                 title="Toggle X-Ray live code overlay"
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold border transition-all cursor-pointer disabled:opacity-40 whitespace-nowrap ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition-all cursor-pointer disabled:opacity-40 whitespace-nowrap ${
                   xrayOpen
-                    ? 'bg-slate-900 border-slate-900 text-emerald-300 shadow-sm'
-                    : 'bg-white border-sky-200 text-slate-700 hover:border-blue-300 hover:text-blue-700'
+                    ? 'ms-btn-circuit ring-2 ring-violet-300/80'
+                    : 'ms-btn-circuit opacity-90'
                 }`}
               >
                 <Code2 size={13} />
@@ -916,7 +917,7 @@ export const WebsiteBuilderPage: React.FC<WebsiteBuilderPageProps> = ({
                 onClick={handleDownloadCode}
                 disabled={!guardedPreviewHtml}
                 title="Download standalone HTML file"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold bg-white border border-sky-200 text-slate-700 hover:border-blue-300 hover:text-blue-700 transition-all cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                className="ms-btn-nebula inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11.5px] cursor-pointer disabled:opacity-40 whitespace-nowrap"
               >
                 <Download size={13} />
                 <span className="hidden md:inline">Download</span>
@@ -927,7 +928,7 @@ export const WebsiteBuilderPage: React.FC<WebsiteBuilderPageProps> = ({
                 onClick={() => setPublishOpen(true)}
                 disabled={!guardedPreviewHtml}
                 title="Publish live link & scan QR code"
-                className="ms-diamond-shimmer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11.5px] font-bold text-[#04110b] bg-[linear-gradient(135deg,#10b981,#eab308)] hover:brightness-105 shadow-[0_4px_14px_rgba(16,185,129,0.28)] transition-all cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                className="ms-btn-titanium ms-diamond-shimmer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11.5px] cursor-pointer disabled:opacity-40 whitespace-nowrap"
               >
                 <QrCode size={13} />
                 <span>Publish &amp; QR</span>

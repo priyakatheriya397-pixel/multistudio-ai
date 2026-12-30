@@ -483,29 +483,136 @@ async function startServer() {
     }
   });
 
-  async function fetchPollinationsTextFallback(userMessage: string): Promise<string> {
-    const cleanPrompt = userMessage.trim().slice(0, 1400);
-    if (!cleanPrompt) return '';
-    const url = `https://text.pollinations.ai/${encodeURIComponent(cleanPrompt)}?model=openai`;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 30000);
-    try {
-      const response = await fetch(url, {
-        method: 'GET',
-        signal: controller.signal,
-        headers: { Accept: 'text/plain, text/markdown, */*' },
-      });
-      if (!response.ok) return '';
-      const raw = (await response.text()).trim();
-      if (!raw) return '';
-      if (/^\s*<!doctype|^\s*<html/i.test(raw)) return '';
-      if (/^\s*\{\s*"error"/i.test(raw)) return '';
-      return raw;
-    } catch {
-      return '';
-    } finally {
-      clearTimeout(timer);
+  function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+    });
+    return Promise.race([promise, timeout]).finally(() => {
+      if (timer) clearTimeout(timer);
+    });
+  }
+
+  function sanitizeChatHistory(
+    raw: Array<{ role?: string; text?: string }>
+  ): Array<{ role: 'user' | 'assistant'; text: string }> {
+    const cleaned: Array<{ role: 'user' | 'assistant'; text: string }> = [];
+    for (const item of raw) {
+      const text = typeof item?.text === 'string' ? item.text.trim() : '';
+      if (!text) continue;
+      const role: 'user' | 'assistant' = item.role === 'assistant' ? 'assistant' : 'user';
+      // Skip known transient notice text so old errors never poison multi-turn context
+      if (
+        role === 'assistant' &&
+        /^(I had trouble connecting just now|## Unable to Reach|## Image Generation Notice)/i.test(
+          text
+        )
+      ) {
+        continue;
+      }
+      if (cleaned.length === 0) {
+        if (role !== 'user') continue;
+        cleaned.push({ role, text: text.slice(0, 2000) });
+      } else if (cleaned[cleaned.length - 1].role === role) {
+        // Merge consecutive same-role messages so roles strictly alternate
+        const merged = `${cleaned[cleaned.length - 1].text}\n${text}`;
+        cleaned[cleaned.length - 1].text = merged.slice(0, 2000);
+      } else {
+        cleaned.push({ role, text: text.slice(0, 2000) });
+      }
     }
+    // Keep last 8 turns max and ensure it begins with user
+    const sliced = cleaned.slice(-8);
+    while (sliced.length > 0 && sliced[0].role !== 'user') {
+      sliced.shift();
+    }
+    return sliced;
+  }
+
+  function makeSafeSeed(): number {
+    return Math.floor(Math.random() * 999_999_999) + 1;
+  }
+
+  function isValidAiText(raw: string): boolean {
+    const trimmed = (raw || '').trim();
+    if (!trimmed) return false;
+    if (/^\s*<!doctype|^\s*<html/i.test(trimmed)) return false;
+    if (/^\s*\{\s*"(error|success|status)"/i.test(trimmed)) return false;
+    if (
+      trimmed.length < 220 &&
+      /free limit reached|json body validation failed|rate limit exceeded|quota exceeded|too many requests|service unavailable|bad gateway/i.test(
+        trimmed
+      )
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  async function fetchPollinationsTextFallback(
+    history: Array<{ role: 'user' | 'assistant'; text: string }>,
+    latestUserMessage: string
+  ): Promise<string> {
+    const cleanPrompt = latestUserMessage.trim().slice(0, 1400);
+    if (!cleanPrompt) return '';
+    const seed = makeSafeSeed();
+
+    // Try POST JSON first for clean multi-turn context (no URL length/cache issues)
+    const postController = new AbortController();
+    const postTimer = setTimeout(() => postController.abort(), 9000);
+    try {
+      const res = await fetch('https://text.pollinations.ai/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'text/plain, text/markdown, */*' },
+        cache: 'no-store',
+        signal: postController.signal,
+        body: JSON.stringify({
+          model: 'openai',
+          seed,
+          private: true,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'You are SPACE BOT, a helpful, accurate AI assistant. Answer the latest user question directly with clean Markdown.',
+            },
+            ...history.slice(-6).map((m) => ({ role: m.role, content: m.text })),
+          ],
+        }),
+      });
+      if (res.ok) {
+        const raw = (await res.text()).trim();
+        if (isValidAiText(raw)) return raw;
+      }
+    } catch {
+      // fall through to GET across models
+    } finally {
+      clearTimeout(postTimer);
+    }
+
+    // Direct GET with unique safe integer seed across openai -> mistral
+    for (const model of ['openai', 'mistral'] as const) {
+      const getSeed = makeSafeSeed();
+      const url = `https://text.pollinations.ai/${encodeURIComponent(cleanPrompt)}?model=${model}&seed=${getSeed}&private=true`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 9000);
+      try {
+        const response = await fetch(url, {
+          method: 'GET',
+          cache: 'no-store',
+          signal: controller.signal,
+          headers: { Accept: 'text/plain, text/markdown, */*' },
+        });
+        if (!response.ok) continue;
+        const raw = (await response.text()).trim();
+        if (isValidAiText(raw)) return raw;
+      } catch {
+        // continue to next model
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    return '';
   }
 
   // Bouncing SPACE BOT AI assistant endpoint
@@ -519,23 +626,27 @@ async function startServer() {
         return res.status(400).json({ error: 'Please send a message.' });
       }
 
-      const validMessages = messages
-        .slice(-10)
-        .filter((m) => typeof m?.text === 'string' && m.text.trim());
-
+      const history = sanitizeChatHistory(messages);
       const lastUserMessage =
-        [...validMessages].reverse().find((m) => m.role === 'user')?.text.trim() ||
-        validMessages[validMessages.length - 1]?.text.trim() ||
+        [...history].reverse().find((m) => m.role === 'user')?.text.trim() ||
+        [...messages]
+          .reverse()
+          .find((m) => m?.role === 'user' && typeof m?.text === 'string' && m.text.trim())
+          ?.text.trim() ||
         '';
+
+      if (!lastUserMessage) {
+        return res.status(400).json({ error: 'Please send a message.' });
+      }
 
       let replyText = '';
       let usedEngine = '';
 
       const ai = getGeminiClient();
       if (ai) {
-        const history = validMessages
-          .map((m) => `${m.role === 'user' ? 'Creator' : 'SPACE BOT'}: ${m.text.trim()}`)
-          .join('\n');
+        const transcript = history
+          .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.text}`)
+          .join('\n\n');
 
         const hasImage =
           typeof imageDataUrl === 'string' &&
@@ -544,7 +655,7 @@ async function startServer() {
 
         const systemInstruction = [
           'You are SPACE BOT, a helpful, accurate, general-purpose AI assistant inside MULTI STUDIO.',
-          'Directly and accurately answer whatever the user asks—whether general knowledge, current events, science, studies, coding, creative ideas, or website/app help.',
+          'Directly and accurately answer the LATEST user question using conversation context only when relevant.',
           'WRITING & FORMATTING RULES:',
           '- Answer the actual question first clearly and concisely with accurate facts.',
           '- Use clean Markdown structure: start with a crisp `##` heading when helpful, highlight key terms in **bold**, and use bullet points (`- `) for lists.',
@@ -554,8 +665,10 @@ async function startServer() {
         ].join('\n');
 
         const promptText = hasImage
-          ? `${history}\n\n[Note: The creator attached an image for reference. Acknowledge it naturally and tailor your response to what they asked.]\nSPACE BOT:`
-          : `${history}\nSPACE BOT:`;
+          ? `Conversation context:\n${transcript}\n\nRespond to the latest User message above (they attached an image for reference).`
+          : history.length > 1
+          ? `Conversation context:\n${transcript}\n\nRespond directly and concisely to the latest User message above.`
+          : lastUserMessage;
 
         if (hasImage) {
           const match = imageDataUrl.match(
@@ -565,16 +678,20 @@ async function startServer() {
             const mimeType = match[1] === 'image/jpg' ? 'image/jpeg' : match[1];
             const base64Data = match[2];
             try {
-              const multimodalInteraction = await ai.interactions.create({
-                model: GENERATION_MODEL,
-                input: [
-                  { type: 'text', text: promptText },
-                  { type: 'image', data: base64Data, mime_type: mimeType },
-                ],
-                system_instruction: systemInstruction,
-                generation_config: { thinking_level: 'low' },
-                store: false,
-              });
+              const multimodalInteraction = await withTimeout(
+                ai.interactions.create({
+                  model: GENERATION_MODEL,
+                  input: [
+                    { type: 'text', text: promptText },
+                    { type: 'image', data: base64Data, mime_type: mimeType },
+                  ],
+                  system_instruction: systemInstruction,
+                  generation_config: { thinking_level: 'low' },
+                  store: false,
+                }),
+                22000,
+                'multimodal-gemini'
+              );
               replyText = multimodalInteraction.output_text?.trim() || '';
               if (replyText) usedEngine = GENERATION_MODEL;
             } catch (err) {
@@ -585,17 +702,21 @@ async function startServer() {
         }
 
         if (!replyText) {
-          for (const model of [GENERATION_MODEL, FALLBACK_GENERATION_MODEL]) {
+          for (const model of [FALLBACK_GENERATION_MODEL, GENERATION_MODEL]) {
             try {
-              const interaction = await ai.interactions.create({
-                model,
-                input: promptText,
-                system_instruction: systemInstruction,
-                generation_config: {
-                  thinking_level: model === GENERATION_MODEL ? 'low' : 'minimal',
-                },
-                store: false,
-              });
+              const interaction = await withTimeout(
+                ai.interactions.create({
+                  model,
+                  input: promptText,
+                  system_instruction: systemInstruction,
+                  generation_config: {
+                    thinking_level: model === GENERATION_MODEL ? 'low' : 'minimal',
+                  },
+                  store: false,
+                }),
+                model === GENERATION_MODEL ? 10000 : 8000,
+                model
+              );
               replyText = interaction.output_text?.trim() || '';
               if (replyText) {
                 usedEngine = model;
@@ -603,7 +724,7 @@ async function startServer() {
               }
             } catch (err) {
               const msg = err instanceof Error ? err.message : String(err);
-              console.warn(`[SPACE BOT] ${model} chat error, trying fallback:`, msg);
+              console.warn(`[SPACE BOT] ${model} chat error, trying next fallback:`, msg);
               if (/429|quota|rate[- ]?limit|resource[_ ]exhausted/i.test(msg)) {
                 break;
               }
@@ -616,7 +737,7 @@ async function startServer() {
 
       // Seamless unlimited zero-key fallback via Pollinations AI Text API
       if (!replyText && lastUserMessage) {
-        const fallbackReply = await fetchPollinationsTextFallback(lastUserMessage);
+        const fallbackReply = await fetchPollinationsTextFallback(history, lastUserMessage);
         if (fallbackReply) {
           replyText = fallbackReply;
           usedEngine = 'pollinations-openai';
@@ -634,11 +755,11 @@ async function startServer() {
       const msg = err instanceof Error ? err.message : String(err);
       console.warn('[SPACE BOT] Unexpected route error, attempting Pollinations fallback:', msg);
       const bodyMessages = (req.body as { messages?: { role?: string; text?: string }[] })?.messages;
-      const lastUserMessage = Array.isArray(bodyMessages)
-        ? [...bodyMessages].reverse().find((m) => m?.role === 'user' && m?.text?.trim())?.text?.trim() || ''
-        : '';
+      const history = Array.isArray(bodyMessages) ? sanitizeChatHistory(bodyMessages) : [];
+      const lastUserMessage =
+        [...history].reverse().find((m) => m.role === 'user')?.text.trim() || '';
       if (lastUserMessage) {
-        const fallbackReply = await fetchPollinationsTextFallback(lastUserMessage);
+        const fallbackReply = await fetchPollinationsTextFallback(history, lastUserMessage);
         if (fallbackReply) {
           return res.json({ reply: fallbackReply, engine: 'pollinations-openai' });
         }

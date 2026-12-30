@@ -1,62 +1,22 @@
 import React, { useEffect, useRef } from 'react';
+import aiCoreImg from '../../assets/images/spacebot_ai_core_1798556969201.jpg';
 
 export const SpaceBotAvatar: React.FC<{ size?: number; className?: string }> = ({
   size = 40,
   className = '',
 }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 64 64"
-    fill="none"
+  <span
+    style={{ width: size, height: size }}
+    className={`relative inline-flex items-center justify-center rounded-full overflow-hidden shrink-0 border border-white/25 bg-[#050810] shadow-[0_0_20px_rgba(34,211,238,0.28),inset_0_1px_0_rgba(255,255,255,0.25)] ${className}`}
     aria-hidden="true"
-    className={className}
   >
-    <defs>
-      <radialGradient id="sbAvGlow" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.55" />
-        <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0" />
-      </radialGradient>
-      <linearGradient id="sbAvShell" x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="55%" stopColor="#dbeafe" />
-        <stop offset="100%" stopColor="#60a5fa" />
-      </linearGradient>
-      <linearGradient id="sbAvVisor" x1="16" y1="22" x2="48" y2="44" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#050b1f" />
-        <stop offset="100%" stopColor="#0f214f" />
-      </linearGradient>
-      <linearGradient id="sbAvNeon" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#22d3ee" />
-        <stop offset="100%" stopColor="#a855f7" />
-      </linearGradient>
-    </defs>
-
-    <circle cx="32" cy="32" r="30" fill="url(#sbAvGlow)" />
-    {/* Headphones & antennae */}
-    <path d="M16 30C16 17.5 48 17.5 48 30" stroke="#7dd3fc" strokeWidth="3.5" strokeLinecap="round" />
-    <path d="M13 24L11 12" stroke="#38bdf8" strokeWidth="2.8" strokeLinecap="round" />
-    <circle cx="11" cy="11" r="2.6" fill="#22d3ee" />
-    <path d="M51 24L53 12" stroke="#a78bfa" strokeWidth="2.8" strokeLinecap="round" />
-    <circle cx="53" cy="11" r="2.6" fill="#a78bfa" />
-    <rect x="6" y="26" width="9" height="16" rx="4.5" fill="#1e3a8a" stroke="#38bdf8" strokeWidth="1.8" />
-    <rect x="49" y="26" width="9" height="16" rx="4.5" fill="#1e3a8a" stroke="#38bdf8" strokeWidth="1.8" />
-    <rect x="8.5" y="30" width="3.5" height="8" rx="1.75" fill="#22d3ee" />
-    <rect x="52" y="30" width="3.5" height="8" rx="1.75" fill="#a78bfa" />
-
-    {/* 3D White & Navy Helmet */}
-    <rect x="13" y="18" width="38" height="30" rx="14" fill="url(#sbAvShell)" stroke="#bae6fd" strokeWidth="1.4" />
-    {/* Specular highlight */}
-    <ellipse cx="26" cy="22" rx="9" ry="2.2" fill="#ffffff" fillOpacity="0.85" />
-
-    {/* Glossy Dark Visor */}
-    <rect x="17" y="23" width="30" height="20" rx="9.5" fill="url(#sbAvVisor)" stroke="url(#sbAvNeon)" strokeWidth="1.4" />
-
-    {/* Glowing happy cyan/violet eyes & smile */}
-    <path d="M22.5 31.5C23.6 28.4 27.6 28.4 28.7 31.5" stroke="#22d3ee" strokeWidth="2.8" strokeLinecap="round" />
-    <path d="M35.3 31.5C36.4 28.4 40.4 28.4 41.5 31.5" stroke="#67e8f9" strokeWidth="2.8" strokeLinecap="round" />
-    <path d="M28.2 35.8C29.8 38.6 34.2 38.6 35.8 35.8" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" />
-  </svg>
+    <img
+      src={aiCoreImg}
+      alt=""
+      className="w-full h-full object-cover scale-110"
+      draggable={false}
+    />
+  </span>
 );
 
 export const SpaceBotRobot: React.FC<{ className?: string; width?: number }> = ({

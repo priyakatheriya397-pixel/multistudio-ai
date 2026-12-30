@@ -19,6 +19,7 @@ import {
   Plus,
   QrCode,
   Search,
+  Sparkles,
   Trash2,
   Type,
   X,
@@ -43,17 +44,20 @@ import {
 import { PublishedProject } from '../../studio/publishedStore';
 import { downloadStandaloneHtml } from '../../studio/websitePreviewGuard';
 import { PublishModal } from './PublishModal';
+import { VoiceMicButton } from './VoiceMicButton';
+import { generateAiSlideDeck } from '../../studio/aiSlideDeckGenerator';
 
 interface PresentationStudioPageProps {
   initialPrompt?: string;
   onGoHome: () => void;
 }
 
-type StudioTab = 'photos' | 'designs' | 'templates';
+type StudioTab = 'ai' | 'photos' | 'designs' | 'templates';
 
 const STORAGE_KEY = 'multi_studio_presentation_v1';
 const TEXT_COLORS = ['#ffffff', '#fde047', '#6ee7b7', '#7dd3fc', '#fda4af', '#0f172a'];
 const QUICK_PHOTO_TOPICS = ['Space', 'Nature', 'Technology', 'Business', 'Science', 'City'];
+const AI_DECK_SAMPLES = ['Future of AI', 'Clean Energy', 'Smart Farming', 'Space Exploration'];
 const SIZE_CLASSES: Record<SlideTextSize, string> = {
   sm: 'text-[12px] sm:text-[15px] md:text-[17px]',
   md: 'text-[15px] sm:text-[20px] md:text-[24px]',
@@ -186,8 +190,10 @@ export const PresentationStudioPage: React.FC<PresentationStudioPageProps> = ({
   const [slides, setSlides] = useState<PresentationSlide[]>(saved.slides);
   const [activeSlideIdx, setActiveSlideIdx] = useState<number>(0);
 
-  // Creative studio tabs: Photos | Designs | Templates
-  const [activeTab, setActiveTab] = useState<StudioTab>('photos');
+  // Creative studio tabs: AI Deck | Photos | Designs | Templates
+  const [activeTab, setActiveTab] = useState<StudioTab>('ai');
+  const [aiTopic, setAiTopic] = useState<string>(initialPrompt.trim());
+  const [aiGenerating, setAiGenerating] = useState<boolean>(false);
 
   // Top topic photo search state
   const [searchQuery, setSearchQuery] = useState<string>(initialPrompt.trim());
@@ -263,6 +269,28 @@ export const PresentationStudioPage: React.FC<PresentationStudioPageProps> = ({
     window.setTimeout(() => {
       setToastMsg((cur) => (cur === msg ? null : cur));
     }, 2400);
+  };
+
+  const handleGenerateAiDeck = async (topicOverride?: string) => {
+    const topic = (topicOverride ?? aiTopic).trim();
+    if (!topic || aiGenerating) return;
+    setAiTopic(topic);
+    setAiGenerating(true);
+    try {
+      const result = await generateAiSlideDeck(topic);
+      setDeckTitle(result.title);
+      setSlides(result.slides);
+      setActiveSlideIdx(0);
+      setSelectedTextId(null);
+      setPublishedProject(null);
+      showToast(
+        result.usedAi
+          ? `AI built 5 slides for "${result.title}"!`
+          : `5-slide deck ready for "${result.title}"!`
+      );
+    } finally {
+      setAiGenerating(false);
+    }
   };
 
   const runSearch = async (queryText?: string) => {
@@ -505,9 +533,9 @@ export const PresentationStudioPage: React.FC<PresentationStudioPageProps> = ({
   const hasContentOnActive = Boolean(activeSlide?.imageUrl || activeSlide?.bgStyle);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f4f7fb] dark:bg-[#050811] text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen flex flex-col bg-transparent text-slate-900 dark:text-slate-100">
       {/* Compact Studio Header */}
-      <header className="sticky top-0 z-40 h-14 px-3 sm:px-5 flex items-center justify-between gap-2 bg-white/94 dark:bg-[#080d1a]/94 backdrop-blur-xl border-b border-slate-200 dark:border-white/10">
+      <header className="sticky top-0 z-40 h-14 px-3 sm:px-5 flex items-center justify-between gap-2 bg-white/86 dark:bg-[#090614]/76 backdrop-blur-2xl border-b border-slate-200 dark:border-white/12">
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
@@ -543,7 +571,7 @@ export const PresentationStudioPage: React.FC<PresentationStudioPageProps> = ({
             type="button"
             onClick={() => setPublishOpen(true)}
             title="Share & Scan QR Code"
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl border border-emerald-400/50 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[12.5px] sm:text-[13px] font-bold transition-colors cursor-pointer min-h-[38px]"
+            className="ms-btn-nebula inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl text-[12.5px] sm:text-[13px] cursor-pointer min-h-[38px]"
           >
             <QrCode size={15} />
             <span className="hidden sm:inline">Share &amp; Scan QR</span>
@@ -553,10 +581,10 @@ export const PresentationStudioPage: React.FC<PresentationStudioPageProps> = ({
           <button
             type="button"
             onClick={handleStartPresentation}
-            className="ms-diamond-shimmer inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-[13px] font-bold text-[#04110b] bg-[linear-gradient(135deg,#10b981,#eab308)] hover:brightness-110 transition-all cursor-pointer min-h-[38px] shadow-[0_6px_22px_rgba(16,185,129,0.28)]"
+            className="ms-btn-titanium ms-diamond-shimmer inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl text-[13px] cursor-pointer min-h-[38px]"
           >
-            <Play size={15} fill="currentColor" />
-            <span>Play</span>
+            <Play size={15} fill="currentColor" className="text-amber-300" />
+            <span>Present</span>
           </button>
 
           <button
@@ -646,12 +674,13 @@ export const PresentationStudioPage: React.FC<PresentationStudioPageProps> = ({
         <div
           role="tablist"
           aria-label="Presentation assets"
-          className="inline-flex w-full sm:w-auto gap-1 p-1 rounded-2xl bg-white dark:bg-[#0b1120] border border-slate-200 dark:border-white/12 shadow-xs"
+          className="inline-flex w-full sm:w-auto gap-1 p-1 rounded-2xl bg-white/88 dark:bg-[#0b0818]/78 backdrop-blur-xl border border-slate-200 dark:border-white/14 shadow-lg overflow-x-auto"
         >
           {([
+            { id: 'ai', label: 'AI Deck', icon: Sparkles },
             { id: 'photos', label: 'Photos', icon: ImageIcon },
-            { id: 'designs', label: '🎨 Designs', icon: Palette },
-            { id: 'templates', label: '📑 Templates', icon: LayoutTemplate },
+            { id: 'designs', label: 'Designs', icon: Palette },
+            { id: 'templates', label: 'Templates', icon: LayoutTemplate },
           ] as Array<{ id: StudioTab; label: string; icon: typeof ImageIcon }>).map((tab) => {
             const active = activeTab === tab.id;
             const Icon = tab.icon;
@@ -664,16 +693,74 @@ export const PresentationStudioPage: React.FC<PresentationStudioPageProps> = ({
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl text-[12.5px] sm:text-[13px] font-bold transition-all cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'bg-[linear-gradient(135deg,#10b981,#eab308)] text-[#04110b] shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.06]'
+                    ? 'ms-btn-titanium'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.08]'
                 }`}
               >
-                {tab.id === 'photos' && <Icon size={15} />}
+                <Icon size={15} />
                 <span>{tab.label}</span>
               </button>
             );
           })}
         </div>
+
+        {/* ───────── TAB 0: AI 5-SLIDE DECK GENERATOR ───────── */}
+        {activeTab === 'ai' && (
+          <div className="rounded-2xl bg-white/90 dark:bg-[#0c0918]/78 backdrop-blur-2xl border border-amber-400/35 p-3.5 sm:p-4 shadow-[0_18px_50px_rgba(0,0,0,0.28)] space-y-3">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleGenerateAiDeck();
+              }}
+              className="flex items-center gap-2 rounded-2xl bg-slate-50 dark:bg-black/45 border border-slate-300 dark:border-amber-400/35 focus-within:border-amber-400 px-3 py-2"
+            >
+              <Sparkles size={18} className="text-amber-500 dark:text-amber-300 shrink-0" />
+              <input
+                type="text"
+                value={aiTopic}
+                onChange={(e) => setAiTopic(e.target.value)}
+                placeholder="Enter any topic to generate a 5-slide presentation..."
+                aria-label="Presentation topic for AI slide deck"
+                className="flex-1 min-w-0 bg-transparent text-[14.5px] text-slate-900 dark:text-white placeholder:text-slate-400 outline-none py-1"
+              />
+              <VoiceMicButton
+                size="sm"
+                onTranscript={(text) => setAiTopic((prev) => (prev ? `${prev} ${text}` : text))}
+                title="Speak your presentation topic"
+              />
+              <button
+                type="submit"
+                disabled={aiGenerating || !aiTopic.trim()}
+                className="ms-btn-titanium ms-diamond-shimmer inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[13px] disabled:opacity-50 cursor-pointer shrink-0"
+              >
+                {aiGenerating ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} className="text-amber-300" />}
+                <span>{aiGenerating ? 'Building…' : 'Generate 5 Slides'}</span>
+              </button>
+            </form>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 studio-scroll">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-amber-200/80 shrink-0 pr-1">
+                  Quick topics:
+                </span>
+                {AI_DECK_SAMPLES.map((sample) => (
+                  <button
+                    key={sample}
+                    type="button"
+                    disabled={aiGenerating}
+                    onClick={() => void handleGenerateAiDeck(sample)}
+                    className="ms-btn-circuit shrink-0 px-3 py-1.5 rounded-full text-[11.5px] cursor-pointer disabled:opacity-50"
+                  >
+                    {sample}
+                  </button>
+                ))}
+              </div>
+              <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-300 whitespace-nowrap">
+                Slide {activeSlideIdx + 1} / {slides.length}
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* ───────── TAB 1: WORKING PHOTO SEARCH ───────── */}
         {activeTab === 'photos' && (
@@ -1132,10 +1219,51 @@ export const PresentationStudioPage: React.FC<PresentationStudioPageProps> = ({
             </div>
           </div>
         )}
+
+        {/* Quick Next / Previous Slide Controls & Fullscreen Launch Bar */}
+        <div className="w-full flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <div className="inline-flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSlideIdx((cur) => (cur - 1 + slides.length) % slides.length);
+                setSelectedTextId(null);
+              }}
+              disabled={slides.length <= 1}
+              className="ms-btn-circuit inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-[12.5px] disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronLeft size={15} />
+              <span>Previous</span>
+            </button>
+            <span className="px-3 py-1.5 rounded-xl bg-black/45 border border-white/15 text-[12px] font-bold tabular-nums text-white">
+              {activeSlideIdx + 1} / {slides.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSlideIdx((cur) => (cur + 1) % slides.length);
+                setSelectedTextId(null);
+              }}
+              disabled={slides.length <= 1}
+              className="ms-btn-nebula inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-[12.5px] disabled:opacity-40 cursor-pointer"
+            >
+              <span>Next</span>
+              <ChevronRight size={15} />
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={handleStartPresentation}
+            className="ms-btn-crystal inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12.5px] cursor-pointer"
+          >
+            <Play size={14} fill="currentColor" />
+            <span>Fullscreen Mode</span>
+          </button>
+        </div>
       </main>
 
       {/* Bottom Unlimited Slide Strip with Prominent `+` (Add Slide) Button */}
-      <footer className="sticky bottom-0 z-30 border-t border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#070c17]/95 backdrop-blur-xl px-3 sm:px-5 py-3">
+      <footer className="sticky bottom-0 z-30 border-t border-slate-200 dark:border-white/12 bg-white/88 dark:bg-[#090614]/78 backdrop-blur-2xl px-3 sm:px-5 py-3">
         <div className="max-w-5xl mx-auto flex items-center gap-2.5 overflow-x-auto pb-0.5 studio-scroll">
           {slides.map((sl, idx) => {
             const active = idx === activeSlideIdx;

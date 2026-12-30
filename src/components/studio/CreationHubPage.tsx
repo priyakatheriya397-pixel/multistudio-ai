@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { ArrowRight, ArrowUp, Globe, LayoutGrid, Plus, Presentation, X } from 'lucide-react';
 import { CreationMode } from '../../studio/types';
+import { VoiceMicButton } from './VoiceMicButton';
 
 interface CreationHubPageProps {
   onSelectMode: (mode: CreationMode) => void;
@@ -95,22 +96,34 @@ export const CreationHubPage: React.FC<CreationHubPageProps> = ({
         <div className="mt-9 flex flex-col gap-4 w-full">
           {STUDIO_CARDS.map((card) => {
             const Icon = card.icon;
+            const textureClass =
+              card.key === 'website'
+                ? 'ms-btn-nebula'
+                : card.key === 'app'
+                ? 'ms-btn-circuit'
+                : 'ms-btn-titanium';
+            const iconAccent =
+              card.key === 'website'
+                ? 'text-cyan-300 border-cyan-400/45'
+                : card.key === 'app'
+                ? 'text-violet-300 border-violet-400/45'
+                : 'text-amber-300 border-amber-400/45';
             return (
               <button
                 key={card.key}
                 type="button"
                 onClick={card.onClick}
-                className="ms-diamond-shimmer group w-full flex items-center justify-between gap-4 px-6 sm:px-8 py-5 rounded-2xl text-left text-[#04110b] bg-[linear-gradient(135deg,#10b981,#eab308)] shadow-[0_14px_38px_rgba(16,185,129,0.28)] hover:brightness-110 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer min-h-[78px]"
+                className={`${textureClass} ms-diamond-shimmer group w-full flex items-center justify-between gap-4 px-6 sm:px-8 py-5 rounded-2xl text-left cursor-pointer min-h-[82px]`}
               >
                 <div className="flex items-center gap-4 min-w-0">
-                  <span className="w-12 h-12 rounded-xl bg-black/14 flex items-center justify-center shrink-0">
-                    <Icon size={25} strokeWidth={2.3} />
+                  <span className={`w-12 h-12 rounded-xl bg-black/45 border flex items-center justify-center shrink-0 ${iconAccent}`}>
+                    <Icon size={25} strokeWidth={2.2} />
                   </span>
                   <div className="min-w-0">
-                    <div className="font-display text-[19px] sm:text-[22px] font-bold leading-tight">
+                    <div className="font-display text-[19px] sm:text-[22px] font-bold leading-tight text-white">
                       {card.num} {card.title}
                     </div>
-                    <div className="text-[13px] sm:text-[14px] font-medium text-[#04110b]/80 mt-0.5 truncate">
+                    <div className="text-[13px] sm:text-[14px] font-medium text-slate-100/85 mt-0.5 truncate">
                       {card.description}
                     </div>
                   </div>
@@ -118,7 +131,7 @@ export const CreationHubPage: React.FC<CreationHubPageProps> = ({
                 <ArrowRight
                   size={22}
                   strokeWidth={2.5}
-                  className="shrink-0 transition-transform group-hover:translate-x-1"
+                  className="shrink-0 text-white/90 transition-transform group-hover:translate-x-1"
                 />
               </button>
             );
@@ -179,10 +192,15 @@ export const CreationHubPage: React.FC<CreationHubPageProps> = ({
               className="flex-1 min-w-0 bg-transparent px-1 py-1.5 text-[15px] sm:text-[16px] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400 outline-none"
             />
 
+            <VoiceMicButton
+              onTranscript={(text) => setPrompt((prev) => (prev ? `${prev} ${text}` : text))}
+              title="Speak your idea"
+            />
+
             <button
               type="submit"
               aria-label="Send creation prompt"
-              className="w-11 h-11 rounded-xl inline-flex items-center justify-center bg-[linear-gradient(135deg,#10b981,#eab308)] text-[#04110b] hover:brightness-110 transition-all cursor-pointer shrink-0 shadow-[0_0_20px_rgba(16,185,129,0.3)]"
+              className="ms-btn-crystal w-11 h-11 rounded-xl inline-flex items-center justify-center cursor-pointer shrink-0"
             >
               <ArrowUp size={20} strokeWidth={2.6} />
             </button>

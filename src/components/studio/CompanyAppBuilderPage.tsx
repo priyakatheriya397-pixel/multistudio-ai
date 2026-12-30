@@ -28,11 +28,13 @@ import {
   DEFAULT_COMPANY_APP_FORM,
   buildCompanyAppHtml,
 } from '../../studio/companyAppBuilder';
+import { sanitizeText } from '../../studio/sanitize';
 import {
   downloadStandaloneHtml,
   isHostAppHtml,
   sanitizeAndGuardWebsiteHtml,
 } from '../../studio/websitePreviewGuard';
+import { VoiceMicButton } from './VoiceMicButton';
 import {
   DynamicManifestResult,
   applyDynamicCompanyManifest,
@@ -502,7 +504,7 @@ export const CompanyAppBuilderPage: React.FC<CompanyAppBuilderPageProps> = ({ on
 
   const handleSendChat = async (e: React.FormEvent) => {
     e.preventDefault();
-    const prompt = chatInput.trim();
+    const prompt = sanitizeText(chatInput, 1200);
     if (!prompt || chatBusy) return;
     setChatInput('');
     setChatMessages((prev) => [
@@ -583,9 +585,9 @@ export const CompanyAppBuilderPage: React.FC<CompanyAppBuilderPageProps> = ({ on
   const activeStepNum = STEP_META.find((s) => s.id === page)?.num ?? 1;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FFFFFF] text-slate-900">
-      {/* Crisp Uncluttered Pure White Top Header — ALL action buttons inside single ☰ Menu */}
-      <header className="sticky top-0 z-40 h-16 px-4 sm:px-6 flex items-center justify-between gap-3 bg-[#FFFFFF] border-b border-slate-200">
+    <div className="min-h-screen flex flex-col bg-transparent text-slate-900 dark:text-slate-100">
+      {/* Crisp Glass Top Header — ALL action buttons inside single ☰ Menu */}
+      <header className="sticky top-0 z-40 h-16 px-4 sm:px-6 flex items-center justify-between gap-3 bg-white/86 dark:bg-[#070618]/76 backdrop-blur-2xl border-b border-slate-200 dark:border-violet-400/20">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -718,7 +720,7 @@ export const CompanyAppBuilderPage: React.FC<CompanyAppBuilderPageProps> = ({ on
       )}
 
       {/* Subtle 4-Step Progress Bar */}
-      <div className="bg-[#FFFFFF] border-b border-slate-100 px-4 sm:px-6 py-3">
+      <div className="bg-white/82 dark:bg-[#09081d]/68 backdrop-blur-xl border-b border-slate-100 dark:border-white/10 px-4 sm:px-6 py-3">
         <div className="max-w-4xl mx-auto grid grid-cols-4 gap-2">
           {STEP_META.map((st) => {
             const isActive = page === st.id;
@@ -751,15 +753,15 @@ export const CompanyAppBuilderPage: React.FC<CompanyAppBuilderPageProps> = ({ on
 
       {/* ────────────────── PAGE 1: Custom App Prompt + Company Details Form ────────────────── */}
       {page === 'details' && (
-        <main className="flex-1 bg-[#FFFFFF] px-4 sm:px-6 py-7 sm:py-10">
+        <main className="flex-1 bg-transparent px-4 sm:px-6 py-7 sm:py-10">
           <div className="max-w-4xl mx-auto space-y-6">
             {/* ✍️ Custom App Prompt — Build Anything You Write */}
             <section
               aria-label="Custom App Prompt"
-              className="rounded-2xl bg-[#FFFFFF] border-2 border-emerald-500/35 p-5 sm:p-6 shadow-[0_6px_28px_rgba(16,185,129,0.08)] space-y-3.5"
+              className="rounded-2xl bg-white/92 dark:bg-[#0c0a22]/78 backdrop-blur-2xl border-2 border-violet-400/45 p-5 sm:p-6 shadow-[0_18px_50px_rgba(99,102,241,0.18)] space-y-3.5"
             >
               <div>
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-1">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-cyan-300 mb-1">
                   <Sparkles size={13} />
                   <span>Instant AI App Builder</span>
                 </div>
@@ -771,16 +773,25 @@ export const CompanyAppBuilderPage: React.FC<CompanyAppBuilderPageProps> = ({ on
                 </p>
               </div>
 
-              <textarea
-                rows={2}
-                value={customPrompt}
-                onChange={(e) => {
-                  setCustomPrompt(e.target.value);
-                  if (customPromptError) setCustomPromptError(null);
-                }}
-                placeholder="e.g., A scientific calculator with history, a daily habit tracker, or a Pomodoro focus timer..."
-                className="w-full rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 px-3.5 py-2.5 text-[14.5px] text-slate-900 placeholder:text-slate-400 outline-none transition-all resize-none"
-              />
+              <div className="relative">
+                <textarea
+                  rows={2}
+                  value={customPrompt}
+                  onChange={(e) => {
+                    setCustomPrompt(e.target.value);
+                    if (customPromptError) setCustomPromptError(null);
+                  }}
+                  placeholder="e.g., A scientific calculator with history, a daily habit tracker, or a Pomodoro focus timer..."
+                  className="w-full rounded-xl border border-slate-300 dark:border-violet-400/35 bg-slate-50/70 dark:bg-black/40 focus:bg-white dark:focus:bg-black/55 focus:border-violet-500 focus:ring-2 focus:ring-violet-200/40 pl-3.5 pr-14 py-2.5 text-[14.5px] text-slate-900 dark:text-white placeholder:text-slate-400 outline-none transition-all resize-none"
+                />
+                <div className="absolute right-2.5 top-2.5">
+                  <VoiceMicButton
+                    size="sm"
+                    onTranscript={(text) => setCustomPrompt((prev) => (prev ? `${prev} ${text}` : text))}
+                    title="Speak your app idea"
+                  />
+                </div>
+              </div>
 
               {customPromptError && (
                 <p role="alert" className="text-[12.5px] font-semibold text-red-600 flex items-center gap-1.5">
@@ -810,9 +821,9 @@ export const CompanyAppBuilderPage: React.FC<CompanyAppBuilderPageProps> = ({ on
                 <button
                   type="button"
                   onClick={() => void handleGenerateCustomApp()}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13.5px] font-display font-bold text-[#04110b] bg-[linear-gradient(135deg,#10b981,#eab308)] hover:brightness-105 transition-all cursor-pointer shadow-[0_8px_20px_rgba(16,185,129,0.25)] shrink-0"
+                  className="ms-btn-circuit ms-diamond-shimmer inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13.5px] font-display cursor-pointer shrink-0"
                 >
-                  <Sparkles size={15} />
+                  <Sparkles size={15} className="text-violet-200" />
                   <span>Generate Custom App →</span>
                 </button>
               </div>
@@ -1124,17 +1135,17 @@ export const CompanyAppBuilderPage: React.FC<CompanyAppBuilderPageProps> = ({ on
 
       {/* ────────────────── PAGE 4: Live App Preview ────────────────── */}
       {page === 'preview' && (
-        <main className="flex-1 bg-[#FFFFFF] px-4 sm:px-6 py-5 flex flex-col items-center gap-4">
-          {/* Minimal Clean Preview Switcher */}
+        <main className="flex-1 bg-transparent px-4 sm:px-6 py-5 flex flex-col items-center gap-4">
+          {/* Preview Switcher + Direct Download + Install */}
           <div className="w-full max-w-5xl flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex rounded-xl border border-slate-200 p-0.5 bg-slate-50">
+            <div className="inline-flex rounded-xl border border-slate-200 dark:border-white/15 p-0.5 bg-slate-50 dark:bg-black/45 backdrop-blur-md">
               <button
                 type="button"
                 onClick={() => setViewport('mobile')}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12.5px] font-semibold cursor-pointer transition-colors ${
                   viewport === 'mobile'
-                    ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
-                    : 'text-slate-500 hover:text-slate-800'
+                    ? 'ms-btn-circuit'
+                    : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <Smartphone size={14} />
@@ -1145,8 +1156,8 @@ export const CompanyAppBuilderPage: React.FC<CompanyAppBuilderPageProps> = ({ on
                 onClick={() => setViewport('desktop')}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12.5px] font-semibold cursor-pointer transition-colors ${
                   viewport === 'desktop'
-                    ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
-                    : 'text-slate-500 hover:text-slate-800'
+                    ? 'ms-btn-nebula'
+                    : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <Monitor size={14} />
@@ -1154,14 +1165,25 @@ export const CompanyAppBuilderPage: React.FC<CompanyAppBuilderPageProps> = ({ on
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => void handleInstallAppClick()}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13.5px] font-bold text-[#04110b] bg-[linear-gradient(135deg,#10b981,#eab308)] hover:brightness-105 transition-all cursor-pointer shadow-sm"
-            >
-              <Smartphone size={16} />
-              <span>📲 Install App</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleDownloadAppCode}
+                className="ms-btn-nebula inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13px] cursor-pointer"
+              >
+                <Download size={15} />
+                <span>Download App</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleInstallAppClick()}
+                className="ms-btn-crystal ms-diamond-shimmer inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13.5px] cursor-pointer"
+              >
+                <Smartphone size={16} />
+                <span>Install App</span>
+              </button>
+            </div>
           </div>
 
           {/* Guarded Live Preview Frame */}
