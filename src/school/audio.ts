@@ -156,14 +156,15 @@ export class SchoolAudio {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(640, t);
-    osc.frequency.exponentialRampToValueAtTime(420, t + 0.045);
-    gain.gain.setValueAtTime(0.035, t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    osc.frequency.setValueAtTime(1520, t);
+    osc.frequency.exponentialRampToValueAtTime(1260, t + 0.04);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(0.045, t + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(t);
-    osc.stop(t + 0.055);
+    osc.stop(t + 0.044);
   }
 
   dispose() {

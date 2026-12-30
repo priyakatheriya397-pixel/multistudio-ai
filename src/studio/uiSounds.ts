@@ -24,8 +24,8 @@ let suspendedByLifecycle = false;
 let ambientAllowed = true;
 
 const MIN_GAIN = 0.0001;
-const TARGET_MUSIC_GAIN = 0.17; // Balanced, pleasant, moderate volume for live presentation
-const MASTER_LOWPASS_HZ = 1450; // Warm, crystal-clear sine presence without harshness
+const TARGET_MUSIC_GAIN = 0.62; // Loud, rich, crystal-clear volume audible even in a noisy room or live stage
+const MASTER_LOWPASS_HZ = 2800; // Open, clear studio presence with zero harshness
 
 // Uplifting futuristic chord progression: Amaj9 -> F#m9 -> Dmaj9 -> E6/9
 const CHORD_PROGRESSION: { pad: number[]; arp: number[]; chime: number }[] = [
@@ -58,19 +58,20 @@ function ensureMasterBus(ctx: AudioContext): AudioNode {
   const now = ctx.currentTime;
 
   const input = ctx.createGain();
-  input.gain.setValueAtTime(1.0, now);
+  input.gain.setValueAtTime(1.15, now);
 
   const lowpass = ctx.createBiquadFilter();
   lowpass.type = 'lowpass';
   lowpass.frequency.setValueAtTime(MASTER_LOWPASS_HZ, now);
-  lowpass.Q.setValueAtTime(0.6, now);
+  lowpass.Q.setValueAtTime(0.5, now);
 
+  // Studio-grade DynamicsCompressorNode keeps boosted music crisp, full, and clipping-free
   const compressor = ctx.createDynamicsCompressor();
-  compressor.threshold.setValueAtTime(-20, now);
-  compressor.knee.setValueAtTime(24, now);
-  compressor.ratio.setValueAtTime(6, now);
-  compressor.attack.setValueAtTime(0.008, now);
-  compressor.release.setValueAtTime(0.24, now);
+  compressor.threshold.setValueAtTime(-14, now);
+  compressor.knee.setValueAtTime(18, now);
+  compressor.ratio.setValueAtTime(4, now);
+  compressor.attack.setValueAtTime(0.005, now);
+  compressor.release.setValueAtTime(0.18, now);
 
   input.connect(lowpass);
   lowpass.connect(compressor);
@@ -181,11 +182,11 @@ function playSynthPluck(
   osc.frequency.setValueAtTime(freq, now);
 
   filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(1250, now);
-  filter.frequency.exponentialRampToValueAtTime(480, now + duration);
+  filter.frequency.setValueAtTime(2200, now);
+  filter.frequency.exponentialRampToValueAtTime(780, now + duration);
 
   gain.gain.setValueAtTime(MIN_GAIN, now);
-  gain.gain.exponentialRampToValueAtTime(Math.max(MIN_GAIN, volume), now + 0.042);
+  gain.gain.exponentialRampToValueAtTime(Math.max(MIN_GAIN, volume), now + 0.036);
   gain.gain.exponentialRampToValueAtTime(MIN_GAIN, now + duration);
 
   osc.connect(filter);
@@ -209,11 +210,11 @@ function playHarmonicChime(ctx: AudioContext, dest: AudioNode, freq: number): vo
   osc2.type = 'sine';
   osc2.frequency.setValueAtTime(freq * 1.25, now);
 
-  g2.gain.setValueAtTime(0.28, now);
+  g2.gain.setValueAtTime(0.32, now);
 
   gain.gain.setValueAtTime(MIN_GAIN, now);
-  gain.gain.exponentialRampToValueAtTime(0.09, now + 0.085);
-  gain.gain.exponentialRampToValueAtTime(MIN_GAIN, now + 2.15);
+  gain.gain.exponentialRampToValueAtTime(0.18, now + 0.07);
+  gain.gain.exponentialRampToValueAtTime(MIN_GAIN, now + 2.25);
 
   osc.connect(gain);
   osc2.connect(g2);
@@ -265,8 +266,8 @@ function startMelodyScheduler(): void {
     }
 
     const freq = chord.arp[noteIdx];
-    const accent = noteIdx === 0 || noteIdx === 4 ? 0.12 : 0.085;
-    playSynthPluck(sharedAudioCtx, ambientDelayInput, freq, accent, 0.82);
+    const accent = noteIdx === 0 || noteIdx === 4 ? 0.24 : 0.17;
+    playSynthPluck(sharedAudioCtx, ambientDelayInput, freq, accent, 0.85);
 
     stepIndex = (stepIndex + 1) % (CHORD_PROGRESSION.length * 8);
   };
@@ -313,20 +314,20 @@ export function startAmbientLoop(): void {
       // Smooth breathing low-pass filter for the warm sine pad
       const padFilter = ctx.createBiquadFilter();
       padFilter.type = 'lowpass';
-      padFilter.frequency.setValueAtTime(720, now);
-      padFilter.Q.setValueAtTime(0.6, now);
+      padFilter.frequency.setValueAtTime(1050, now);
+      padFilter.Q.setValueAtTime(0.5, now);
 
       const lfo = ctx.createOscillator();
       const lfoGain = ctx.createGain();
       lfo.type = 'sine';
       lfo.frequency.setValueAtTime(0.08, now);
-      lfoGain.gain.setValueAtTime(180, now);
+      lfoGain.gain.setValueAtTime(220, now);
       lfo.connect(lfoGain);
       lfoGain.connect(padFilter.frequency);
       lfo.start(now);
 
       const padBus = ctx.createGain();
-      padBus.gain.setValueAtTime(0.32, now);
+      padBus.gain.setValueAtTime(0.46, now);
 
       padOscillators = CHORD_PROGRESSION[0].pad.map((freq, idx) => {
         const osc = ctx.createOscillator();
@@ -334,7 +335,7 @@ export function startAmbientLoop(): void {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, now);
         osc.detune.setValueAtTime(idx % 2 === 0 ? -3 : 3, now);
-        vGain.gain.setValueAtTime(idx === 0 ? 0.36 : 0.22, now);
+        vGain.gain.setValueAtTime(idx === 0 ? 0.42 : 0.28, now);
         osc.connect(vGain);
         vGain.connect(padFilter);
         osc.start(now);
@@ -384,10 +385,10 @@ export function startAmbientLoop(): void {
   }
 }
 
-/** Crisp, modern, tactile UI button click sound. */
+/** Ultra-clean, soft single-tap crystalline glass droplet click sound (40ms pure sine fade). */
 export function playClickSound(): void {
   const nowMs = performance.now();
-  if (nowMs - lastClickAt < 40) return;
+  if (nowMs - lastClickAt < 70) return;
   lastClickAt = nowMs;
 
   const ctx = getAudioContext();
@@ -395,33 +396,21 @@ export function playClickSound(): void {
 
   try {
     const t = ctx.currentTime;
-    const masterBus = ensureMasterBus(ctx);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
 
-    const punch = ctx.createOscillator();
-    const pGain = ctx.createGain();
-    punch.type = 'triangle';
-    punch.frequency.setValueAtTime(640, t);
-    punch.frequency.exponentialRampToValueAtTime(210, t + 0.042);
-    pGain.gain.setValueAtTime(MIN_GAIN, t);
-    pGain.gain.linearRampToValueAtTime(0.14, t + 0.005);
-    pGain.gain.exponentialRampToValueAtTime(MIN_GAIN, t + 0.056);
-    punch.connect(pGain);
-    pGain.connect(masterBus);
-    punch.start(t);
-    punch.stop(t + 0.07);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1520, t);
+    osc.frequency.exponentialRampToValueAtTime(1260, t + 0.04);
 
-    const chimeOsc = ctx.createOscillator();
-    const chimeGain = ctx.createGain();
-    chimeOsc.type = 'sine';
-    chimeOsc.frequency.setValueAtTime(880, t + 0.004);
-    chimeOsc.frequency.exponentialRampToValueAtTime(1180, t + 0.045);
-    chimeGain.gain.setValueAtTime(MIN_GAIN, t + 0.004);
-    chimeGain.gain.linearRampToValueAtTime(0.05, t + 0.01);
-    chimeGain.gain.exponentialRampToValueAtTime(MIN_GAIN, t + 0.082);
-    chimeOsc.connect(chimeGain);
-    chimeGain.connect(masterBus);
-    chimeOsc.start(t + 0.004);
-    chimeOsc.stop(t + 0.095);
+    gain.gain.setValueAtTime(MIN_GAIN, t);
+    gain.gain.linearRampToValueAtTime(0.055, t + 0.002);
+    gain.gain.exponentialRampToValueAtTime(MIN_GAIN, t + 0.04);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.044);
   } catch {
     // ignore Web Audio synthesis issues
   }
@@ -580,7 +569,7 @@ export function primeUiAudio(): void {
   } else {
     startAmbientLoop();
   }
-  if (ambientMasterGain && ctx && ctx.state === 'running' && ambientMasterGain.gain.value < 0.02) {
+  if (ambientMasterGain && ctx && ctx.state === 'running' && ambientMasterGain.gain.value < TARGET_MUSIC_GAIN * 0.5) {
     rampAmbientGain(ctx, TARGET_MUSIC_GAIN, 0.45);
   }
 }
