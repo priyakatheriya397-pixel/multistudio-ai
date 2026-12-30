@@ -20,6 +20,7 @@ import {
   Sprout,
   Sun,
   Trophy,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { BrandEmblem } from './BrandEmblem';
@@ -39,6 +40,7 @@ export type ActivePage =
   | 'sports'
   | 'quiz'
   | 'time-machine'
+  | 'creator'
   | 'about'
   | 'contact';
 
@@ -317,6 +319,14 @@ export const StudioNavbar: React.FC<StudioNavbarProps> = ({
       texture: 'ms-btn-circuit',
       active: activePage === 'play-game',
       onClick: () => handlePick('play-game'),
+    },
+    {
+      key: 'creator',
+      label: 'About Creator',
+      icon: UserCheck,
+      texture: 'ms-btn-titanium',
+      active: activePage === 'creator',
+      onClick: () => handlePick('creator'),
     },
     {
       key: 'about',

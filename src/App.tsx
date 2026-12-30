@@ -17,6 +17,7 @@ import { ExploreSportsPage } from './components/studio/ExploreSportsPage';
 import { SolveQuizPage } from './components/studio/SolveQuizPage';
 import { TimeMachinePage } from './components/studio/TimeMachinePage';
 import { UpgradeModal } from './components/studio/UpgradeModal';
+import { AboutCreatorCard } from './components/studio/AboutCreatorCard';
 import { AboutSection } from './components/studio/AboutSection';
 import { ContactSection } from './components/studio/ContactSection';
 import { AuthProvider, useStudioAuth } from './components/studio/AuthContext';
@@ -44,6 +45,7 @@ const PAGE_LABELS: Record<Exclude<ActivePage, 'home'>, string> = {
   sports: 'Explore Sports',
   quiz: 'Solve Quiz',
   'time-machine': 'AI Time Machine',
+  creator: 'About Creator',
   about: 'About Us',
   contact: 'Contact Us',
 };
@@ -390,6 +392,14 @@ const StudioAppContent: React.FC = () => {
             <TimeMachinePage onGoHome={() => navigateToPage('home')} />
           )}
 
+          {activePage === 'creator' && (
+            <section className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8">
+              <div className="max-w-5xl mx-auto">
+                <AboutCreatorCard />
+              </div>
+            </section>
+          )}
+
           {activePage === 'about' && <AboutSection />}
 
           {activePage === 'contact' && <ContactSection />}
@@ -421,6 +431,18 @@ const StudioAppContent: React.FC = () => {
                 </button>
                 <button type="button" onClick={() => navigateToPage('play-game')} className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer">
                   🎮 Play Game
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateToPage('creator')}
+                  className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-amber-400/40 bg-amber-400/10 hover:border-cyan-300/70 hover:bg-cyan-400/12 text-slate-900 dark:text-amber-100 font-semibold transition-all cursor-pointer"
+                >
+                  <img
+                    src="/creator.jpg"
+                    alt="Creator & Developer of MULTI STUDIO"
+                    className="w-5 h-5 rounded-full object-cover object-[50%_20%] ring-1 ring-amber-300/70"
+                  />
+                  <span>About Creator</span>
                 </button>
                 <button type="button" onClick={() => navigateToPage('about')} className="hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer">
                   About Us

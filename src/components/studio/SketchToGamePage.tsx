@@ -29,13 +29,26 @@ import {
   analyzeSketchImage,
   generateSampleSketchDataUrl,
 } from '../../studio/sketchProcessor';
+import {
+  SKETCH_GAME_STYLE_CHIPS,
+  SketchDrawPadSection,
+} from './SketchDrawPadSection';
 
 interface SketchToGamePageProps {
   onGoHome: () => void;
 }
 
 type StudioStage = 'input' | 'camera' | 'scanning' | 'prompt' | 'playing' | 'paused' | 'won';
-type GameArchetype = 'platformer' | 'racing' | 'shooter' | 'maze';
+type GameArchetype =
+  | 'platformer'
+  | 'runner'
+  | 'racing'
+  | 'shooter'
+  | 'coin'
+  | 'maze'
+  | 'ninja'
+  | 'bounce'
+  | 'lava';
 
 interface GameThemeConfig {
   archetype: GameArchetype;
@@ -67,9 +80,15 @@ interface GameThemeConfig {
   friction: number;
   hasShooter: boolean;
   hasEnemies: boolean;
+  hasFlyingEnemies: boolean;
+  hasZombies: boolean;
   hasCollectibles: boolean;
   hasSpotlight: boolean;
   hasLavaEmbers: boolean;
+  hasLavaFloor: boolean;
+  hasAutoRun: boolean;
+  hasBallBounce: boolean;
+  isWaterBuoyant: boolean;
   modifiers: string[];
   promptSummary: string;
 }
@@ -102,12 +121,16 @@ interface Projectile {
 interface EnemyEntity {
   x: number;
   y: number;
+  baseY: number;
   w: number;
   h: number;
   minX: number;
   maxX: number;
   vx: number;
   alive: boolean;
+  isFlying?: boolean;
+  isZombie?: boolean;
+  bobOffset?: number;
 }
 
 interface Collectible {
@@ -150,91 +173,114 @@ interface PlayerState {
 const PLAYER_W = 26;
 const PLAYER_H = 34;
 
-const PROMPT_CHIPS: PromptChip[] = [
-  {
-    icon: '🏝️',
-    label: 'Adventure Platformer',
-    prompt: 'Adventure platformer with golden coins, double jump, and vibrant glowing platforms',
-  },
-  {
-    icon: '🏎️',
-    label: 'Racing Game',
-    prompt: 'Turn this drawing into a car racing track with turbo boost, fast turns, and finish line',
-  },
-  {
-    icon: '🚀',
-    label: 'Space Shooter',
-    prompt: 'Make this a space shooter game with laser blaster, low gravity, and patrolling alien drones',
-  },
-  {
-    icon: '🧩',
-    label: 'Maze Escape',
-    prompt: 'Mysterious maze escape with spotlight glow, crystal keys, and guardian traps',
-  },
-];
+const PROMPT_CHIPS: PromptChip[] = SKETCH_GAME_STYLE_CHIPS;
 
 function parseGamePromptConfig(rawPrompt: string): GameThemeConfig {
   const p = rawPrompt.trim().toLowerCase();
 
   let archetype: GameArchetype = 'platformer';
-  if (/(space|shoot|shooter|laser|alien|galaxy|starship|rocket|sci-fi|blaster)/.test(p)) {
+  if (/(ninja|samurai|shinobi|shuriken|dojo|katana)/.test(p)) {
+    archetype = 'ninja';
+  } else if (/(bounce|ball|soccer|basketball|physics ball|elastic|rubber)/.test(p)) {
+    archetype = 'bounce';
+  } else if (/(endless|runner|auto.?run|dash run|temple run|subway)/.test(p)) {
+    archetype = 'runner';
+  } else if (/(lava floor|floor is lava|lava.*survival|magma.*survival)/.test(p)) {
+    archetype = 'lava';
+  } else if (/(space|shoot|shooter|laser|alien|galaxy|starship|rocket|sci-fi|blaster)/.test(p)) {
     archetype = 'shooter';
   } else if (/(race|racing|car|track|drift|rally|highway|road|turbo)/.test(p)) {
     archetype = 'racing';
   } else if (/(maze|escape|labyrinth|dungeon|stealth|shadow|puzzle|key|corridor)/.test(p)) {
     archetype = 'maze';
+  } else if (/(coin collector|collect.*coin|gold rush|treasure hunt)/.test(p)) {
+    archetype = 'coin';
   }
 
   const wantsLava = /(lava|fire|volcano|magma|flame|inferno)/.test(p);
   const wantsIce = /(ice|snow|frost|winter|glacier|frozen|slippery)/.test(p);
+  const wantsWater = /(water|swim|ocean|sea|pool|river|aqua|underwater)/.test(p);
   const wantsFast = /(fast|speed|turbo|rapid|quick|hyper|rush|hardcore)/.test(p);
   const wantsLowGrav = /(moon|float|low gravity|slow|easy|chill)/.test(p);
-  const wantsSuperJump = /(fly|jetpack|triple|wings|super jump|bounce|high jump)/.test(p);
+  const wantsSuperJump = /(jetpack|triple|wings|super jump|high jump)/.test(p);
   const wantsJungle = /(jungle|forest|nature|green|vines|earth|garden)/.test(p);
   const wantsNeon = /(neon|cyber|cyberpunk|synthwave|vaporwave|purple|pink)/.test(p);
-  const wantsEnemies = /(enemy|enemies|monster|alien|robot|bot|drone|guard|boss|zombie)/.test(p);
+  const wantsEnemies = /(enemy|enemies|monster|alien|robot|bot|drone|guard|boss|zombie|survival)/.test(p);
+  const wantsFlying = /(flying|fly|bird|bat|drone|air enemy|aerial)/.test(p);
+  const wantsZombies = /(zombie|zombies|undead)/.test(p);
   const wantsCoins = /(coin|coins|star|stars|gem|gems|treasure|gold|key|keys|score|collect)/.test(p);
 
+  const defaultBase: GameThemeConfig = {
+    archetype: 'platformer',
+    label: 'Platformer Adventure',
+    skyTop: '#090a0f',
+    skyMid: '#0e1428',
+    skyBottom: '#131026',
+    gridColor: 'rgba(129, 140, 248, 0.08)',
+    glowA: 'rgba(99, 102, 241, 0.17)',
+    glowB: 'rgba(34, 211, 238, 0.14)',
+    platTop: '#1e293b',
+    platBottom: '#0f172a',
+    platBorder: 'rgba(129, 140, 248, 0.55)',
+    platCap: '#38bdf8',
+    hazardColor: 'rgba(244, 63, 94, 0.92)',
+    hazardStroke: 'rgba(251, 113, 133, 0.95)',
+    playerTop: '#818cf8',
+    playerBottom: '#22d3ee',
+    playerGlow: '#22d3ee',
+    eyeColor: '#67e8f9',
+    goalOuter: '#34d399',
+    goalInner: '#22d3ee',
+    goalLabel: 'GOAL',
+    moveSpeed: 300,
+    gravity: 1520,
+    jumpVel: -570,
+    doubleJumpVel: -510,
+    maxJumps: 2,
+    friction: 0.001,
+    hasShooter: false,
+    hasEnemies: false,
+    hasFlyingEnemies: false,
+    hasZombies: false,
+    hasCollectibles: true,
+    hasSpotlight: false,
+    hasLavaEmbers: false,
+    hasLavaFloor: false,
+    hasAutoRun: false,
+    hasBallBounce: false,
+    isWaterBuoyant: true,
+    modifiers: [],
+    promptSummary: rawPrompt.trim() || 'Classic jumping adventure',
+  };
+
   const base: Record<GameArchetype, GameThemeConfig> = {
-    platformer: {
-      archetype: 'platformer',
-      label: 'Platformer Adventure',
-      skyTop: '#090a0f',
-      skyMid: '#0e1428',
-      skyBottom: '#131026',
-      gridColor: 'rgba(129, 140, 248, 0.08)',
-      glowA: 'rgba(99, 102, 241, 0.17)',
-      glowB: 'rgba(34, 211, 238, 0.14)',
-      platTop: '#1e293b',
-      platBottom: '#0f172a',
-      platBorder: 'rgba(129, 140, 248, 0.55)',
-      platCap: '#38bdf8',
-      hazardColor: 'rgba(244, 63, 94, 0.92)',
-      hazardStroke: 'rgba(251, 113, 133, 0.95)',
-      playerTop: '#818cf8',
-      playerBottom: '#22d3ee',
-      playerGlow: '#22d3ee',
-      eyeColor: '#67e8f9',
-      goalOuter: '#34d399',
-      goalInner: '#22d3ee',
-      goalLabel: 'GOAL',
-      moveSpeed: 300,
-      gravity: 1520,
-      jumpVel: -570,
-      doubleJumpVel: -510,
-      maxJumps: 2,
-      friction: 0.001,
-      hasShooter: false,
-      hasEnemies: false,
-      hasCollectibles: true,
-      hasSpotlight: false,
-      hasLavaEmbers: false,
-      modifiers: [],
-      promptSummary: rawPrompt.trim() || 'Classic jumping adventure',
+    platformer: defaultBase,
+    runner: {
+      ...defaultBase,
+      archetype: 'runner',
+      label: 'Endless Runner',
+      skyTop: '#07111f',
+      skyMid: '#0b2238',
+      skyBottom: '#14172b',
+      glowA: 'rgba(56, 189, 248, 0.2)',
+      glowB: 'rgba(52, 211, 153, 0.16)',
+      platCap: '#22d3ee',
+      platBorder: 'rgba(34, 211, 238, 0.6)',
+      playerTop: '#38bdf8',
+      playerBottom: '#10b981',
+      playerGlow: '#34d399',
+      goalLabel: 'FINISH',
+      moveSpeed: 340,
+      jumpVel: -600,
+      doubleJumpVel: -535,
+      hasAutoRun: true,
+      modifiers: ['AUTO RUN', 'QUICK JUMP'],
+      promptSummary: rawPrompt.trim(),
     },
     racing: {
+      ...defaultBase,
       archetype: 'racing',
-      label: 'Racing Track',
+      label: 'Car Racing Track',
       skyTop: '#09090d',
       skyMid: '#18111f',
       skyBottom: '#1e1312',
@@ -258,17 +304,13 @@ function parseGamePromptConfig(rawPrompt: string): GameThemeConfig {
       gravity: 1680,
       jumpVel: -590,
       doubleJumpVel: -520,
-      maxJumps: 2,
       friction: 0.025,
-      hasShooter: false,
-      hasEnemies: false,
-      hasCollectibles: true,
-      hasSpotlight: false,
-      hasLavaEmbers: false,
-      modifiers: ['TURBO SPEED'],
+      isWaterBuoyant: false,
+      modifiers: ['TURBO SPEED', 'DRIFT PHYSICS'],
       promptSummary: rawPrompt.trim(),
     },
     shooter: {
+      ...defaultBase,
       archetype: 'shooter',
       label: 'Space Shooter',
       skyTop: '#05060f',
@@ -298,13 +340,35 @@ function parseGamePromptConfig(rawPrompt: string): GameThemeConfig {
       friction: 0.004,
       hasShooter: true,
       hasEnemies: true,
-      hasCollectibles: true,
-      hasSpotlight: false,
-      hasLavaEmbers: false,
-      modifiers: ['LASER BLASTER', 'ALIEN DRONES'],
+      hasFlyingEnemies: true,
+      modifiers: ['LASER BLASTER', 'FLYING DRONES'],
+      promptSummary: rawPrompt.trim(),
+    },
+    coin: {
+      ...defaultBase,
+      archetype: 'coin',
+      label: 'Coin Collector',
+      skyTop: '#0b0f1c',
+      skyMid: '#181c2e',
+      skyBottom: '#1f160c',
+      glowA: 'rgba(250, 204, 21, 0.22)',
+      glowB: 'rgba(16, 185, 129, 0.16)',
+      platCap: '#facc15',
+      platBorder: 'rgba(250, 204, 21, 0.55)',
+      playerTop: '#fbbf24',
+      playerBottom: '#f59e0b',
+      playerGlow: '#fde047',
+      eyeColor: '#ffffff',
+      goalOuter: '#fbbf24',
+      goalInner: '#34d399',
+      goalLabel: 'TREASURE',
+      moveSpeed: 320,
+      jumpVel: -590,
+      modifiers: ['GOLD RUSH', 'BONUS COINS'],
       promptSummary: rawPrompt.trim(),
     },
     maze: {
+      ...defaultBase,
       archetype: 'maze',
       label: 'Maze Escape',
       skyTop: '#060c0e',
@@ -330,14 +394,99 @@ function parseGamePromptConfig(rawPrompt: string): GameThemeConfig {
       gravity: 1460,
       jumpVel: -555,
       doubleJumpVel: -500,
-      maxJumps: 2,
       friction: 0.0005,
-      hasShooter: false,
       hasEnemies: true,
-      hasCollectibles: true,
       hasSpotlight: true,
-      hasLavaEmbers: false,
       modifiers: ['SPOTLIGHT', 'ESCAPE KEYS'],
+      promptSummary: rawPrompt.trim(),
+    },
+    ninja: {
+      ...defaultBase,
+      archetype: 'ninja',
+      label: 'Ninja Course',
+      skyTop: '#09070f',
+      skyMid: '#181024',
+      skyBottom: '#240c16',
+      gridColor: 'rgba(244, 63, 94, 0.08)',
+      glowA: 'rgba(244, 63, 94, 0.2)',
+      glowB: 'rgba(99, 102, 241, 0.18)',
+      platTop: '#1f192b',
+      platBottom: '#110d19',
+      platBorder: 'rgba(244, 63, 94, 0.55)',
+      platCap: '#fb7185',
+      playerTop: '#1e293b',
+      playerBottom: '#090a0f',
+      playerGlow: '#f43f5e',
+      eyeColor: '#fda4af',
+      goalOuter: '#fb7185',
+      goalInner: '#fde047',
+      goalLabel: 'DOJO GATE',
+      moveSpeed: 375,
+      gravity: 1580,
+      jumpVel: -610,
+      doubleJumpVel: -560,
+      maxJumps: 3,
+      hasShooter: true,
+      hasEnemies: true,
+      modifiers: ['TRIPLE JUMP', 'SHURIKEN'],
+      promptSummary: rawPrompt.trim(),
+    },
+    bounce: {
+      ...defaultBase,
+      archetype: 'bounce',
+      label: 'Physics Ball Bounce',
+      skyTop: '#071319',
+      skyMid: '#0d2630',
+      skyBottom: '#13162b',
+      glowA: 'rgba(16, 185, 129, 0.22)',
+      glowB: 'rgba(56, 189, 248, 0.2)',
+      platCap: '#34d399',
+      platBorder: 'rgba(52, 211, 153, 0.6)',
+      playerTop: '#f8fafc',
+      playerBottom: '#22d3ee',
+      playerGlow: '#38bdf8',
+      goalOuter: '#34d399',
+      goalInner: '#facc15',
+      goalLabel: 'HOOP',
+      moveSpeed: 325,
+      gravity: 1320,
+      jumpVel: -630,
+      doubleJumpVel: -560,
+      friction: 0.08,
+      hasBallBounce: true,
+      modifiers: ['ELASTIC BALL', 'BOUNCE PHYSICS'],
+      promptSummary: rawPrompt.trim(),
+    },
+    lava: {
+      ...defaultBase,
+      archetype: 'lava',
+      label: 'Lava Floor Survival',
+      skyTop: '#120608',
+      skyMid: '#240b0a',
+      skyBottom: '#331008',
+      gridColor: 'rgba(251, 146, 60, 0.09)',
+      glowA: 'rgba(239, 68, 68, 0.24)',
+      glowB: 'rgba(249, 115, 22, 0.26)',
+      platTop: '#2b1b19',
+      platBottom: '#190f0d',
+      platBorder: 'rgba(251, 146, 60, 0.6)',
+      platCap: '#fb923c',
+      hazardColor: 'rgba(249, 115, 22, 0.96)',
+      hazardStroke: '#fde047',
+      playerTop: '#fde047',
+      playerBottom: '#f97316',
+      playerGlow: '#fb923c',
+      eyeColor: '#ffffff',
+      goalOuter: '#fde047',
+      goalInner: '#34d399',
+      goalLabel: 'SAFE ZONE',
+      moveSpeed: 325,
+      jumpVel: -600,
+      hasEnemies: true,
+      hasFlyingEnemies: true,
+      hasLavaEmbers: true,
+      hasLavaFloor: true,
+      modifiers: ['LAVA FLOOR', 'SURVIVAL'],
       promptSummary: rawPrompt.trim(),
     },
   };
@@ -350,14 +499,20 @@ function parseGamePromptConfig(rawPrompt: string): GameThemeConfig {
     cfg.hazardColor = 'rgba(249, 115, 22, 0.95)';
     cfg.hazardStroke = '#fde047';
     cfg.hasLavaEmbers = true;
-    cfg.modifiers.push('LAVA TRAPS');
+    cfg.hasLavaFloor = true;
+    cfg.modifiers.push('LAVA FLOOR');
   }
   if (wantsIce) {
     cfg.skyMid = '#0d2236';
     cfg.platCap = '#bae6fd';
     cfg.platBorder = 'rgba(125, 211, 252, 0.72)';
     cfg.friction = 0.22;
+    cfg.isWaterBuoyant = false;
     cfg.modifiers.push('ICY DRIFT');
+  }
+  if (wantsWater) {
+    cfg.isWaterBuoyant = true;
+    cfg.modifiers.push('WATER POOLS');
   }
   if (wantsJungle) {
     cfg.skyMid = '#0b1e16';
@@ -391,9 +546,19 @@ function parseGamePromptConfig(rawPrompt: string): GameThemeConfig {
     cfg.hasEnemies = true;
     cfg.modifiers.push('ENEMIES');
   }
+  if (wantsFlying) {
+    cfg.hasEnemies = true;
+    cfg.hasFlyingEnemies = true;
+    cfg.modifiers.push('FLYING ENEMIES');
+  }
+  if (wantsZombies) {
+    cfg.hasEnemies = true;
+    cfg.hasZombies = true;
+    cfg.modifiers.push('ZOMBIES');
+  }
   if (wantsCoins && !cfg.hasCollectibles) {
     cfg.hasCollectibles = true;
-    cfg.modifiers.push('BONUS STARS');
+    cfg.modifiers.push('BONUS COINS');
   }
 
   cfg.modifiers = Array.from(new Set(cfg.modifiers)).slice(0, 4);
@@ -410,32 +575,55 @@ function buildEntitiesForLevel(lvl: AnalyzedSketchLevel, cfg: GameThemeConfig) {
       enemies.push({
         x: plat.x + plat.w * 0.5 - 14,
         y: plat.y - 26,
+        baseY: plat.y - 26,
         w: 28,
         h: 24,
         minX: plat.x + 6,
         maxX: plat.x + plat.w - 34,
-        vx: cfg.archetype === 'shooter' ? 92 : 68,
+        vx: cfg.archetype === 'shooter' ? 92 : cfg.hasZombies ? 54 : 72,
         alive: true,
+        isZombie: cfg.hasZombies,
+        isFlying: false,
       });
+    }
+    if (cfg.hasFlyingEnemies) {
+      for (let i = 0; i < 2; i++) {
+        const fx = 280 + i * 310;
+        const fy = 140 + (i % 2) * 58;
+        enemies.push({
+          x: fx,
+          y: fy,
+          baseY: fy,
+          w: 32,
+          h: 22,
+          minX: Math.max(80, fx - 120),
+          maxX: Math.min(WORLD_W - 80, fx + 120),
+          vx: i % 2 === 0 ? 110 : -110,
+          alive: true,
+          isFlying: true,
+          bobOffset: i * 1.9,
+        });
+      }
     }
   }
 
   const collectibles: Collectible[] = [];
   if (cfg.hasCollectibles) {
+    const extraCoins = cfg.archetype === 'coin';
     lvl.platforms.forEach((plat, idx) => {
-      if (plat.w < 70) return;
-      const count = plat.w >= 180 ? 2 : 1;
+      if (plat.w < 60) return;
+      const count = extraCoins ? Math.min(5, Math.max(2, Math.floor(plat.w / 62))) : plat.w >= 180 ? 2 : 1;
       for (let i = 0; i < count; i++) {
-        const fx = count === 1 ? 0.5 : i === 0 ? 0.3 : 0.72;
+        const fx = count === 1 ? 0.5 : (i + 0.6) / (count + 0.2);
         const cx = plat.x + plat.w * fx;
-        const cy = plat.y - 34 - (idx % 2) * 10;
+        const cy = plat.y - 32 - ((idx + i) % 2) * 10;
         if (Math.hypot(cx - lvl.goal.x, cy - lvl.goal.y) > 48) {
           collectibles.push({
             x: cx,
             y: cy,
-            r: 9,
+            r: extraCoins ? 10 : 9,
             collected: false,
-            bobOffset: idx * 0.8 + i * 1.4,
+            bobOffset: idx * 0.8 + i * 1.1,
           });
         }
       }
@@ -448,7 +636,7 @@ function buildEntitiesForLevel(lvl: AnalyzedSketchLevel, cfg: GameThemeConfig) {
 function playSynthTone(
   audioCtxRef: React.MutableRefObject<AudioContext | null>,
   muted: boolean,
-  kind: 'jump' | 'double' | 'land' | 'hurt' | 'win' | 'laser' | 'coin' | 'hit'
+  kind: 'jump' | 'double' | 'land' | 'hurt' | 'win' | 'laser' | 'coin' | 'hit' | 'spring'
 ) {
   if (muted || typeof window === 'undefined') return;
   try {
@@ -517,6 +705,14 @@ function playSynthTone(
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
       osc.start(now);
       osc.stop(now + 0.14);
+    } else if (kind === 'spring') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.16);
+      gain.gain.setValueAtTime(0.095, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.start(now);
+      osc.stop(now + 0.19);
     } else if (kind === 'hit') {
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(320, now);
@@ -776,6 +972,51 @@ export const SketchToGamePage: React.FC<SketchToGamePageProps> = ({ onGoHome }) 
     setStage('playing');
   }, [gamePrompt, resetPlayerToSpawn]);
 
+  // Direct launch from the live interactive on-screen Drawing Pad + Smart Game Chat Builder
+  const handleBuildFromPad = useCallback(
+    async (dataUrl: string, promptText: string) => {
+      if (!dataUrl) return;
+      stopCameraStream();
+      setScanError('');
+      setSourceDataUrl(dataUrl);
+      setGamePrompt(promptText);
+
+      const img = new Image();
+      img.onload = () => {
+        sketchImgRef.current = img;
+      };
+      img.src = dataUrl;
+
+      try {
+        const analyzed = await analyzeSketchImage(dataUrl, 60);
+        setLevel(analyzed);
+        levelRef.current = analyzed;
+
+        const cfg = parseGamePromptConfig(promptText);
+        setThemeCfg(cfg);
+        themeRef.current = cfg;
+
+        const { enemies, collectibles } = buildEntitiesForLevel(analyzed, cfg);
+        enemiesRef.current = enemies;
+        collectiblesRef.current = collectibles;
+
+        resetPlayerToSpawn(analyzed, cfg);
+        confettiRef.current = [];
+        setScore(0);
+        setDeaths(0);
+        setElapsedSec(0);
+        timerAccumRef.current = 0;
+        timerStartRef.current = performance.now();
+        setStage('playing');
+      } catch (err) {
+        setScanError(
+          err instanceof Error ? err.message : 'Could not build game from your drawing.'
+        );
+      }
+    },
+    [resetPlayerToSpawn, stopCameraStream]
+  );
+
   // Direct inline rear-camera viewfinder launch
   const openInlineCamera = useCallback(async () => {
     setCameraError('');
@@ -992,16 +1233,36 @@ export const SketchToGamePage: React.FC<SketchToGamePageProps> = ({ onGoHome }) 
           setElapsedSec(timerAccumRef.current + (ts - timerStartRef.current) / 1000);
         }
 
+        // Check if inside a drawn Blue Water/Ice zone
+        let inWaterZone = false;
+        for (const wz of lvl.waterZones) {
+          if (
+            p.x + p.w * 0.5 > wz.x &&
+            p.x + p.w * 0.5 < wz.x + wz.w &&
+            p.y + p.h > wz.y &&
+            p.y < wz.y + wz.h
+          ) {
+            inWaterZone = true;
+            break;
+          }
+        }
+
+        const effectiveFriction = inWaterZone && !cfg.isWaterBuoyant ? 0.35 : cfg.friction;
+        const effectiveSpeed = inWaterZone && cfg.isWaterBuoyant ? cfg.moveSpeed * 0.72 : cfg.moveSpeed;
+        const effectiveGrav = inWaterZone && cfg.isWaterBuoyant ? cfg.gravity * 0.36 : cfg.gravity;
+
         const moveDir = (keysRef.current.right ? 1 : 0) - (keysRef.current.left ? 1 : 0);
         if (moveDir !== 0) {
-          p.vx += (moveDir * cfg.moveSpeed - p.vx) * Math.min(1, dt * (cfg.friction > 0.1 ? 6 : 16));
+          p.vx += (moveDir * effectiveSpeed - p.vx) * Math.min(1, dt * (effectiveFriction > 0.1 ? 5.5 : 16));
           p.facing = moveDir > 0 ? 1 : -1;
+        } else if (cfg.hasAutoRun) {
+          p.vx += (p.facing * effectiveSpeed * 0.72 - p.vx) * Math.min(1, dt * 8);
         } else {
-          p.vx *= Math.pow(cfg.friction, dt);
+          p.vx *= Math.pow(effectiveFriction, dt);
           if (Math.abs(p.vx) < 4) p.vx = 0;
         }
 
-        if (p.grounded) {
+        if (p.grounded || (inWaterZone && cfg.isWaterBuoyant)) {
           p.coyoteTimer = 0.11;
           p.jumpsLeft = cfg.maxJumps;
         } else {
@@ -1013,14 +1274,14 @@ export const SketchToGamePage: React.FC<SketchToGamePageProps> = ({ onGoHome }) 
 
         if (p.jumpBufferTimer > 0) {
           if (p.coyoteTimer > 0) {
-            p.vy = cfg.jumpVel;
+            p.vy = inWaterZone && cfg.isWaterBuoyant ? cfg.jumpVel * 0.62 : cfg.jumpVel;
             p.grounded = false;
             p.coyoteTimer = 0;
             p.jumpBufferTimer = 0;
             p.jumpsLeft = Math.max(0, cfg.maxJumps - 1);
             p.squashX = 0.78;
             p.squashY = 1.24;
-            spawnBurst(p.x + p.w / 2, p.y + p.h, cfg.playerGlow, 8, 125);
+            spawnBurst(p.x + p.w / 2, p.y + p.h, inWaterZone ? '#38bdf8' : cfg.playerGlow, 8, 125);
             playSynthTone(audioCtxRef, mutedRef.current, 'jump');
           } else if (p.jumpsLeft > 0) {
             p.vy = cfg.doubleJumpVel;
@@ -1033,15 +1294,17 @@ export const SketchToGamePage: React.FC<SketchToGamePageProps> = ({ onGoHome }) 
           }
         }
 
-        p.vy = Math.min(820, p.vy + cfg.gravity * dt);
+        p.vy = Math.min(inWaterZone && cfg.isWaterBuoyant ? 260 : 820, p.vy + effectiveGrav * dt);
 
         p.x += p.vx * dt;
         if (p.x < 6) {
           p.x = 6;
-          p.vx = 0;
+          if (cfg.hasAutoRun) p.facing = 1;
+          else p.vx = 0;
         } else if (p.x + p.w > WORLD_W - 6) {
           p.x = WORLD_W - 6 - p.w;
-          p.vx = 0;
+          if (cfg.hasAutoRun) p.facing = -1;
+          else p.vx = 0;
         }
         for (const plat of lvl.platforms) {
           if (
@@ -1067,19 +1330,46 @@ export const SketchToGamePage: React.FC<SketchToGamePageProps> = ({ onGoHome }) 
             p.y + p.h > plat.y
           ) {
             if (p.vy >= 0 && p.y + p.h - p.vy * dt <= plat.y + 18) {
+              const impactVy = p.vy;
               p.y = plat.y - p.h;
-              if (!wasGrounded && p.vy > 210) {
+              if (!wasGrounded && impactVy > 210) {
                 p.squashX = 1.24;
                 p.squashY = 0.78;
                 spawnBurst(p.x + p.w / 2, p.y + p.h, cfg.platCap, 6, 90);
                 playSynthTone(audioCtxRef, mutedRef.current, 'land');
               }
-              p.vy = 0;
-              p.grounded = true;
+              if (cfg.hasBallBounce && impactVy > 190) {
+                p.vy = -Math.min(540, impactVy * 0.74);
+                p.grounded = false;
+                p.jumpsLeft = cfg.maxJumps;
+              } else {
+                p.vy = 0;
+                p.grounded = true;
+              }
             } else if (p.vy < 0 && p.y - p.vy * dt >= plat.y + plat.h - 14) {
               p.y = plat.y + plat.h;
               p.vy = 0;
             }
+          }
+        }
+
+        // Drawn Green Jump Springs bounce pads!
+        for (const sp of lvl.springs) {
+          if (
+            p.x + p.w > sp.x &&
+            p.x < sp.x + sp.w &&
+            p.y + p.h >= sp.y - 4 &&
+            p.y + p.h <= sp.y + sp.h + 16 &&
+            p.vy >= -40
+          ) {
+            p.y = sp.y - p.h;
+            p.vy = -790;
+            p.grounded = false;
+            p.jumpsLeft = cfg.maxJumps;
+            p.squashX = 0.68;
+            p.squashY = 1.38;
+            spawnBurst(sp.x + sp.w / 2, sp.y, '#34d399', 14, 190);
+            playSynthTone(audioCtxRef, mutedRef.current, 'spring');
           }
         }
 
@@ -1127,7 +1417,7 @@ export const SketchToGamePage: React.FC<SketchToGamePageProps> = ({ onGoHome }) 
           if (remove) projectilesRef.current.splice(i, 1);
         }
 
-        // Update patrolling enemies
+        // Update patrolling & flying enemies
         for (const en of enemiesRef.current) {
           if (!en.alive) continue;
           en.x += en.vx * dt;
@@ -1137,6 +1427,9 @@ export const SketchToGamePage: React.FC<SketchToGamePageProps> = ({ onGoHome }) 
           } else if (en.x >= en.maxX) {
             en.x = en.maxX;
             en.vx = -Math.abs(en.vx);
+          }
+          if (en.isFlying) {
+            en.y = en.baseY + Math.sin(nowSec * 3.8 + (en.bobOffset ?? 0)) * 34;
           }
           if (
             p.invulnTimer <= 0 &&
@@ -1173,8 +1466,9 @@ export const SketchToGamePage: React.FC<SketchToGamePageProps> = ({ onGoHome }) 
           }
         }
 
-        // Hazard / Void check
-        const fellOff = p.y > WORLD_H + 40;
+        // Hazard / Void / Lava Floor check
+        const fellInLavaFloor = cfg.hasLavaFloor && p.y + p.h >= WORLD_H - 18;
+        const fellOff = p.y > WORLD_H + 40 || fellInLavaFloor;
         let hitHazard = false;
         if (!fellOff && p.invulnTimer <= 0) {
           for (const h of lvl.hazards) {
@@ -1208,16 +1502,23 @@ export const SketchToGamePage: React.FC<SketchToGamePageProps> = ({ onGoHome }) 
         }
 
         // Ambient lava embers
-        if (cfg.hasLavaEmbers && lvl.hazards.length > 0 && Math.random() < 0.28) {
-          const h = lvl.hazards[Math.floor(Math.random() * lvl.hazards.length)];
+        if (cfg.hasLavaEmbers && Math.random() < 0.36) {
+          const srcX =
+            lvl.hazards.length > 0 && !cfg.hasLavaFloor
+              ? (() => {
+                  const h = lvl.hazards[Math.floor(Math.random() * lvl.hazards.length)];
+                  return h.x + Math.random() * h.w;
+                })()
+              : Math.random() * WORLD_W;
+          const srcY = cfg.hasLavaFloor ? WORLD_H - 16 : (lvl.hazards[0]?.y ?? WORLD_H - 20);
           particlesRef.current.push({
-            x: h.x + Math.random() * h.w,
-            y: h.y,
+            x: srcX,
+            y: srcY,
             vx: (Math.random() - 0.5) * 40,
-            vy: -70 - Math.random() * 90,
-            life: 0.7,
-            maxLife: 0.7,
-            size: 2.2 + Math.random() * 2,
+            vy: -70 - Math.random() * 110,
+            life: 0.78,
+            maxLife: 0.78,
+            size: 2.2 + Math.random() * 2.2,
             color: '#fb923c',
           });
         }
@@ -1351,6 +1652,62 @@ export const SketchToGamePage: React.FC<SketchToGamePageProps> = ({ onGoHome }) 
           ctx.restore();
         }
 
+        // Drawn Blue Water / Ice zones
+        for (const wz of lvl.waterZones) {
+          ctx.save();
+          const wGrad = ctx.createLinearGradient(0, wz.y, 0, wz.y + wz.h);
+          if (cfg.isWaterBuoyant) {
+            wGrad.addColorStop(0, 'rgba(56, 189, 248, 0.52)');
+            wGrad.addColorStop(1, 'rgba(37, 99, 235, 0.72)');
+          } else {
+            wGrad.addColorStop(0, 'rgba(186, 230, 253, 0.72)');
+            wGrad.addColorStop(1, 'rgba(56, 189, 248, 0.58)');
+          }
+          ctx.fillStyle = wGrad;
+          ctx.beginPath();
+          ctx.roundRect(wz.x, wz.y, wz.w, wz.h, 6);
+          ctx.fill();
+          ctx.strokeStyle = cfg.isWaterBuoyant ? '#38bdf8' : '#e0f2fe';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          // Subtle ripple highlight along top surface
+          ctx.beginPath();
+          for (let wx = wz.x + 2; wx < wz.x + wz.w - 2; wx += 10) {
+            const wy = wz.y + 3 + Math.sin(nowSec * 4 + wx * 0.14) * 2;
+            if (wx === wz.x + 2) ctx.moveTo(wx, wy);
+            else ctx.lineTo(wx, wy);
+          }
+          ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Drawn Green Jump Springs!
+        for (const sp of lvl.springs) {
+          ctx.save();
+          ctx.shadowColor = '#10b981';
+          ctx.shadowBlur = 14;
+          // Spring coil base
+          ctx.strokeStyle = '#6ee7b7';
+          ctx.lineWidth = 2.5;
+          const midX = sp.x + sp.w / 2;
+          ctx.beginPath();
+          ctx.moveTo(midX - 9, sp.y + sp.h);
+          ctx.lineTo(midX + 9, sp.y + sp.h * 0.65);
+          ctx.lineTo(midX - 9, sp.y + sp.h * 0.35);
+          ctx.lineTo(midX + 9, sp.y + 5);
+          ctx.stroke();
+          // Glowing bounce cap
+          ctx.fillStyle = '#10b981';
+          ctx.beginPath();
+          ctx.roundRect(sp.x, sp.y, sp.w, Math.min(10, sp.h), 5);
+          ctx.fill();
+          ctx.fillStyle = '#a7f3d0';
+          ctx.fillRect(sp.x + 4, sp.y + 1, Math.max(0, sp.w - 8), 3);
+          ctx.restore();
+        }
+
         // Collectibles
         for (const c of collectiblesRef.current) {
           if (c.collected) continue;
@@ -1371,25 +1728,54 @@ export const SketchToGamePage: React.FC<SketchToGamePageProps> = ({ onGoHome }) 
           ctx.restore();
         }
 
-        // Enemies
+        // Enemies (supports Ground, Zombie, and Flying oscillating drones!)
         for (const en of enemiesRef.current) {
           if (!en.alive) continue;
-          const hover = Math.sin(nowSec * 5 + en.x * 0.05) * 3;
+          const hover = en.isFlying ? 0 : Math.sin(nowSec * 5 + en.x * 0.05) * 2.5;
           ctx.save();
           ctx.translate(en.x + en.w / 2, en.y + en.h / 2 + hover);
-          ctx.shadowColor = '#f43f5e';
+          if (en.isFlying) {
+            // Animated flapping wings
+            const wingY = Math.sin(nowSec * 14 + (en.bobOffset ?? 0)) * 7;
+            ctx.strokeStyle = '#c084fc';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(-12, 0);
+            ctx.lineTo(-24, wingY - 4);
+            ctx.moveTo(12, 0);
+            ctx.lineTo(24, wingY - 4);
+            ctx.stroke();
+          }
+          ctx.shadowColor = en.isZombie ? '#4ade80' : '#f43f5e';
           ctx.shadowBlur = 12;
-          ctx.fillStyle = cfg.archetype === 'shooter' ? '#ec4899' : '#f43f5e';
+          ctx.fillStyle = en.isZombie ? '#15803d' : cfg.archetype === 'shooter' || en.isFlying ? '#ec4899' : '#f43f5e';
           ctx.beginPath();
           ctx.roundRect(-en.w / 2, -en.h / 2, en.w, en.h, 7);
           ctx.fill();
           ctx.shadowBlur = 0;
           ctx.fillStyle = '#090a0f';
           ctx.fillRect(-9, -4, 18, 6);
-          ctx.fillStyle = '#fef08a';
+          ctx.fillStyle = en.isZombie ? '#fde047' : '#fef08a';
           ctx.fillRect(-6, -2, 4, 3);
           ctx.fillRect(2, -2, 4, 3);
           ctx.restore();
+        }
+
+        // Animated Lava Floor Survival bed
+        if (cfg.hasLavaFloor) {
+          const lavaGrad = ctx.createLinearGradient(0, WORLD_H - 28, 0, WORLD_H);
+          lavaGrad.addColorStop(0, '#fde047');
+          lavaGrad.addColorStop(0.28, '#f97316');
+          lavaGrad.addColorStop(1, '#991b1b');
+          ctx.fillStyle = lavaGrad;
+          ctx.beginPath();
+          ctx.moveTo(0, WORLD_H);
+          for (let lx = 0; lx <= WORLD_W; lx += 24) {
+            ctx.lineTo(lx, WORLD_H - 20 + Math.sin(nowSec * 5 + lx * 0.05) * 4);
+          }
+          ctx.lineTo(WORLD_W, WORLD_H);
+          ctx.closePath();
+          ctx.fill();
         }
 
         // Finish Portal
@@ -1484,6 +1870,45 @@ export const SketchToGamePage: React.FC<SketchToGamePageProps> = ({ onGoHome }) 
         ctx.fill();
         ctx.fillStyle = '#fde047';
         ctx.fillRect(p.facing > 0 ? 14 : -19, -18, 5, 4);
+      } else if (cfg.hasBallBounce) {
+        ctx.beginPath();
+        ctx.arc(0, -p.h * 0.45, p.h * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, -p.h * 0.45, p.h * 0.48, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.save();
+        ctx.translate(0, -p.h * 0.45);
+        ctx.rotate(p.x * 0.09);
+        ctx.beginPath();
+        ctx.moveTo(-p.h * 0.44, 0);
+        ctx.lineTo(p.h * 0.44, 0);
+        ctx.moveTo(0, -p.h * 0.44);
+        ctx.lineTo(0, p.h * 0.44);
+        ctx.stroke();
+        ctx.restore();
+      } else if (cfg.archetype === 'ninja') {
+        ctx.beginPath();
+        ctx.roundRect(-p.w / 2, -p.h, p.w, p.h, 8);
+        ctx.fill();
+        ctx.fillStyle = '#f43f5e';
+        ctx.fillRect(-p.w / 2, -p.h + 7, p.w, 6);
+        // Flowing ninja headband ribbon
+        const wave = Math.sin(nowSec * 12) * 4;
+        ctx.beginPath();
+        ctx.moveTo(-p.facing * (p.w / 2), -p.h + 10);
+        ctx.lineTo(-p.facing * (p.w / 2 + 16), -p.h + 8 + wave);
+        ctx.lineTo(-p.facing * (p.w / 2 + 12), -p.h + 15 + wave);
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#fef2f2';
+        const eyeBase = p.facing > 0 ? 1 : -p.w / 2 + 4;
+        ctx.fillRect(eyeBase, -p.h + 14, 4, 2.5);
+        ctx.fillRect(eyeBase + 6, -p.h + 14, 4, 2.5);
       } else {
         ctx.beginPath();
         ctx.roundRect(-p.w / 2, -p.h, p.w, p.h, 8);
@@ -1647,7 +2072,11 @@ export const SketchToGamePage: React.FC<SketchToGamePageProps> = ({ onGoHome }) 
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 py-6 sm:py-8 flex flex-col justify-center">
+      <main
+        className={`relative z-10 flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 py-6 sm:py-8 flex flex-col ${
+          stage === 'input' ? 'justify-start' : 'justify-center'
+        }`}
+      >
         {/* ---------------- 1) INPUT HUB (LIVE CAMERA ONLY + DEMO PRESET) ---------------- */}
         {stage === 'input' && (
           <div className="space-y-6 animate-ms-fade-in">
@@ -1716,20 +2145,30 @@ export const SketchToGamePage: React.FC<SketchToGamePageProps> = ({ onGoHome }) 
             </div>
 
             {/* Clean Color Key */}
-            <div className="max-w-4xl mx-auto w-full flex flex-wrap items-center justify-center gap-5 rounded-2xl bg-white/[0.03] border border-indigo-400/18 backdrop-blur-xl px-5 py-3.5 text-[12.5px] text-slate-300">
+            <div className="max-w-4xl mx-auto w-full flex flex-wrap items-center justify-center gap-x-5 gap-y-2 rounded-2xl bg-white/[0.03] border border-indigo-400/18 backdrop-blur-xl px-5 py-3.5 text-[12.5px] text-slate-300">
               <span className="inline-flex items-center gap-2">
                 <span className="w-3 h-3 rounded-sm bg-slate-200 border border-slate-500" />
-                Black / Dark → Platforms
+                Black → Platforms
               </span>
               <span className="inline-flex items-center gap-2">
                 <span className="w-3 h-3 rounded-sm bg-rose-500" />
-                Red → Lava / Spikes
+                Red → Fire / Lava Traps
               </span>
               <span className="inline-flex items-center gap-2">
                 <span className="w-3 h-3 rounded-full bg-emerald-400" />
-                Green / Blue → Finish Portal
+                Green → Springs &amp; Goal
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <span className="w-3 h-3 rounded-sm bg-blue-500" />
+                Blue → Water / Ice
               </span>
             </div>
+
+            {/* Live Interactive Drawing Pad + Smart Game Chat Builder (ADDED BELOW CAMERA SCANNER) */}
+            <SketchDrawPadSection
+              initialPrompt={gamePrompt}
+              onBuildGame={(dataUrl, promptText) => void handleBuildFromPad(dataUrl, promptText)}
+            />
           </div>
         )}
 
@@ -1931,6 +2370,32 @@ export const SketchToGamePage: React.FC<SketchToGamePageProps> = ({ onGoHome }) 
                         height={h.h}
                         fill="rgba(244,63,94,0.34)"
                         stroke="#fb7185"
+                        strokeWidth={2}
+                      />
+                    ))}
+                    {level.waterZones.map((wz, idx) => (
+                      <rect
+                        key={`wz-${idx}`}
+                        x={wz.x}
+                        y={wz.y}
+                        width={wz.w}
+                        height={wz.h}
+                        rx={3}
+                        fill="rgba(59,130,246,0.34)"
+                        stroke="#60a5fa"
+                        strokeWidth={2}
+                      />
+                    ))}
+                    {level.springs.map((sp, idx) => (
+                      <rect
+                        key={`sp-${idx}`}
+                        x={sp.x}
+                        y={sp.y}
+                        width={sp.w}
+                        height={sp.h}
+                        rx={3}
+                        fill="rgba(16,185,129,0.44)"
+                        stroke="#6ee7b7"
                         strokeWidth={2}
                       />
                     ))}

@@ -17,12 +17,16 @@ export interface LevelRect {
 export interface AnalyzedSketchLevel {
   platforms: LevelRect[];
   hazards: LevelRect[];
+  springs: LevelRect[];
+  waterZones: LevelRect[];
   goal: { x: number; y: number; r: number };
   spawn: { x: number; y: number };
   sourceDataUrl: string;
   stats: {
     platformCount: number;
     hazardCount: number;
+    springCount: number;
+    waterCount: number;
     detectedColorGoal: boolean;
   };
 }
@@ -186,8 +190,83 @@ function mergeGridRowsToRects(grid: Uint8Array, targetVal: number, minCellsWide:
   return merged;
 }
 
+interface GridCluster {
+  minCol: number;
+  maxCol: number;
+  minRow: number;
+  maxRow: number;
+  cx: number;
+  cy: number;
+  count: number;
+}
+
+function extractGridClusters(grid: Uint8Array, targetVal: number): GridCluster[] {
+  const visited = new Uint8Array(GRID_COLS * GRID_ROWS);
+  const clusters: GridCluster[] = [];
+  const queue: number[] = [];
+
+  for (let row = 0; row < GRID_ROWS; row++) {
+    for (let col = 0; col < GRID_COLS; col++) {
+      const start = row * GRID_COLS + col;
+      if (visited[start] || grid[start] !== targetVal) continue;
+
+      visited[start] = 1;
+      queue.length = 0;
+      queue.push(start);
+
+      let minCol = col;
+      let maxCol = col;
+      let minRow = row;
+      let maxRow = row;
+      let sumX = 0;
+      let sumY = 0;
+      let count = 0;
+
+      while (queue.length > 0) {
+        const idx = queue.pop()!;
+        const r = Math.floor(idx / GRID_COLS);
+        const c = idx % GRID_COLS;
+        sumX += (c + 0.5) * CELL_W;
+        sumY += (r + 0.5) * CELL_H;
+        count++;
+        if (c < minCol) minCol = c;
+        if (c > maxCol) maxCol = c;
+        if (r < minRow) minRow = r;
+        if (r > maxRow) maxRow = r;
+
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr < 0 || nr >= GRID_ROWS || nc < 0 || nc >= GRID_COLS) continue;
+            const nIdx = nr * GRID_COLS + nc;
+            if (!visited[nIdx] && grid[nIdx] === targetVal) {
+              visited[nIdx] = 1;
+              queue.push(nIdx);
+            }
+          }
+        }
+      }
+
+      if (count >= 2) {
+        clusters.push({
+          minCol,
+          maxCol,
+          minRow,
+          maxRow,
+          cx: sumX / count,
+          cy: sumY / count,
+          count,
+        });
+      }
+    }
+  }
+  return clusters;
+}
+
 /**
- * Analyzes an image (camera photo, uploaded PNG/JPG/WEBP, or sample drawing) on an off-screen Canvas.
+ * Analyzes an image (camera photo, uploaded PNG/JPG/WEBP, on-screen sketch, or sample drawing) on an off-screen Canvas.
  * @param imageSrc data URL or object URL
  * @param sensitivity 0..100 slider (higher = catches lighter pencil strokes)
  */
@@ -235,11 +314,8 @@ export async function analyzeSketchImage(
   // Convert slider (0..100) into contrast delta threshold (higher sensitivity = lower delta needed)
   const deltaThreshold = clamp(128 - sensitivity * 0.92, 26, 118);
 
-  // Grid codes: 0 = empty, 1 = solid platform, 2 = hazard, 3 = goal
+  // Grid codes: 0 = empty, 1 = solid platform, 2 = hazard (Red), 3 = spring/goal (Green), 4 = water/ice (Blue)
   const grid = new Uint8Array(GRID_COLS * GRID_ROWS);
-  let goalSumX = 0;
-  let goalSumY = 0;
-  let goalCount = 0;
 
   for (let row = 0; row < GRID_ROWS; row++) {
     for (let col = 0; col < GRID_COLS; col++) {
@@ -254,17 +330,17 @@ export async function analyzeSketchImage(
 
       // Red / Warm marker -> Hazard (Lava / Spikes)
       const isRed = r > 110 && r - g > 44 && r - b > 44;
-      // Green or vivid Blue marker -> Finish Portal / Goal Star
+      // Green marker -> Jump Springs / Finish Portal
       const isGreen = g > 95 && g - r > 28 && g >= b - 8;
+      // Blue marker -> Water / Ice pools
       const isBlue = b > 110 && b - r > 44 && b - g > 16;
 
       if (isRed) {
         grid[row * GRID_COLS + col] = 2;
-      } else if (isGreen || isBlue) {
+      } else if (isGreen) {
         grid[row * GRID_COLS + col] = 3;
-        goalSumX += (col + 0.5) * CELL_W;
-        goalSumY += (row + 0.5) * CELL_H;
-        goalCount++;
+      } else if (isBlue) {
+        grid[row * GRID_COLS + col] = 4;
       } else if (isLightPaper) {
         // Ignore thin ruled header lines right at the very top edge
         if (lum < bgLum - deltaThreshold) {
@@ -285,6 +361,41 @@ export async function analyzeSketchImage(
   platforms = platforms.filter((p) => p.h <= 180 && p.w >= 20);
 
   const hazards = mergeGridRowsToRects(grid, 2, 1).filter((h) => h.h <= 120);
+  const waterZones = mergeGridRowsToRects(grid, 4, 2).filter((w) => w.h <= 220 && w.w >= 20);
+
+  // Separate Green clusters into Jump Springs vs Finish Portal
+  const greenClusters = extractGridClusters(grid, 3);
+  const springs: LevelRect[] = [];
+  let goalCluster: GridCluster | null = null;
+
+  if (greenClusters.length > 1) {
+    // Sort left-to-right; rightmost green cluster becomes Goal Portal, earlier ones become Jump Springs!
+    const sorted = [...greenClusters].sort((a, b) => a.cx - b.cx);
+    goalCluster = sorted.pop() || null;
+    for (const cl of sorted) {
+      springs.push({
+        x: cl.minCol * CELL_W,
+        y: cl.minRow * CELL_H,
+        w: Math.max(24, (cl.maxCol - cl.minCol + 1) * CELL_W),
+        h: clamp((cl.maxRow - cl.minRow + 1) * CELL_H, 12, 42),
+      });
+    }
+  } else if (greenClusters.length === 1) {
+    const only = greenClusters[0];
+    const cw = (only.maxCol - only.minCol + 1) * CELL_W;
+    const ch = (only.maxRow - only.minRow + 1) * CELL_H;
+    // Flat horizontal stroke on the left/middle acts as a Jump Spring; right/round mark acts as Goal!
+    if (only.cx < WORLD_W * 0.62 && ch < cw * 0.55) {
+      springs.push({
+        x: only.minCol * CELL_W,
+        y: only.minRow * CELL_H,
+        w: Math.max(26, cw),
+        h: clamp(ch, 12, 38),
+      });
+    } else {
+      goalCluster = only;
+    }
+  }
 
   // Fallback playable platforms if a blank or very faint image was scanned
   if (platforms.length === 0) {
@@ -304,14 +415,14 @@ export async function analyzeSketchImage(
     y: clamp(startPlat.y - 44, 24, WORLD_H - 90),
   };
 
-  // Pick Finish Portal: detected Green/Blue landmark, or rightmost/highest walkable platform!
+  // Pick Finish Portal: detected Green landmark, or rightmost/highest walkable platform!
   let goal: { x: number; y: number; r: number };
   let detectedColorGoal = false;
-  if (goalCount >= 2) {
+  if (goalCluster) {
     detectedColorGoal = true;
     goal = {
-      x: clamp(goalSumX / goalCount, 60, WORLD_W - 44),
-      y: clamp(goalSumY / goalCount, 48, WORLD_H - 60),
+      x: clamp(goalCluster.cx, 60, WORLD_W - 44),
+      y: clamp(goalCluster.cy, 48, WORLD_H - 60),
       r: 26,
     };
   } else {
@@ -329,12 +440,16 @@ export async function analyzeSketchImage(
   return {
     platforms,
     hazards,
+    springs,
+    waterZones,
     goal,
     spawn,
     sourceDataUrl: imageSrc,
     stats: {
       platformCount: platforms.length,
       hazardCount: hazards.length,
+      springCount: springs.length,
+      waterCount: waterZones.length,
       detectedColorGoal,
     },
   };

@@ -1,13 +1,15 @@
 import React from 'react';
 import { BrandEmblem } from './BrandEmblem';
+import { AboutCreatorCard } from './AboutCreatorCard';
 
 export const AboutSection: React.FC = () => {
   return (
     <section
       id="about"
-      className="relative py-20 sm:py-24 px-4 sm:px-6 lg:px-8 border-t border-slate-200 dark:border-slate-400/12 scroll-mt-16"
+      className="relative py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-t border-slate-200 dark:border-slate-400/12 scroll-mt-16"
     >
-      <div className="max-w-5xl mx-auto">
+      <div className="max-w-5xl mx-auto space-y-14">
+        <AboutCreatorCard compact />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           <div className="lg:col-span-5">
             <p className="text-[13px] font-medium text-amber-600 dark:text-amber-300 mb-2">

@@ -26,6 +26,7 @@ function resolveBackgroundKey(page: ActivePage): BackgroundKey {
     case 'game':
     case 'play-game':
       return 'game';
+    case 'creator':
     case 'about':
     case 'contact':
       return 'luxury';
