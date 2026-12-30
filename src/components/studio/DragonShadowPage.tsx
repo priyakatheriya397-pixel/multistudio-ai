@@ -1,9 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown,
   ArrowLeft,
-  ArrowRight,
-  ArrowUp,
   Check,
   Coins,
   Crown,
@@ -13,7 +10,7 @@ import {
   Play,
   RotateCcw,
   Shield,
-  Sparkles,
+  Trophy,
   UserCheck,
   Volume2,
   VolumeX,
@@ -63,6 +60,7 @@ export const DragonShadowPage: React.FC<DragonShadowPageProps> = ({
   const [tierFilter, setTierFilter] = useState<'All' | DifficultyTier>('All');
   const [audioMuted, setAudioMuted] = useState(false);
   const [stumbleFlash, setStumbleFlash] = useState(false);
+  const [showSwipeHint, setShowSwipeHint] = useState(false);
   const [hud, setHud] = useState<DragonHudSnapshot>({
     phase: 'lobby',
     level: save.unlockedLevel,
@@ -72,6 +70,7 @@ export const DragonShadowPage: React.FC<DragonShadowPageProps> = ({
     progress: 0,
     runGoldCoins: 0,
     runCursedCoins: 0,
+    runScore: 0,
     targetGoldCoins: 10,
     shieldReady: false,
     shiftCooldownRatio: 0,
@@ -85,6 +84,7 @@ export const DragonShadowPage: React.FC<DragonShadowPageProps> = ({
   const engineRef = useRef<DragonShadow3DEngine | null>(null);
   const saveRef = useRef<DragonShadowSave>(save);
   const stumbleTimerRef = useRef<number | null>(null);
+  const hintTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     saveRef.current = save;
@@ -113,6 +113,7 @@ export const DragonShadowPage: React.FC<DragonShadowPageProps> = ({
     return () => {
       window.removeEventListener('pointerdown', unlockOnGesture);
       if (stumbleTimerRef.current) window.clearTimeout(stumbleTimerRef.current);
+      if (hintTimerRef.current) window.clearTimeout(hintTimerRef.current);
       dragonAudio.stopAmbient();
       onPlayingChange?.(false);
     };
@@ -129,11 +130,11 @@ export const DragonShadowPage: React.FC<DragonShadowPageProps> = ({
 
     const engine = new DragonShadow3DEngine(mountRef.current, {
       onHudUpdate: (nextHud) => setHud(nextHud),
-      onLevelWin: (level, gold, cursed) => {
-        setSave((prev) => recordLevelCompletion(prev, level, gold, cursed));
+      onLevelWin: (level, gold, cursed, runScore) => {
+        setSave((prev) => recordLevelCompletion(prev, level, gold, cursed, runScore));
       },
-      onLevelFail: (_level, gold, cursed) => {
-        setSave((prev) => recordAttemptCoins(prev, gold, cursed));
+      onLevelFail: (_level, gold, cursed, runScore) => {
+        setSave((prev) => recordAttemptCoins(prev, gold, cursed, runScore));
       },
       onDragonStumble: () => {
         setStumbleFlash(true);
@@ -193,6 +194,9 @@ export const DragonShadowPage: React.FC<DragonShadowPageProps> = ({
     dragonAudio.unlock();
     dragonAudio.startAmbient();
     setStumbleFlash(false);
+    setShowSwipeHint(true);
+    if (hintTimerRef.current) window.clearTimeout(hintTimerRef.current);
+    hintTimerRef.current = window.setTimeout(() => setShowSwipeHint(false), 3800);
     setHud((prev) => ({
       ...prev,
       level: levelNumber,
@@ -200,6 +204,7 @@ export const DragonShadowPage: React.FC<DragonShadowPageProps> = ({
       progress: 0,
       runGoldCoins: 0,
       runCursedCoins: 0,
+      runScore: 0,
       deathReason: '',
     }));
     if (mode === 'game' && engineRef.current) {
@@ -218,9 +223,12 @@ export const DragonShadowPage: React.FC<DragonShadowPageProps> = ({
 
   if (mode === 'game') {
     return (
-      <div className="fixed inset-0 z-[90] bg-[#05070D] select-none overflow-hidden touch-none">
-        {/* Isolated 3D WebGL Canvas Mount Container (zero backdrop-blur over WebGL!) */}
-        <div ref={mountRef} className="w-full h-full" />
+      <div
+        className="fixed inset-0 z-[90] bg-[#010205] select-none overflow-hidden touch-none"
+        style={{ touchAction: 'none' }}
+      >
+        {/* Isolated 3D WebGL Canvas Mount Container (pure full-screen swipe, zero buttons over playfield) */}
+        <div ref={mountRef} className="w-full h-full touch-none" style={{ touchAction: 'none' }} />
 
         {/* Fiery Crimson Dragon-Lunge Vignette Flash on Stumble */}
         {stumbleFlash && (
@@ -277,7 +285,12 @@ export const DragonShadowPage: React.FC<DragonShadowPageProps> = ({
             </div>
           </div>
 
-          <div className="pointer-events-auto flex items-center gap-1.5 rounded-2xl bg-[rgba(7,9,16,0.86)] border border-white/20 px-3 py-2 text-white">
+          <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 rounded-2xl bg-[rgba(4,5,10,0.86)] border border-white/20 px-3 py-2 text-white">
+            <div className="hidden sm:flex items-center gap-1 text-[12.5px] font-bold tabular-nums text-cyan-200">
+              <Trophy size={13} />
+              <span>{hud.runScore.toLocaleString()}</span>
+            </div>
+            <div className="hidden sm:block h-4 w-[1px] bg-white/20 mx-0.5" />
             <div className="flex items-center gap-1 text-[13px] font-bold tabular-nums text-amber-300">
               <Coins size={14} />
               <span>{hud.runGoldCoins}</span>
@@ -309,75 +322,17 @@ export const DragonShadowPage: React.FC<DragonShadowPageProps> = ({
           </div>
         </div>
 
-        {/* Bottom Swipe / Keyboard Hint + Compact Touch Action Dock */}
-        <div className="fixed bottom-4 inset-x-4 z-20 flex items-end justify-between gap-3 pointer-events-none">
-          <div className="pointer-events-auto flex items-center gap-2">
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                engineRef.current?.triggerLaneShift(-1);
-              }}
-              aria-label="Move left"
-              className="w-12 h-12 sm:w-13 sm:h-13 rounded-2xl bg-[rgba(7,9,16,0.8)] border border-white/25 active:scale-95 text-white flex items-center justify-center cursor-pointer"
-            >
-              <ArrowLeft size={20} />
-            </button>
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                engineRef.current?.triggerLaneShift(1);
-              }}
-              aria-label="Move right"
-              className="w-12 h-12 sm:w-13 sm:h-13 rounded-2xl bg-[rgba(7,9,16,0.8)] border border-white/25 active:scale-95 text-white flex items-center justify-center cursor-pointer"
-            >
-              <ArrowRight size={20} />
-            </button>
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                engineRef.current?.triggerSlide();
-              }}
-              aria-label="Slide"
-              className="w-12 h-12 sm:w-13 sm:h-13 rounded-2xl bg-[rgba(7,9,16,0.8)] border border-white/25 active:scale-95 text-white flex items-center justify-center cursor-pointer"
-            >
-              <ArrowDown size={20} />
-            </button>
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                engineRef.current?.triggerJump();
-              }}
-              aria-label="Jump"
-              className="w-12 h-12 sm:w-13 sm:h-13 rounded-2xl bg-[rgba(180,83,9,0.5)] border border-amber-300/70 active:scale-95 text-amber-100 flex items-center justify-center cursor-pointer"
-            >
-              <ArrowUp size={22} />
-            </button>
-          </div>
-
-          <div className="hidden lg:block text-[11px] font-mono text-white/75 bg-[rgba(5,7,13,0.78)] px-3 py-1.5 rounded-xl border border-white/12">
-            Swipe or Arrows / WASD · Shift / E: Shadow Shift
-          </div>
-
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              engineRef.current?.triggerShadowShift();
-            }}
-            className={`pointer-events-auto px-4 sm:px-5 h-12 sm:h-13 rounded-2xl border active:scale-95 flex items-center gap-2 font-display font-extrabold text-[12px] sm:text-[13px] tracking-wide uppercase cursor-pointer transition-colors ${
-              hud.realm === 'shadow'
-                ? 'bg-[rgba(126,34,206,0.88)] border-purple-300 text-white'
-                : 'bg-[rgba(146,64,14,0.78)] border-amber-300/80 text-amber-100'
-            }`}
+        {/* Non-interactive fading gesture hint — ZERO on-screen gameplay buttons */}
+        {showSwipeHint && hud.phase === 'playing' && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed bottom-6 inset-x-0 z-20 flex justify-center px-4 transition-opacity duration-500"
           >
-            <Sparkles size={16} />
-            <span>Shadow Shift</span>
-          </button>
-        </div>
+            <div className="px-4 py-2 rounded-full bg-[rgba(4,5,10,0.72)] border border-white/15 text-[11.5px] font-semibold tracking-wide text-amber-100/90">
+              Swipe ← → Lanes & Turns · ↑ Jump · ↓ Tuck & Roll
+            </div>
+          </div>
+        )}
 
         {/* Paused Overlay */}
         {hud.phase === 'paused' && (
@@ -427,7 +382,10 @@ export const DragonShadowPage: React.FC<DragonShadowPageProps> = ({
               <p className="text-[14px] text-rose-100/90">
                 {hud.deathReason || 'The dragon engulfed you in flame.'}
               </p>
-              <div className="flex items-center justify-center gap-6 py-2 border-y border-white/10 text-[14px] font-bold tabular-nums">
+              <div className="flex flex-wrap items-center justify-center gap-5 py-2 border-y border-white/10 text-[14px] font-bold tabular-nums">
+                <span className="inline-flex items-center gap-1.5 text-cyan-200">
+                  <Trophy size={16} /> Score {hud.runScore.toLocaleString()}
+                </span>
                 <span className="inline-flex items-center gap-1.5 text-amber-300">
                   <Coins size={16} /> +{hud.runGoldCoins} Gold Yuan
                 </span>
@@ -471,7 +429,10 @@ export const DragonShadowPage: React.FC<DragonShadowPageProps> = ({
                   Shrine Claimed!
                 </h2>
               </div>
-              <div className="flex items-center justify-center gap-6 py-2.5 border-y border-white/10 text-[15px] font-bold tabular-nums">
+              <div className="flex flex-wrap items-center justify-center gap-5 py-2.5 border-y border-white/10 text-[15px] font-bold tabular-nums">
+                <span className="inline-flex items-center gap-1.5 text-cyan-200">
+                  <Trophy size={17} /> {hud.runScore.toLocaleString()} pts
+                </span>
                 <span className="inline-flex items-center gap-1.5 text-amber-300">
                   <Coins size={17} /> +{hud.runGoldCoins} Gold Yuan
                 </span>
@@ -480,7 +441,7 @@ export const DragonShadowPage: React.FC<DragonShadowPageProps> = ({
                 </span>
               </div>
               <p className="text-[13px] text-amber-100/85">
-                Progress permanently saved · Unlocked up to Level {save.unlockedLevel} / 100
+                Permanently saved · Best {save.highScore.toLocaleString()} pts · Level {save.unlockedLevel} / 100
               </p>
               <div className="flex flex-col sm:flex-row gap-2.5">
                 {hud.level < 100 ? (
@@ -527,7 +488,7 @@ export const DragonShadowPage: React.FC<DragonShadowPageProps> = ({
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-white/15 bg-black/45 text-[13px] font-semibold text-white hover:border-amber-300/60 transition-colors cursor-pointer"
           >
             <ArrowLeft size={15} />
-            <span>Back to Home</span>
+            <span>Back to Games</span>
           </button>
 
           <button
@@ -552,7 +513,7 @@ export const DragonShadowPage: React.FC<DragonShadowPageProps> = ({
           <div className="relative z-10 p-6 sm:p-8 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-8 space-y-4">
               <div className="text-[12px] font-bold tracking-[0.14em] uppercase text-amber-300">
-                3D Temple Chase · 100 Extreme Levels
+                Haunted 3D Swipe Runner · 100 Extreme Levels
               </div>
               <h1
                 className="font-display font-extrabold tracking-tight text-white leading-[1.06]"
@@ -561,10 +522,9 @@ export const DragonShadowPage: React.FC<DragonShadowPageProps> = ({
                 Dragon Shadow: Himalayan Treasure
               </h1>
               <p className="text-[14.5px] sm:text-[16px] text-amber-50/85 max-w-2xl leading-relaxed">
-                Sprint across lush, ghost-haunted Himalayan temple bridges surrounded by mossy cliffs
-                and roaring waterfalls. One stumble awakens a massive carved-stone dragon breathing
-                molten fire behind you—dodge rolling fireballs, dragon statues, 90° T-junctions, and
-                burning bridges that collapse in 0.8 seconds.
+                Swipe left, right, up to leap, and down to tuck-and-roll along a pitch-black haunted
+                temple road filled with flickering lanterns, glowing ghost wisps, lightning strikes,
+                multi-directional fireballs, fallen logs, and collapsing bridges.
               </p>
 
               {/* Permanent Save Telemetry Strip */}
@@ -572,6 +532,10 @@ export const DragonShadowPage: React.FC<DragonShadowPageProps> = ({
                 <div className="flex items-center gap-2 text-white">
                   <Crown size={18} className="text-amber-300" />
                   <span>Level {save.unlockedLevel} / 100</span>
+                </div>
+                <div className="flex items-center gap-2 text-cyan-200">
+                  <Trophy size={18} />
+                  <span>Best {save.highScore.toLocaleString()}</span>
                 </div>
                 <div className="flex items-center gap-2 text-amber-300">
                   <Coins size={18} />

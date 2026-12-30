@@ -443,6 +443,7 @@ export function updateWarriorAnimation(
   state: {
     grounded: boolean;
     sliding: boolean;
+    slideProgress?: number; // 0 start -> 1 end of forward tuck-and-roll
     laneVel: number;
     speedRatio: number;
     stumbleTime: number;
@@ -458,18 +459,30 @@ export function updateWarriorAnimation(
   rig.root.rotation.z = THREE.MathUtils.damp(rig.root.rotation.z, bankTarget, 12, dt);
 
   if (state.sliding) {
-    // Low heroic ninja slide beneath razor blades
-    rig.hips.position.y = THREE.MathUtils.damp(rig.hips.position.y, 0.44, 18, dt);
-    rig.torso.rotation.x = THREE.MathUtils.damp(rig.torso.rotation.x, 0.85, 18, dt);
-    rig.leftThigh.rotation.x = THREE.MathUtils.damp(rig.leftThigh.rotation.x, 1.42, 18, dt);
-    rig.leftShin.rotation.x = THREE.MathUtils.damp(rig.leftShin.rotation.x, -0.1, 18, dt);
-    rig.rightThigh.rotation.x = THREE.MathUtils.damp(rig.rightThigh.rotation.x, 0.45, 18, dt);
-    rig.rightShin.rotation.x = THREE.MathUtils.damp(rig.rightShin.rotation.x, -1.35, 18, dt);
-    rig.leftArm.rotation.x = THREE.MathUtils.damp(rig.leftArm.rotation.x, -0.9, 14, dt);
-    rig.rightArm.rotation.x = THREE.MathUtils.damp(rig.rightArm.rotation.x, 0.45, 14, dt);
-    rig.head.rotation.x = THREE.MathUtils.damp(rig.head.rotation.x, -0.65, 16, dt);
+    // Fast Subway Surfers / Temple Run 2 forward tuck-and-roll somersault!
+    const p = THREE.MathUtils.clamp(state.slideProgress ?? 0.5, 0, 1);
+    const rollAngle = -p * Math.PI * 2;
+    rig.hips.rotation.x = rollAngle;
+    rig.hips.position.y = THREE.MathUtils.damp(
+      rig.hips.position.y,
+      0.52 + Math.sin(p * Math.PI) * 0.08,
+      22,
+      dt
+    );
+    rig.torso.rotation.x = THREE.MathUtils.damp(rig.torso.rotation.x, -0.95, 22, dt);
+    rig.torso.rotation.y = THREE.MathUtils.damp(rig.torso.rotation.y, 0, 16, dt);
+    rig.leftThigh.rotation.x = THREE.MathUtils.damp(rig.leftThigh.rotation.x, 1.85, 22, dt);
+    rig.leftShin.rotation.x = THREE.MathUtils.damp(rig.leftShin.rotation.x, -2.05, 22, dt);
+    rig.rightThigh.rotation.x = THREE.MathUtils.damp(rig.rightThigh.rotation.x, 1.82, 22, dt);
+    rig.rightShin.rotation.x = THREE.MathUtils.damp(rig.rightShin.rotation.x, -2.0, 22, dt);
+    rig.leftArm.rotation.x = THREE.MathUtils.damp(rig.leftArm.rotation.x, 1.45, 20, dt);
+    rig.rightArm.rotation.x = THREE.MathUtils.damp(rig.rightArm.rotation.x, 1.4, 20, dt);
+    rig.leftForearm.rotation.x = THREE.MathUtils.damp(rig.leftForearm.rotation.x, 1.5, 20, dt);
+    rig.rightForearm.rotation.x = THREE.MathUtils.damp(rig.rightForearm.rotation.x, 1.45, 20, dt);
+    rig.head.rotation.x = THREE.MathUtils.damp(rig.head.rotation.x, -0.6, 20, dt);
   } else if (!state.grounded) {
     // Dynamic mid-air acrobatic leap pose
+    rig.hips.rotation.x = THREE.MathUtils.damp(rig.hips.rotation.x, 0, 18, dt);
     rig.hips.position.y = THREE.MathUtils.damp(rig.hips.position.y, 1.12, 10, dt);
     rig.torso.rotation.x = THREE.MathUtils.damp(rig.torso.rotation.x, -0.28, 10, dt);
     rig.leftThigh.rotation.x = THREE.MathUtils.damp(rig.leftThigh.rotation.x, 0.82, 10, dt);
@@ -481,6 +494,7 @@ export function updateWarriorAnimation(
     rig.head.rotation.x = THREE.MathUtils.damp(rig.head.rotation.x, 0.14, 10, dt);
   } else {
     // Powerful full-stride realistic sprint!
+    rig.hips.rotation.x = THREE.MathUtils.damp(rig.hips.rotation.x, 0, 22, dt);
     const bounce = Math.abs(Math.sin(phase)) * 0.11;
     const wobble = state.stumbleTime > 0 ? Math.sin(t * 28) * 0.22 : 0;
     rig.hips.position.y = THREE.MathUtils.damp(rig.hips.position.y, 0.99 + bounce, 18, dt);

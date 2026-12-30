@@ -269,26 +269,32 @@ export function createProceduralTexturePack(maxAnisotropy: number): ProceduralTe
   emberGlow.wrapS = THREE.ClampToEdgeWrapping;
   emberGlow.wrapT = THREE.ClampToEdgeWrapping;
 
-  // 7. Pitch-Dark Stormy Himalayan Sky Dome (#05070D zenith with brooding storm clouds)
+  // 7. Pitch-Black Rolling Storm Cloud Sky Dome (#030408 to #0B0F1A)
   const [skyc, skyCtx] = makeCanvas(1024, 512);
   const skyGrad = skyCtx.createLinearGradient(0, 0, 0, 512);
-  skyGrad.addColorStop(0, '#03050a');
-  skyGrad.addColorStop(0.35, '#05070d');
-  skyGrad.addColorStop(0.62, '#0c1220');
-  skyGrad.addColorStop(0.82, '#161b2e');
-  skyGrad.addColorStop(1, '#090910');
+  skyGrad.addColorStop(0, '#020306');
+  skyGrad.addColorStop(0.28, '#030408');
+  skyGrad.addColorStop(0.58, '#060811');
+  skyGrad.addColorStop(0.84, '#0b0f1a');
+  skyGrad.addColorStop(1, '#040509');
   skyCtx.fillStyle = skyGrad;
   skyCtx.fillRect(0, 0, 1024, 512);
 
-  // Swirling brooding storm cloud bands
-  for (let i = 0; i < 65; i++) {
-    const cx = (i * 173) % 1024;
-    const cy = 90 + ((i * 53) % 280);
-    const rx = 120 + (i % 90);
-    const ry = 22 + (i % 24);
+  // Dense rolling pitch-black thunderhead cloud banks with faint violet-slate edges
+  for (let i = 0; i < 95; i++) {
+    const cx = (i * 151) % 1024;
+    const cy = 40 + ((i * 47) % 340);
+    const rx = 110 + (i % 105);
+    const ry = 20 + (i % 28);
     const cg = skyCtx.createRadialGradient(cx, cy, 4, cx, cy, rx);
-    cg.addColorStop(0, i % 4 === 0 ? 'rgba(65, 84, 122, 0.24)' : 'rgba(20, 26, 44, 0.32)');
-    cg.addColorStop(1, 'rgba(5, 7, 13, 0)');
+    if (i % 5 === 0) {
+      cg.addColorStop(0, 'rgba(54, 58, 92, 0.28)');
+      cg.addColorStop(0.55, 'rgba(18, 22, 38, 0.34)');
+    } else {
+      cg.addColorStop(0, 'rgba(3, 4, 8, 0.88)');
+      cg.addColorStop(0.65, 'rgba(11, 15, 26, 0.55)');
+    }
+    cg.addColorStop(1, 'rgba(3, 4, 8, 0)');
     skyCtx.fillStyle = cg;
     skyCtx.save();
     skyCtx.translate(cx, cy);
@@ -299,13 +305,13 @@ export function createProceduralTexturePack(maxAnisotropy: number): ProceduralTe
     skyCtx.restore();
   }
 
-  // Ominous misty blood moon dimly peeking behind storm haze
-  const moonGrad = skyCtx.createRadialGradient(512, 195, 14, 512, 195, 110);
-  moonGrad.addColorStop(0, 'rgba(255, 225, 210, 0.62)');
-  moonGrad.addColorStop(0.28, 'rgba(210, 75, 55, 0.28)');
-  moonGrad.addColorStop(1, 'rgba(5, 7, 13, 0)');
+  // Dim storm-veiled blood-violet moon glow behind thick black clouds
+  const moonGrad = skyCtx.createRadialGradient(512, 185, 8, 512, 185, 92);
+  moonGrad.addColorStop(0, 'rgba(216, 210, 240, 0.34)');
+  moonGrad.addColorStop(0.32, 'rgba(98, 72, 138, 0.16)');
+  moonGrad.addColorStop(1, 'rgba(3, 4, 8, 0)');
   skyCtx.fillStyle = moonGrad;
-  skyCtx.fillRect(380, 70, 264, 264);
+  skyCtx.fillRect(400, 75, 224, 224);
 
   const skyDomeTex = track(finalizeTex(skyc, true, maxAnisotropy));
   skyDomeTex.wrapS = THREE.RepeatWrapping;

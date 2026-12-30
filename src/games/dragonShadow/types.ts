@@ -108,6 +108,7 @@ export interface DragonShadowSave {
   completedLevels: number[]; // sorted unique 1..100 (union-only, NEVER shrinks)
   goldCoins: number; // Gold Yuan Coins (NEVER decreases)
   cursedCoins: number; // Cursed Fire Dragon Coins (NEVER decreases)
+  highScore: number; // All-time high score (NEVER decreases)
   selectedCharacter: DragonCharacterId;
   bestLevelCoins: Record<string, number>;
   updatedAt: string;
@@ -122,6 +123,7 @@ export interface DragonHudSnapshot {
   progress: number; // 0..1
   runGoldCoins: number;
   runCursedCoins: number;
+  runScore: number;
   targetGoldCoins: number;
   shieldReady: boolean;
   shiftCooldownRatio: number; // 0 ready .. 1 cooling

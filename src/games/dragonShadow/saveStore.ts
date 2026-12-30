@@ -41,6 +41,7 @@ export function createDefaultSave(): DragonShadowSave {
     completedLevels: [],
     goldCoins: 0,
     cursedCoins: 0,
+    highScore: 0,
     selectedCharacter: 'ronin',
     bestLevelCoins: {},
     updatedAt: new Date().toISOString(),
@@ -70,6 +71,7 @@ export function mergeDragonSaves(
 
   const goldCoins = Math.max(clampCoins(base.goldCoins), clampCoins(incoming.goldCoins));
   const cursedCoins = Math.max(clampCoins(base.cursedCoins), clampCoins(incoming.cursedCoins));
+  const highScore = Math.max(clampCoins(base.highScore), clampCoins(incoming.highScore));
 
   const bestLevelCoins: Record<string, number> = { ...base.bestLevelCoins };
   if (incoming.bestLevelCoins && typeof incoming.bestLevelCoins === 'object') {
@@ -87,6 +89,7 @@ export function mergeDragonSaves(
     completedLevels,
     goldCoins,
     cursedCoins,
+    highScore,
     selectedCharacter: isValidChar(incoming.selectedCharacter)
       ? incoming.selectedCharacter
       : base.selectedCharacter,
@@ -139,6 +142,7 @@ export async function syncDragonSaveWithCloud(localSave: DragonShadowSave): Prom
         completedLevels: Array.isArray(data.completedLevels) ? data.completedLevels : [],
         goldCoins: Number(data.goldCoins) || 0,
         cursedCoins: Number(data.cursedCoins) || 0,
+        highScore: Number(data.highScore) || 0,
         selectedCharacter: isValidChar(data.selectedCharacter)
           ? data.selectedCharacter
           : localSave.selectedCharacter,
@@ -148,6 +152,7 @@ export async function syncDragonSaveWithCloud(localSave: DragonShadowSave): Prom
         merged.unlockedLevel > (Number(data.unlockedLevel) || 1) ||
         merged.goldCoins > (Number(data.goldCoins) || 0) ||
         merged.cursedCoins > (Number(data.cursedCoins) || 0) ||
+        merged.highScore > (Number(data.highScore) || 0) ||
         merged.completedLevels.length >
           (Array.isArray(data.completedLevels) ? data.completedLevels.length : 0) ||
         merged.selectedCharacter !== data.selectedCharacter;
@@ -158,6 +163,7 @@ export async function syncDragonSaveWithCloud(localSave: DragonShadowSave): Prom
           completedLevels: merged.completedLevels.slice(0, 100),
           goldCoins: merged.goldCoins,
           cursedCoins: merged.cursedCoins,
+          highScore: merged.highScore,
           selectedCharacter: merged.selectedCharacter,
           updatedAt: serverTimestamp(),
         });
@@ -169,6 +175,7 @@ export async function syncDragonSaveWithCloud(localSave: DragonShadowSave): Prom
         completedLevels: merged.completedLevels.slice(0, 100),
         goldCoins: merged.goldCoins,
         cursedCoins: merged.cursedCoins,
+        highScore: merged.highScore,
         selectedCharacter: merged.selectedCharacter,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -187,7 +194,8 @@ export function recordLevelCompletion(
   current: DragonShadowSave,
   level: number,
   earnedGold: number,
-  earnedCursed: number
+  earnedCursed: number,
+  runScore = 0
 ): DragonShadowSave {
   const safeLevel = clampLevel(level);
   const nextCompleted = Array.from(new Set([...current.completedLevels, safeLevel])).sort(
@@ -203,6 +211,7 @@ export function recordLevelCompletion(
     completedLevels: nextCompleted,
     goldCoins: current.goldCoins + Math.max(0, Math.floor(earnedGold)),
     cursedCoins: current.cursedCoins + Math.max(0, Math.floor(earnedCursed)),
+    highScore: Math.max(current.highScore, Math.max(0, Math.floor(runScore))),
     bestLevelCoins: {
       ...current.bestLevelCoins,
       [bestKey]: Math.max(prevBest, Math.max(0, Math.floor(earnedGold + earnedCursed * 5))),
@@ -216,13 +225,16 @@ export function recordLevelCompletion(
 export function recordAttemptCoins(
   current: DragonShadowSave,
   earnedGold: number,
-  earnedCursed: number
+  earnedCursed: number,
+  runScore = 0
 ): DragonShadowSave {
-  if (earnedGold <= 0 && earnedCursed <= 0) return current;
+  const safeScore = Math.max(0, Math.floor(runScore));
+  if (earnedGold <= 0 && earnedCursed <= 0 && safeScore <= current.highScore) return current;
   const updated = persistLocalDragonSave({
     ...current,
     goldCoins: current.goldCoins + Math.max(0, Math.floor(earnedGold)),
     cursedCoins: current.cursedCoins + Math.max(0, Math.floor(earnedCursed)),
+    highScore: Math.max(current.highScore, safeScore),
   });
   void syncDragonSaveWithCloud(updated);
   return updated;

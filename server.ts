@@ -549,73 +549,138 @@ async function startServer() {
     return true;
   }
 
-  async function fetchPollinationsTextFallback(
-    history: Array<{ role: 'user' | 'assistant'; text: string }>,
-    latestUserMessage: string
-  ): Promise<string> {
-    const cleanPrompt = latestUserMessage.trim().slice(0, 1400);
-    if (!cleanPrompt) return '';
-    const seed = makeSafeSeed();
+  async function fetchWikipediaSummaryMarkdown(query: string): Promise<string> {
+    const clean = query
+      .replace(/[?!.,]+$/g, '')
+      .replace(/\b(what is|who is|tell me about|explain|describe|where is|define|show me|about)\b/gi, '')
+      .trim()
+      .slice(0, 100);
+    if (!clean) return '';
 
-    // Try POST JSON first for clean multi-turn context (no URL length/cache issues)
-    const postController = new AbortController();
-    const postTimer = setTimeout(() => postController.abort(), 9000);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
     try {
-      const res = await fetch('https://text.pollinations.ai/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'text/plain, text/markdown, */*' },
-        cache: 'no-store',
-        signal: postController.signal,
-        body: JSON.stringify({
-          model: 'openai',
-          seed,
-          private: true,
-          messages: [
-            {
-              role: 'system',
-              content:
-                'You are SPACE BOT, a helpful, accurate AI assistant. Answer the latest user question directly with clean Markdown.',
-            },
-            ...history.slice(-6).map((m) => ({ role: m.role, content: m.text })),
-          ],
-        }),
+      const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(clean)}&srlimit=1&format=json`;
+      const sRes = await fetch(searchUrl, {
+        signal: controller.signal,
+        headers: { 'User-Agent': 'MULTI-STUDIO/1.0' },
       });
-      if (res.ok) {
-        const raw = (await res.text()).trim();
-        if (isValidAiText(raw)) return raw;
-      }
-    } catch {
-      // fall through to GET across models
-    } finally {
-      clearTimeout(postTimer);
-    }
+      if (!sRes.ok) return '';
+      const sJson = (await sRes.json()) as {
+        query?: { search?: Array<{ title?: string }> };
+      };
+      const title = sJson.query?.search?.[0]?.title?.trim();
+      if (!title) return '';
 
-    // Direct GET with unique safe integer seed across openai -> mistral
-    for (const model of ['openai', 'mistral'] as const) {
-      const getSeed = makeSafeSeed();
-      const url = `https://text.pollinations.ai/${encodeURIComponent(cleanPrompt)}?model=${model}&seed=${getSeed}&private=true`;
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 9000);
-      try {
-        const response = await fetch(url, {
-          method: 'GET',
-          cache: 'no-store',
-          signal: controller.signal,
-          headers: { Accept: 'text/plain, text/markdown, */*' },
-        });
-        if (!response.ok) continue;
-        const raw = (await response.text()).trim();
-        if (isValidAiText(raw)) return raw;
-      } catch {
-        // continue to next model
-      } finally {
-        clearTimeout(timer);
-      }
+      const sumUrl = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
+      const rRes = await fetch(sumUrl, {
+        signal: controller.signal,
+        headers: { 'User-Agent': 'MULTI-STUDIO/1.0' },
+      });
+      if (!rRes.ok) return '';
+      const data = (await rRes.json()) as { title?: string; extract?: string; description?: string };
+      if (!data.extract || data.extract.trim().length < 20) return '';
+      const heading = data.title || title;
+      const descLine = data.description ? `\n*${data.description}*\n` : '\n';
+      return `## ${heading}${descLine}\n${data.extract.trim()}`;
+    } catch {
+      return '';
+    } finally {
+      clearTimeout(timer);
     }
-    return '';
   }
 
-  // Bouncing SPACE BOT AI assistant endpoint
+  async function fetchWikimediaRealPhoto(query: string): Promise<string> {
+    const clean = query.trim().slice(0, 120);
+    if (!clean) return '';
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7500);
+    try {
+      const url = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(clean)}&gsrlimit=6&prop=pageimages&piprop=thumbnail|original&pithumbsize=1200&format=json&origin=*`;
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: { 'User-Agent': 'MULTI-STUDIO/1.0' },
+      });
+      if (!res.ok) return '';
+      const json = (await res.json()) as {
+        query?: {
+          pages?: Record<
+            string,
+            {
+              index?: number;
+              thumbnail?: { source?: string; width?: number; height?: number };
+              original?: { source?: string };
+            }
+          >;
+        };
+      };
+      const pages = Object.values(json.query?.pages ?? {}).sort(
+        (a, b) => (a.index ?? 99) - (b.index ?? 99)
+      );
+      for (const p of pages) {
+        const thumb = p.thumbnail?.source || '';
+        const orig = p.original?.source || '';
+        const candidate = thumb || orig;
+        if (
+          candidate &&
+          /^https:\/\//i.test(candidate) &&
+          !/\.(svg|pdf|tif|tiff|djvu)(\?|$)/i.test(candidate)
+        ) {
+          return candidate;
+        }
+      }
+      return '';
+    } catch {
+      return '';
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function generateGeminiBase64Image(
+    ai: GoogleGenAI,
+    promptText: string
+  ): Promise<{ imageDataUrl: string; mimeType: string } | null> {
+    try {
+      const interaction = await withTimeout(
+        ai.interactions.create({
+          model: IMAGE_MODEL,
+          input: promptText,
+          response_format: { type: 'image' },
+          store: false,
+        }),
+        28000,
+        IMAGE_MODEL
+      );
+
+      let base64 = interaction.output_image?.data ?? '';
+      let mimeType = interaction.output_image?.mime_type || 'image/png';
+
+      if (!base64) {
+        for (const step of interaction.steps ?? []) {
+          if (step.type === 'model_output') {
+            for (const block of step.content ?? []) {
+              if (block.type === 'image' && block.data) {
+                base64 = block.data;
+                mimeType = block.mime_type || 'image/png';
+                break;
+              }
+            }
+          }
+          if (base64) break;
+        }
+      }
+
+      if (!base64) return null;
+      return { imageDataUrl: `data:${mimeType};base64,${base64}`, mimeType };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn('[GEMINI IMAGE] Falling back to Wikimedia Commons photo:', msg);
+      return null;
+    }
+  }
+
+  // Bouncing SPACE BOT AI assistant endpoint (Native Google Gemini + Wikipedia REST fallback)
   app.post('/api/spacebot/chat', async (req, res) => {
     try {
       const { messages, imageDataUrl } = req.body as {
@@ -714,11 +779,11 @@ async function startServer() {
                   },
                   store: false,
                 }),
-                model === GENERATION_MODEL ? 10000 : 8000,
+                model === GENERATION_MODEL ? 12000 : 9000,
                 model
               );
               replyText = interaction.output_text?.trim() || '';
-              if (replyText) {
+              if (replyText && isValidAiText(replyText)) {
                 usedEngine = model;
                 break;
               }
@@ -732,15 +797,15 @@ async function startServer() {
           }
         }
       } else {
-        console.warn('[SPACE BOT] Primary Gemini client unavailable, using Pollinations fallback.');
+        console.warn('[SPACE BOT] Gemini client unavailable, using Wikipedia summary fallback.');
       }
 
-      // Seamless unlimited zero-key fallback via Pollinations AI Text API
+      // Clean Wikipedia REST summary fallback if Gemini quota/rate-limit is temporarily hit
       if (!replyText && lastUserMessage) {
-        const fallbackReply = await fetchPollinationsTextFallback(history, lastUserMessage);
-        if (fallbackReply) {
-          replyText = fallbackReply;
-          usedEngine = 'pollinations-openai';
+        const wikiReply = await fetchWikipediaSummaryMarkdown(lastUserMessage);
+        if (wikiReply) {
+          replyText = wikiReply;
+          usedEngine = 'wikipedia-rest';
         }
       }
 
@@ -750,18 +815,18 @@ async function startServer() {
         });
       }
 
-      return res.json({ reply: replyText, engine: usedEngine || 'pollinations-openai' });
+      return res.json({ reply: replyText, engine: usedEngine || GENERATION_MODEL });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      console.warn('[SPACE BOT] Unexpected route error, attempting Pollinations fallback:', msg);
+      console.warn('[SPACE BOT] Unexpected route error, attempting Wikipedia fallback:', msg);
       const bodyMessages = (req.body as { messages?: { role?: string; text?: string }[] })?.messages;
       const history = Array.isArray(bodyMessages) ? sanitizeChatHistory(bodyMessages) : [];
       const lastUserMessage =
         [...history].reverse().find((m) => m.role === 'user')?.text.trim() || '';
       if (lastUserMessage) {
-        const fallbackReply = await fetchPollinationsTextFallback(history, lastUserMessage);
-        if (fallbackReply) {
-          return res.json({ reply: fallbackReply, engine: 'pollinations-openai' });
+        const wikiReply = await fetchWikipediaSummaryMarkdown(lastUserMessage);
+        if (wikiReply) {
+          return res.json({ reply: wikiReply, engine: 'wikipedia-rest' });
         }
       }
       return res.status(502).json({
@@ -770,58 +835,42 @@ async function startServer() {
     }
   });
 
-  // Original SPACE BOT image generation endpoint (Gemini image models only)
+  // Native Google Gemini image generation endpoint with real Wikimedia Commons fallback
   const IMAGE_MODEL = 'gemini-2.5-flash-image';
 
   app.post('/api/spacebot/image', async (req, res) => {
     try {
-      const { prompt } = req.body as { prompt?: string };
+      const { prompt, subject } = req.body as { prompt?: string; subject?: string };
       const safePrompt = typeof prompt === 'string' ? prompt.trim().slice(0, 800) : '';
+      const safeSubject = typeof subject === 'string' ? subject.trim().slice(0, 120) : safePrompt;
       if (safePrompt.length < 2) {
         return res.status(400).json({ error: 'Please describe the image you want to create.' });
       }
+
       const ai = getGeminiClient();
-      if (!ai) {
-        return res.status(503).json({
-          error: 'Image generation is not configured yet. Please add GEMINI_API_KEY on the server.',
-        });
-      }
-
-      const interaction = await ai.interactions.create({
-        model: IMAGE_MODEL,
-        input: safePrompt,
-        response_format: { type: 'image' },
-        store: false,
-      });
-
-      const outputImg = interaction.output_image;
-      let base64 = outputImg?.data ?? '';
-      let mimeType = outputImg?.mime_type || 'image/png';
-
-      if (!base64) {
-        for (const step of interaction.steps ?? []) {
-          if (step.type === 'model_output') {
-            for (const block of step.content ?? []) {
-              if (block.type === 'image' && block.data) {
-                base64 = block.data;
-                mimeType = block.mime_type || 'image/png';
-                break;
-              }
-            }
-          }
-          if (base64) break;
+      if (ai) {
+        const generated = await generateGeminiBase64Image(ai, safePrompt);
+        if (generated) {
+          return res.json({
+            imageDataUrl: generated.imageDataUrl,
+            source: 'gemini',
+            caption: `## Generated Image\n\nHere is your photorealistic artwork for **${safeSubject}**.`,
+          });
         }
       }
 
-      if (!base64) {
-        return res.status(502).json({
-          error: 'No image was returned for that prompt. Please try rephrasing it.',
+      // Guaranteed clean real-photo fallback via Wikimedia Commons / Wikipedia PageImages API
+      const wikiPhoto = await fetchWikimediaRealPhoto(safeSubject);
+      if (wikiPhoto) {
+        return res.json({
+          imageDataUrl: wikiPhoto,
+          source: 'wikimedia',
+          caption: `## Real Photograph\n\nShowing a verified high-resolution Wikimedia photograph of **${safeSubject}**.`,
         });
       }
 
-      return res.json({
-        imageDataUrl: `data:${mimeType};base64,${base64}`,
-        caption: `## Generated Image\n\nHere is your artwork for **${safePrompt}**.`,
+      return res.status(502).json({
+        error: 'No image could be loaded for that subject right now. Please try a different landmark or phrase.',
       });
     } catch (err) {
       const message =
@@ -829,6 +878,139 @@ async function startServer() {
           ? err.message
           : 'Could not generate image right now. Please try again shortly.';
       return res.status(502).json({ error: message });
+    }
+  });
+
+  // AI Time Machine — native Gemini era image generation + Wikimedia Commons real-photo fallback
+  app.post('/api/timemachine/image', async (req, res) => {
+    try {
+      const { place, year, prompt } = req.body as {
+        place?: string;
+        year?: number;
+        prompt?: string;
+      };
+      const safePlace = typeof place === 'string' ? place.trim().slice(0, 120) : '';
+      const safeYear = typeof year === 'number' && Number.isFinite(year) ? year : 2026;
+      const safePrompt = typeof prompt === 'string' ? prompt.trim().slice(0, 900) : '';
+      if (!safePlace) {
+        return res.status(400).json({ error: 'Please specify a real place or landmark.' });
+      }
+
+      const ai = getGeminiClient();
+      if (ai && safePrompt) {
+        const generated = await generateGeminiBase64Image(ai, safePrompt);
+        if (generated) {
+          return res.json({
+            imageUrl: generated.imageDataUrl,
+            source: 'gemini',
+            year: safeYear,
+          });
+        }
+      }
+
+      // Guaranteed clean high-resolution real photograph fallback from Wikimedia Commons / Wikipedia
+      const wikiPhoto =
+        (await fetchWikimediaRealPhoto(safePlace)) ||
+        (await fetchWikimediaRealPhoto(safePlace.split(',')[0] || safePlace));
+      if (wikiPhoto) {
+        return res.json({
+          imageUrl: wikiPhoto,
+          source: 'wikimedia',
+          year: safeYear,
+        });
+      }
+
+      return res.status(404).json({
+        error: `No verified photograph found for ${safePlace}. Try another city or landmark.`,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unable to load temporal photograph.';
+      return res.status(502).json({ error: message });
+    }
+  });
+
+  // AI Time Machine — native Gemini structured field report + Wikipedia REST summary fallback
+  app.post('/api/timemachine/report', async (req, res) => {
+    try {
+      const { place, year } = req.body as { place?: string; year?: number };
+      const safePlace = typeof place === 'string' ? place.trim().slice(0, 120) : '';
+      const safeYear = typeof year === 'number' && Number.isFinite(year) ? year : 2026;
+      if (!safePlace) {
+        return res.status(400).json({ error: 'Please specify a real place or landmark.' });
+      }
+
+      const isHistorical = safeYear <= 2026;
+      const reportPrompt = isHistorical
+        ? `Write a concise, factual Time-Traveler's Field Report for ${safePlace} in the year ${safeYear} AD using real historical/present-day facts. Return valid JSON with keys "architecture", "dailyLife", and "insight" (2 crisp sentences each).`
+        : `Write a concise, scientifically grounded Time-Traveler's Field Report projecting ${safePlace} in the year ${safeYear} AD (realistic urban planning, climate resilience, clean energy, and transit evolution — no fantasy magic). Return valid JSON with keys "architecture", "dailyLife", and "insight" (2 crisp sentences each).`;
+
+      const ai = getGeminiClient();
+      if (ai) {
+        for (const model of [FALLBACK_GENERATION_MODEL, GENERATION_MODEL]) {
+          try {
+            const interaction = await withTimeout(
+              ai.interactions.create({
+                model,
+                input: reportPrompt,
+                response_format: {
+                  type: 'text',
+                  mime_type: 'application/json',
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      architecture: { type: 'string' },
+                      dailyLife: { type: 'string' },
+                      insight: { type: 'string' },
+                    },
+                    required: ['architecture', 'dailyLife', 'insight'],
+                  },
+                },
+                generation_config: {
+                  thinking_level: model === GENERATION_MODEL ? 'low' : 'minimal',
+                },
+                store: false,
+              }),
+              10000,
+              model
+            );
+            const raw = interaction.output_text?.trim() || '';
+            if (raw) {
+              const parsed = JSON.parse(raw) as {
+                architecture?: string;
+                dailyLife?: string;
+                insight?: string;
+              };
+              if (parsed.architecture && parsed.dailyLife && parsed.insight) {
+                return res.json({
+                  architecture: String(parsed.architecture).slice(0, 620),
+                  dailyLife: String(parsed.dailyLife).slice(0, 620),
+                  insight: String(parsed.insight).slice(0, 620),
+                  engine: model,
+                });
+              }
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            console.warn(`[TIME MACHINE] ${model} report error:`, msg);
+          }
+        }
+      }
+
+      // Wikipedia REST summary fallback if Gemini is rate-limited
+      const wikiSummary = await fetchWikipediaSummaryMarkdown(safePlace);
+      if (wikiSummary) {
+        const plain = wikiSummary.replace(/^##[^\n]*\n+/, '').replace(/\*[^*]+\*\n+/g, '').trim();
+        return res.json({
+          architecture: plain.slice(0, 480),
+          dailyLife: '',
+          insight: '',
+          engine: 'wikipedia-rest',
+        });
+      }
+
+      return res.status(502).json({ error: 'Field report temporarily unavailable.' });
+    } catch {
+      return res.status(502).json({ error: 'Field report temporarily unavailable.' });
     }
   });
 

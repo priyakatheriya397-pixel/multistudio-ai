@@ -633,20 +633,54 @@ class DragonShadowAudioEngine {
     const ctx = this.ctx;
     if (!ctx || !this.masterGain || !this.noiseBuffer || this.muted) return;
     const t = ctx.currentTime;
-    const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuffer;
+
+    // 1. Sharp electric lightning crackle snap
+    const snap = ctx.createBufferSource();
+    snap.buffer = this.noiseBuffer;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(1650, t);
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(0.0001, t);
+    sg.gain.exponentialRampToValueAtTime(0.42, t + 0.012);
+    sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    snap.connect(hp);
+    hp.connect(sg);
+    sg.connect(this.masterGain);
+    snap.start(t, Math.random() * 0.4, 0.26);
+
+    // 2. Massive rolling thunderclap with secondary rumble surges
+    const roll = ctx.createBufferSource();
+    roll.buffer = this.noiseBuffer;
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(1850, t);
-    lp.frequency.exponentialRampToValueAtTime(110, t + 1.4);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.32, t);
-    g.gain.exponentialRampToValueAtTime(0.08, t + 0.35);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.65);
-    src.connect(lp);
-    lp.connect(g);
-    g.connect(this.masterGain);
-    src.start(t, Math.random() * 0.6, 1.7);
+    lp.frequency.setValueAtTime(480, t);
+    lp.frequency.exponentialRampToValueAtTime(125, t + 2.4);
+    const rg = ctx.createGain();
+    rg.gain.setValueAtTime(0.0001, t);
+    rg.gain.exponentialRampToValueAtTime(0.56, t + 0.07);
+    rg.gain.exponentialRampToValueAtTime(0.24, t + 0.55);
+    rg.gain.exponentialRampToValueAtTime(0.38, t + 0.85);
+    rg.gain.exponentialRampToValueAtTime(0.14, t + 1.55);
+    rg.gain.exponentialRampToValueAtTime(0.0001, t + 2.65);
+    roll.connect(lp);
+    lp.connect(rg);
+    rg.connect(this.masterGain);
+    roll.start(t, Math.random() * 0.3, 2.75);
+
+    // 3. Deep sub-bass atmospheric shockwave rumble
+    const sub = ctx.createOscillator();
+    sub.type = 'triangle';
+    sub.frequency.setValueAtTime(56, t);
+    sub.frequency.exponentialRampToValueAtTime(24, t + 1.75);
+    const subG = ctx.createGain();
+    subG.gain.setValueAtTime(0.0001, t);
+    subG.gain.exponentialRampToValueAtTime(0.32, t + 0.09);
+    subG.gain.exponentialRampToValueAtTime(0.0001, t + 1.85);
+    sub.connect(subG);
+    subG.connect(this.masterGain);
+    sub.start(t);
+    sub.stop(t + 1.9);
   }
 
   public playTurnWhoosh(): void {

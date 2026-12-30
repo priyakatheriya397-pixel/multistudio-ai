@@ -692,6 +692,7 @@ export class DragonShadowEngine {
       progress,
       runGoldCoins: this.runGoldCoins,
       runCursedCoins: this.runCursedCoins,
+      runScore: Math.floor(this.px * 0.5 + this.runGoldCoins * 100 + this.runCursedCoins * 250 + this.nearMissCount * 150),
       targetGoldCoins: this.levelData.targetGoldCoins,
       shieldReady: this.shieldReady,
       shiftCooldownRatio: Math.max(0, Math.min(1, this.shiftCooldown / this.shiftMaxCooldown)),

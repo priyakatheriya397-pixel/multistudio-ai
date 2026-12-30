@@ -10,7 +10,7 @@ import { StudioWorkspace } from './components/studio/StudioWorkspace';
 import { WebsiteBuilderPage } from './components/studio/WebsiteBuilderPage';
 import { PublishedViewerPage } from './components/studio/PublishedViewerPage';
 import { InstalledAppViewer } from './components/studio/InstalledAppViewer';
-import { DragonShadowPage } from './components/studio/DragonShadowPage';
+import { PlayGameHubPage } from './components/studio/PlayGameHubPage';
 import { SketchToGamePage } from './components/studio/SketchToGamePage';
 import { ExploreFarmingPage } from './components/studio/ExploreFarmingPage';
 import { ExploreSportsPage } from './components/studio/ExploreSportsPage';
@@ -39,7 +39,7 @@ const PAGE_LABELS: Record<Exclude<ActivePage, 'home'>, string> = {
   presentation: 'Create Presentation',
   'draw-to-game': 'Draw to Game',
   game: 'Create Game',
-  'play-game': 'Dragon Shadow',
+  'play-game': 'Play Game',
   farming: 'Explore Farming',
   sports: 'Explore Sports',
   quiz: 'Solve Quiz',
@@ -365,9 +365,9 @@ const StudioAppContent: React.FC = () => {
           )}
 
           {activePage === 'play-game' && (
-            <DragonShadowPage
+            <PlayGameHubPage
               onPlayingChange={setIronBellPlaying}
-              onBackToHub={() => {
+              onExitToHome={() => {
                 setIronBellPlaying(false);
                 navigateToPage('home');
               }}

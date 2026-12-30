@@ -181,10 +181,6 @@ function isCleanAiReply(raw: string): boolean {
   return true;
 }
 
-function buildPollinationsPhotoUrl(expandedPrompt: string, seed: number): string {
-  return `https://image.pollinations.ai/prompt/${encodeURIComponent(expandedPrompt)}?width=1024&height=1024&model=flux&nologo=true&seed=${seed}`;
-}
-
 async function fetchWithTimeout(
   url: string,
   init: RequestInit,
@@ -201,54 +197,115 @@ async function fetchWithTimeout(
   }
 }
 
-async function fetchPollinationsText(
-  userMessage: string,
-  history: Array<{ role: 'user' | 'assistant'; text: string }>
-): Promise<string> {
-  const cleanPrompt = userMessage.trim().slice(0, 1400);
-  if (!cleanPrompt) return '';
+async function fetchWikipediaSummaryClient(query: string): Promise<string> {
+  const clean = query
+    .replace(/[?!.,]+$/g, '')
+    .replace(/\b(what is|who is|tell me about|explain|describe|where is|define|show me|about)\b/gi, '')
+    .trim()
+    .slice(0, 100);
+  if (!clean) return '';
 
-  // 1. Keyless GET endpoint with unique timestamp seed
-  const getSeed = Date.now() + Math.floor(Math.random() * 100000);
-  const getUrl = `https://text.pollinations.ai/${encodeURIComponent(cleanPrompt)}?model=openai&seed=${getSeed}`;
-  const getRes = await fetchWithTimeout(
-    getUrl,
-    { method: 'GET', headers: { Accept: 'text/plain, text/markdown, */*' } },
-    10000
+  const searchRes = await fetchWithTimeout(
+    `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(clean)}&srlimit=1&format=json&origin=*`,
+    { method: 'GET' },
+    6500
   );
-  if (getRes?.ok) {
-    const raw = (await getRes.text()).trim();
-    if (isCleanAiReply(raw)) return raw;
-  }
+  if (!searchRes?.ok) return '';
+  const searchJson = (await searchRes.json().catch(() => ({}))) as {
+    query?: { search?: Array<{ title?: string }> };
+  };
+  const title = searchJson.query?.search?.[0]?.title?.trim();
+  if (!title) return '';
 
-  // 2. Keyless POST JSON endpoint backup
-  const postSeed = Date.now() + Math.floor(Math.random() * 100000);
-  const postRes = await fetchWithTimeout(
-    'https://text.pollinations.ai/',
+  const sumRes = await fetchWithTimeout(
+    `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
+    { method: 'GET' },
+    6500
+  );
+  if (!sumRes?.ok) return '';
+  const data = (await sumRes.json().catch(() => ({}))) as {
+    title?: string;
+    extract?: string;
+    description?: string;
+  };
+  if (!data.extract || data.extract.trim().length < 20) return '';
+  const heading = data.title || title;
+  const descLine = data.description ? `\n*${data.description}*\n` : '\n';
+  return `## ${heading}${descLine}\n${data.extract.trim()}`;
+}
+
+async function fetchWikimediaPhotoClient(query: string): Promise<string> {
+  const clean = query.trim().slice(0, 120);
+  if (!clean) return '';
+  const res = await fetchWithTimeout(
+    `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(clean)}&gsrlimit=6&prop=pageimages&piprop=thumbnail|original&pithumbsize=1000&format=json&origin=*`,
+    { method: 'GET' },
+    7000
+  );
+  if (!res?.ok) return '';
+  const json = (await res.json().catch(() => ({}))) as {
+    query?: {
+      pages?: Record<
+        string,
+        {
+          index?: number;
+          thumbnail?: { source?: string };
+          original?: { source?: string };
+        }
+      >;
+    };
+  };
+  const pages = Object.values(json.query?.pages ?? {}).sort(
+    (a, b) => (a.index ?? 99) - (b.index ?? 99)
+  );
+  for (const p of pages) {
+    const candidate = p.thumbnail?.source || p.original?.source || '';
+    if (
+      candidate &&
+      /^https:\/\//i.test(candidate) &&
+      !/\.(svg|pdf|tif|tiff|djvu)(\?|$)/i.test(candidate)
+    ) {
+      return candidate;
+    }
+  }
+  return '';
+}
+
+async function fetchSpaceBotImage(
+  expandedPrompt: string,
+  subject: string
+): Promise<{ imageUrl: string; caption: string } | null> {
+  const res = await fetchWithTimeout(
+    '/api/spacebot/image',
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'text/plain, text/markdown, */*' },
-      body: JSON.stringify({
-        model: 'openai',
-        seed: postSeed,
-        messages: [
-          {
-            role: 'system',
-            content:
-              'You are Space Bot, a helpful, smart AI assistant inside MULTI STUDIO. Give clear, accurate, direct answers.',
-          },
-          ...history.slice(-6).map((m) => ({ role: m.role, content: m.text })),
-        ],
-      }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: expandedPrompt, subject }),
     },
-    10000
+    30000
   );
-  if (postRes?.ok) {
-    const raw = (await postRes.text()).trim();
-    if (isCleanAiReply(raw)) return raw;
+  if (res?.ok) {
+    const data = (await res.json().catch(() => ({}))) as {
+      imageDataUrl?: string;
+      caption?: string;
+    };
+    if (data.imageDataUrl) {
+      return {
+        imageUrl: data.imageDataUrl,
+        caption: data.caption || '',
+      };
+    }
   }
 
-  return '';
+  // Client-side Wikimedia Commons real-photo fallback if backend route is unreachable
+  const wikiUrl = await fetchWikimediaPhotoClient(subject);
+  if (wikiUrl) {
+    return {
+      imageUrl: wikiUrl,
+      caption: `## Real Photograph\n\nShowing a verified Wikimedia photograph of **${subject}**.`,
+    };
+  }
+  return null;
 }
 
 /**
@@ -623,45 +680,79 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
     }, 50);
   };
 
-  const regeneratePhotoMessage = (threadId: string, msgId: string) => {
-    const nextSeed = Date.now() + Math.floor(Math.random() * 10000);
-    setThreads((prev) =>
-      prev.map((t) =>
-        t.id !== threadId
-          ? t
-          : {
-              ...t,
-              messages: t.messages.map((m) => {
-                if (m.id !== msgId || !m.expandedPrompt) return m;
-                return {
-                  ...m,
-                  imageSeed: nextSeed,
-                  generatedImageUrl: buildPollinationsPhotoUrl(m.expandedPrompt, nextSeed),
-                };
-              }),
-            }
-      )
-    );
+  const regeneratePhotoMessage = async (threadId: string, msgId: string) => {
+    const thread = threadsRef.current.find((t) => t.id === threadId);
+    const target = thread?.messages.find((m) => m.id === msgId);
+    if (!target?.expandedPrompt || sendingRef.current) return;
+
+    sendingRef.current = true;
+    setLoadingLabel('Rendering fresh photograph...');
+    setLoading(true);
+    try {
+      const nextSeed = Date.now() + Math.floor(Math.random() * 10000);
+      const result = await fetchSpaceBotImage(
+        target.expandedPrompt,
+        target.imageSubject || target.expandedPrompt
+      );
+      if (result) {
+        setThreads((prev) =>
+          prev.map((t) =>
+            t.id !== threadId
+              ? t
+              : {
+                  ...t,
+                  messages: t.messages.map((m) =>
+                    m.id !== msgId
+                      ? m
+                      : {
+                          ...m,
+                          imageSeed: nextSeed,
+                          generatedImageUrl: result.imageUrl,
+                        }
+                  ),
+                }
+          )
+        );
+      }
+    } finally {
+      sendingRef.current = false;
+      setLoading(false);
+    }
   };
 
-  const generateRealPhotoReply = (rawUserPrompt: string, threadId: string) => {
-    // STRICT ANTI-ECHO RULE: expand behind the scenes & render the real photograph directly
-    // without echoing the user's raw prompt text as a reply.
+  const generateRealPhotoReply = async (rawUserPrompt: string, threadId: string) => {
     const subject = extractImageSubject(rawUserPrompt);
     const expandedPrompt = buildPhotorealisticPrompt(rawUserPrompt);
     const seed = Date.now() + Math.floor(Math.random() * 10000);
-    const photoUrl = buildPollinationsPhotoUrl(expandedPrompt, seed);
 
-    appendAssistantMessage(threadId, {
-      id: `img_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-      role: 'assistant',
-      text: '',
-      generatedImageUrl: photoUrl,
-      imageSubject: subject,
-      imageSeed: seed,
-      expandedPrompt,
-      animateOnMount: true,
-    });
+    sendingRef.current = true;
+    setLoadingLabel('Creating photorealistic image...');
+    setLoading(true);
+    try {
+      const result = await fetchSpaceBotImage(expandedPrompt, subject);
+      if (result) {
+        appendAssistantMessage(threadId, {
+          id: `img_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+          role: 'assistant',
+          text: '',
+          generatedImageUrl: result.imageUrl,
+          imageSubject: subject,
+          imageSeed: seed,
+          expandedPrompt,
+          animateOnMount: true,
+        });
+      } else {
+        appendAssistantMessage(threadId, {
+          id: `a_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+          role: 'assistant',
+          text: `## Image Unavailable\nCould not load a photograph for **${subject}** right now. Please try a different landmark or phrase.`,
+          animateOnMount: false,
+        });
+      }
+    } finally {
+      sendingRef.current = false;
+      setLoading(false);
+    }
   };
 
   const sendMessage = async (raw?: string) => {
@@ -707,9 +798,9 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
     setAttachedImage(null);
     window.setTimeout(() => listEndRef.current?.scrollIntoView({ block: 'end' }), 30);
 
-    // Direct real photorealistic image pipeline (zero prompt echoing)
+    // Direct native Gemini / Wikimedia photorealistic image pipeline
     if (!pendingImage && isImageGenerationPrompt(userText)) {
-      generateRealPhotoReply(userText, threadId);
+      await generateRealPhotoReply(userText, threadId);
       return;
     }
 
@@ -745,9 +836,9 @@ export const SpaceBot: React.FC<SpaceBotProps> = ({ onOpenAbout }) => {
         }
       }
 
-      // 2. Seamless keyless fallback (Pollinations GET -> POST) if backend is unavailable
+      // 2. Clean Wikipedia REST summary fallback if backend is temporarily unreachable
       if (!finalReply) {
-        finalReply = await fetchPollinationsText(userText, historyForApi);
+        finalReply = await fetchWikipediaSummaryClient(userText);
       }
 
       appendAssistantMessage(threadId, {

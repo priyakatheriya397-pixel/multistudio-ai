@@ -31,6 +31,7 @@ interface PortalSnapshot {
   place: string;
   year: EpochYear;
   imageUrl: string;
+  imageSource: 'gemini' | 'wikimedia' | 'loading';
   seed: number;
   report: FieldReport | null;
 }
@@ -85,9 +86,81 @@ function buildStrictRealPrompt(place: string, year: EpochYear): string {
   return `Photorealistic real-world documentary photograph of ${clean} in the year 3000, realistic advanced eco-futuristic civilization, monumental orbital-era architecture blending with natural terrain, crisp atmospheric lighting, 8k DSLR photography, strictly NO cartoon, NO anime, NO painting`;
 }
 
-function buildPollinationsImageUrl(place: string, year: EpochYear, seed: number): string {
+async function fetchWikimediaPhotoClient(place: string): Promise<string> {
+  const candidates = [place.trim(), place.split(',')[0]?.trim() || place.trim()].filter(Boolean);
+  for (const query of candidates) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 7500);
+    try {
+      const url = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrlimit=6&prop=pageimages&piprop=thumbnail|original&pithumbsize=1000&format=json&origin=*`;
+      const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+      if (!res.ok) continue;
+      const json = (await res.json()) as {
+        query?: {
+          pages?: Record<
+            string,
+            {
+              index?: number;
+              thumbnail?: { source?: string };
+              original?: { source?: string };
+            }
+          >;
+        };
+      };
+      const pages = Object.values(json.query?.pages ?? {}).sort(
+        (a, b) => (a.index ?? 99) - (b.index ?? 99)
+      );
+      for (const p of pages) {
+        const candidate = p.thumbnail?.source || p.original?.source || '';
+        if (
+          candidate &&
+          /^https:\/\//i.test(candidate) &&
+          !/\.(svg|pdf|tif|tiff|djvu)(\?|$)/i.test(candidate)
+        ) {
+          return candidate;
+        }
+      }
+    } catch {
+      // try next candidate
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+  return '';
+}
+
+async function fetchTimeMachineImage(
+  place: string,
+  year: EpochYear
+): Promise<{ imageUrl: string; source: 'gemini' | 'wikimedia' }> {
   const prompt = buildStrictRealPrompt(place, year);
-  return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=600&model=flux&nologo=true&seed=${seed}`;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 30000);
+  try {
+    const res = await fetch('/api/timemachine/image', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      signal: controller.signal,
+      body: JSON.stringify({ place, year, prompt }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { imageUrl?: string; source?: string };
+      if (data.imageUrl) {
+        return {
+          imageUrl: data.imageUrl,
+          source: data.source === 'gemini' ? 'gemini' : 'wikimedia',
+        };
+      }
+    }
+  } catch {
+    // fall through to browser Wikimedia lookup
+  } finally {
+    window.clearTimeout(timer);
+  }
+
+  const wikiUrl = await fetchWikimediaPhotoClient(place);
+  return { imageUrl: wikiUrl, source: 'wikimedia' };
 }
 
 function buildFallbackReport(place: string, year: EpochYear): FieldReport {
@@ -169,30 +242,63 @@ function parseFieldReport(raw: string, place: string, year: EpochYear): FieldRep
 }
 
 async function fetchFieldReport(place: string, year: EpochYear): Promise<FieldReport> {
-  const isHistorical = year === 1850 || year === 2026;
-  const prompt = isHistorical
-    ? `Write a concise, factual Time-Traveler's Field Report for ${place} in the year ${year} AD using real historical/present-day facts. Use EXACTLY these 3 labeled headings in plain text (2-3 crisp sentences under each, no markdown tables):\nArchitecture & Environment:\nDaily Life & Transport:\nKey Historical / Scientific Insight:`
-    : `Write a concise, scientifically grounded Time-Traveler's Field Report projecting ${place} in the year ${year} AD (realistic urban planning, climate resilience, clean energy, and transit evolution—no fantasy magic). Use EXACTLY these 3 labeled headings in plain text (2-3 crisp sentences under each, no markdown tables):\nArchitecture & Environment:\nDaily Life & Transport:\nKey Historical / Scientific Insight:`;
-
+  const fallback = buildFallbackReport(place, year);
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 16000);
+  const timer = window.setTimeout(() => controller.abort(), 14000);
   try {
-    const seed = Date.now() + Math.floor(Math.random() * 10000);
-    const url = `https://text.pollinations.ai/${encodeURIComponent(prompt)}?model=openai&seed=${seed}`;
-    const res = await fetch(url, {
-      method: 'GET',
+    const res = await fetch('/api/timemachine/report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       cache: 'no-store',
       signal: controller.signal,
-      headers: { Accept: 'text/plain, */*' },
+      body: JSON.stringify({ place, year }),
     });
-    if (!res.ok) return buildFallbackReport(place, year);
-    const text = await res.text();
-    return parseFieldReport(text, place, year);
+    if (res.ok) {
+      const data = (await res.json()) as {
+        architecture?: string;
+        dailyLife?: string;
+        insight?: string;
+      };
+      if (data.architecture) {
+        return {
+          architecture: data.architecture || fallback.architecture,
+          dailyLife: data.dailyLife || fallback.dailyLife,
+          insight: data.insight || fallback.insight,
+        };
+      }
+    }
   } catch {
-    return buildFallbackReport(place, year);
+    // fall through to Wikipedia REST API summary
   } finally {
     window.clearTimeout(timer);
   }
+
+  try {
+    const sRes = await fetch(
+      `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(place)}&srlimit=1&format=json&origin=*`
+    );
+    if (sRes.ok) {
+      const sJson = (await sRes.json()) as {
+        query?: { search?: Array<{ title?: string }> };
+      };
+      const title = sJson.query?.search?.[0]?.title?.trim();
+      if (title) {
+        const sumRes = await fetch(
+          `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`
+        );
+        if (sumRes.ok) {
+          const sum = (await sumRes.json()) as { extract?: string };
+          if (sum.extract && sum.extract.trim().length >= 30) {
+            return parseFieldReport(sum.extract.trim(), place, year);
+          }
+        }
+      }
+    }
+  } catch {
+    // fallback built-in chronicle engine
+  }
+
+  return fallback;
 }
 
 async function downloadImageAsPng(url: string, filename: string): Promise<void> {
@@ -233,13 +339,28 @@ async function downloadImageAsPng(url: string, filename: string): Promise<void> 
   fallbackLink.remove();
 }
 
+function getEraFilterStyle(year: EpochYear, isWikimedia: boolean): React.CSSProperties | undefined {
+  if (!isWikimedia) return undefined;
+  if (year === 1850) {
+    return { filter: 'sepia(0.76) contrast(1.1) brightness(0.92) saturate(0.68)' };
+  }
+  if (year === 2026) {
+    return { filter: 'contrast(1.06) saturate(1.08)' };
+  }
+  if (year === 2099) {
+    return { filter: 'contrast(1.1) saturate(1.18) brightness(0.94)' };
+  }
+  return { filter: 'contrast(1.14) saturate(1.24) brightness(0.91)' };
+}
+
 const TemporalImageFrame: React.FC<{
   place: string;
   year: EpochYear;
   imageUrl: string;
+  imageSource: 'gemini' | 'wikimedia' | 'loading';
   label?: string;
   onRetry?: () => void;
-}> = ({ place, year, imageUrl, label, onRetry }) => {
+}> = ({ place, year, imageUrl, imageSource, label, onRetry }) => {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -248,10 +369,13 @@ const TemporalImageFrame: React.FC<{
     setFailed(false);
   }, [imageUrl]);
 
+  const isLoading = imageSource === 'loading' || (!loaded && !failed && Boolean(imageUrl));
+  const isNoPhoto = imageSource !== 'loading' && (!imageUrl || failed);
+
   return (
     <div className="relative w-full aspect-[16/9.4] rounded-2xl overflow-hidden bg-[#060914] border border-cyan-400/30 shadow-[0_24px_64px_rgba(0,0,0,0.65)]">
       {/* Shimmer calibration overlay while photograph loads */}
-      {!loaded && !failed && (
+      {isLoading && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center p-6 text-center bg-[#060a16]">
           <div className="absolute inset-0 animate-ms-shimmer opacity-60" />
           <div className="relative z-10 flex flex-col items-center gap-3">
@@ -260,20 +384,20 @@ const TemporalImageFrame: React.FC<{
               Calibrating Temporal Coordinates for {place}
             </div>
             <div className="text-[12.5px] font-mono tabular-nums text-cyan-200/85">
-              Year {year} AD · Rendering photorealistic view...
+              Year {year} AD · Loading verified high-resolution photograph...
             </div>
           </div>
         </div>
       )}
 
-      {failed ? (
+      {isNoPhoto ? (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center p-6 text-center bg-[radial-gradient(circle_at_50%_40%,rgba(14,116,144,0.22),#060914_70%)] gap-3">
           <Globe2 size={32} className="text-cyan-300/80" />
           <div className="font-display text-[15px] font-semibold text-white">
-            Temporal feed took too long to arrive
+            No photograph found for this coordinate
           </div>
           <p className="text-[12.5px] text-slate-300 max-w-sm">
-            Retry this coordinate to generate a fresh photograph of {place} in {year} AD.
+            Try retrying or choosing a nearby landmark to display a real photograph of {place}.
           </p>
           {onRetry && (
             <button
@@ -287,14 +411,35 @@ const TemporalImageFrame: React.FC<{
           )}
         </div>
       ) : (
-        <img
-          src={imageUrl}
-          alt={`Photorealistic view of ${place} in ${year} AD`}
-          referrerPolicy="no-referrer"
-          onLoad={() => setLoaded(true)}
-          onError={() => setFailed(true)}
-          className={`w-full h-full object-cover transition-opacity duration-500 ${
-            loaded ? 'opacity-100' : 'opacity-0'
+        imageUrl && (
+          <img
+            src={imageUrl}
+            alt={`Photorealistic view of ${place} in ${year} AD`}
+            referrerPolicy="no-referrer"
+            onLoad={() => setLoaded(true)}
+            onError={() => setFailed(true)}
+            style={getEraFilterStyle(year, imageSource === 'wikimedia')}
+            className={`w-full h-full object-cover transition-opacity duration-500 ${
+              loaded ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        )
+      )}
+
+      {/* Subtle atmospheric CSS era lighting overlays on verified Wikimedia real photographs */}
+      {imageSource === 'wikimedia' && loaded && year === 1850 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,transparent_48%,rgba(28,18,8,0.52)_100%)]"
+        />
+      )}
+      {imageSource === 'wikimedia' && loaded && (year === 2099 || year === 3000) && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 mix-blend-screen ${
+            year === 2099
+              ? 'bg-[radial-gradient(ellipse_at_22%_18%,rgba(34,211,238,0.28),transparent_58%),radial-gradient(ellipse_at_82%_26%,rgba(251,191,36,0.22),transparent_55%)]'
+              : 'bg-[radial-gradient(ellipse_at_20%_15%,rgba(56,189,248,0.34),transparent_60%),radial-gradient(ellipse_at_85%_20%,rgba(245,158,11,0.28),transparent_56%)]'
           }`}
         />
       )}
@@ -306,7 +451,8 @@ const TemporalImageFrame: React.FC<{
       />
       <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums tracking-[0.04em] text-cyan-100/95">
         <span className="px-2.5 py-1 rounded-md bg-black/55 backdrop-blur-md border border-white/15 uppercase">
-          LOCATION: {place} • EPOCH: {year} AD • REALITY VERIFIED
+          LOCATION: {place} • EPOCH: {year} AD •{' '}
+          {imageSource === 'gemini' ? 'GEMINI REALITY' : 'WIKIMEDIA ARCHIVE'}
         </span>
         {label && (
           <span className="px-2.5 py-1 rounded-md bg-amber-500/25 backdrop-blur-md border border-amber-300/45 text-amber-100 font-semibold">
@@ -359,15 +505,26 @@ export const TimeMachinePage: React.FC<TimeMachinePageProps> = ({ onGoHome }) =>
       place: cleanPlace,
       year,
       seed,
-      imageUrl: buildPollinationsImageUrl(cleanPlace, year, seed),
+      imageUrl: '',
+      imageSource: 'loading',
       report: null,
     });
     setReportLoading(true);
 
-    const report = await fetchFieldReport(cleanPlace, year);
+    const [imgResult, report] = await Promise.all([
+      fetchTimeMachineImage(cleanPlace, year),
+      fetchFieldReport(cleanPlace, year),
+    ]);
     if (requestIdRef.current !== reqId) return;
     setActiveSnapshot((prev) =>
-      prev && prev.seed === seed ? { ...prev, report } : prev
+      prev && prev.seed === seed
+        ? {
+            ...prev,
+            imageUrl: imgResult.imageUrl,
+            imageSource: imgResult.source,
+            report,
+          }
+        : prev
     );
     setReportLoading(false);
   };
@@ -387,20 +544,24 @@ export const TimeMachinePage: React.FC<TimeMachinePageProps> = ({ onGoHome }) =>
         place: cleanPlace,
         year: 1850,
         seed: pastSeed,
-        imageUrl: buildPollinationsImageUrl(cleanPlace, 1850, pastSeed),
+        imageUrl: '',
+        imageSource: 'loading',
         report: null,
       },
       future: {
         place: cleanPlace,
         year: 2099,
         seed: futureSeed,
-        imageUrl: buildPollinationsImageUrl(cleanPlace, 2099, futureSeed),
+        imageUrl: '',
+        imageSource: 'loading',
         report: null,
       },
     });
     setCompareReportLoading(true);
 
-    const [pastReport, futureReport] = await Promise.all([
+    const [pastImg, futureImg, pastReport, futureReport] = await Promise.all([
+      fetchTimeMachineImage(cleanPlace, 1850),
+      fetchTimeMachineImage(cleanPlace, 2099),
       fetchFieldReport(cleanPlace, 1850),
       fetchFieldReport(cleanPlace, 2099),
     ]);
@@ -408,8 +569,18 @@ export const TimeMachinePage: React.FC<TimeMachinePageProps> = ({ onGoHome }) =>
     setCompareSnapshots((prev) =>
       prev && prev.past.seed === pastSeed
         ? {
-            past: { ...prev.past, report: pastReport },
-            future: { ...prev.future, report: futureReport },
+            past: {
+              ...prev.past,
+              imageUrl: pastImg.imageUrl,
+              imageSource: pastImg.source,
+              report: pastReport,
+            },
+            future: {
+              ...prev.future,
+              imageUrl: futureImg.imageUrl,
+              imageSource: futureImg.source,
+              report: futureReport,
+            },
           }
         : prev
     );
@@ -422,30 +593,50 @@ export const TimeMachinePage: React.FC<TimeMachinePageProps> = ({ onGoHome }) =>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleRetrySingle = () => {
+  const handleRetrySingle = async () => {
     if (!activeSnapshot) return;
     const nextSeed = Date.now() + Math.floor(Math.random() * 10000);
+    const place = activeSnapshot.place;
+    const year = activeSnapshot.year;
     setActiveSnapshot({
       ...activeSnapshot,
       seed: nextSeed,
-      imageUrl: buildPollinationsImageUrl(activeSnapshot.place, activeSnapshot.year, nextSeed),
+      imageUrl: '',
+      imageSource: 'loading',
     });
+    const imgResult = await fetchTimeMachineImage(place, year);
+    setActiveSnapshot((prev) =>
+      prev && prev.seed === nextSeed
+        ? { ...prev, imageUrl: imgResult.imageUrl, imageSource: imgResult.source }
+        : prev
+    );
   };
 
-  const handleRetryCompareSide = (side: 'past' | 'future') => {
-    setCompareSnapshots((prev) => {
-      if (!prev) return prev;
-      const snap = prev[side];
-      const nextSeed = Date.now() + Math.floor(Math.random() * 10000);
-      return {
-        ...prev,
-        [side]: {
-          ...snap,
-          seed: nextSeed,
-          imageUrl: buildPollinationsImageUrl(snap.place, snap.year, nextSeed),
-        },
-      };
-    });
+  const handleRetryCompareSide = async (side: 'past' | 'future') => {
+    const snap = compareSnapshots?.[side];
+    if (!snap) return;
+    const nextSeed = Date.now() + Math.floor(Math.random() * 10000);
+    setCompareSnapshots((prev) =>
+      prev
+        ? {
+            ...prev,
+            [side]: { ...prev[side], seed: nextSeed, imageUrl: '', imageSource: 'loading' },
+          }
+        : prev
+    );
+    const imgResult = await fetchTimeMachineImage(snap.place, snap.year);
+    setCompareSnapshots((prev) =>
+      prev && prev[side].seed === nextSeed
+        ? {
+            ...prev,
+            [side]: {
+              ...prev[side],
+              imageUrl: imgResult.imageUrl,
+              imageSource: imgResult.source,
+            },
+          }
+        : prev
+    );
   };
 
   const handleDownload = async (snap: PortalSnapshot) => {
@@ -657,7 +848,8 @@ export const TimeMachinePage: React.FC<TimeMachinePageProps> = ({ onGoHome }) =>
                 place={activeSnapshot.place}
                 year={activeSnapshot.year}
                 imageUrl={activeSnapshot.imageUrl}
-                onRetry={handleRetrySingle}
+                imageSource={activeSnapshot.imageSource}
+                onRetry={() => void handleRetrySingle()}
               />
 
               {/* Action Strip under Viewport */}
@@ -786,8 +978,9 @@ export const TimeMachinePage: React.FC<TimeMachinePageProps> = ({ onGoHome }) =>
                       place={snap.place}
                       year={snap.year}
                       imageUrl={snap.imageUrl}
+                      imageSource={snap.imageSource}
                       label={isPast ? '1850 Archive' : '2099 Projection'}
-                      onRetry={() => handleRetryCompareSide(side)}
+                      onRetry={() => void handleRetryCompareSide(side)}
                     />
 
                     {compareReportLoading || !snap.report ? (

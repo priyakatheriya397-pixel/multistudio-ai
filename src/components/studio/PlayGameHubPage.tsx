@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Coins, Crown, Flame, Gamepad2, Play, Swords } from 'lucide-react';
+import { Coins, Crown, Flame, Gamepad2, Play, Swords, Trophy } from 'lucide-react';
 import dragonBanner from '../../assets/images/ds_card_banner_1798557838876.jpg';
 import ironBellBanner from '../../assets/images/ib_card_banner_1798557839947.jpg';
 import { loadLocalDragonSave, syncDragonSaveWithCloud } from '../../games/dragonShadow/saveStore';
@@ -113,7 +113,7 @@ export const PlayGameHubPage: React.FC<PlayGameHubPageProps> = ({
               <div className="absolute inset-0 bg-gradient-to-t from-[#0c0805] via-[#0c0805]/30 to-transparent" />
               <div className="absolute top-4 left-4">
                 <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-black tracking-wider uppercase bg-gradient-to-r from-amber-300 via-yellow-400 to-orange-400 text-[#0b0602] shadow-lg">
-                  NEW • 100 EXTREME LEVELS
+                  100 Extreme Levels • Haunted 3D Runner
                 </span>
               </div>
             </div>
@@ -124,9 +124,9 @@ export const PlayGameHubPage: React.FC<PlayGameHubPageProps> = ({
                   Dragon Shadow: Himalayan Treasure
                 </h2>
                 <p className="text-[14px] text-amber-50/80 leading-relaxed">
-                  Dual-realm coin-collection action across 100 brutal stages. Shift into the Dark
-                  Shadow Realm to phase through fire walls, cross spectral bridges, and master 4
-                  lifelike warriors.
+                  Pure swipe-controlled haunted temple runner across 100 extreme levels. Outrun the
+                  stone dragon through pitch-black fog, glowing ghost wisps, flickering lanterns,
+                  multi-directional fireballs, and collapsing bridges.
                 </p>
               </div>
 
@@ -135,6 +135,10 @@ export const PlayGameHubPage: React.FC<PlayGameHubPageProps> = ({
                   <span className="inline-flex items-center gap-1.5 text-white">
                     <Crown size={15} className="text-amber-300" />
                     Level {dragonSave.unlockedLevel}/100
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-cyan-200">
+                    <Trophy size={15} />
+                    Best {dragonSave.highScore.toLocaleString()}
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-amber-300">
                     <Coins size={15} />

@@ -23,14 +23,15 @@ import { createProceduralTexturePack, ProceduralTexturePack } from './textures';
 
 export interface Dragon3DEngineCallbacks {
   onHudUpdate: (hud: DragonHudSnapshot) => void;
-  onLevelWin: (level: number, earnedGold: number, earnedCursed: number) => void;
-  onLevelFail: (level: number, earnedGold: number, earnedCursed: number) => void;
+  onLevelWin: (level: number, earnedGold: number, earnedCursed: number, runScore: number) => void;
+  onLevelFail: (level: number, earnedGold: number, earnedCursed: number, runScore: number) => void;
   onDragonStumble?: () => void;
 }
 
 type ObstacleKind =
   | 'guillotine'
   | 'razor_beam'
+  | 'fallen_log'
   | 'geyser'
   | 'boulder'
   | 'fire_statue'
@@ -57,12 +58,13 @@ interface TrackSegment {
   turnResolved?: boolean;
   waterfallMats?: THREE.MeshBasicMaterial[];
   lanterns?: THREE.Object3D[];
+  lanternLights?: THREE.PointLight[];
 }
 
 interface ObstacleEntity {
   kind: ObstacleKind;
   z: number;
-  lane: number; // -1, 0, 1 (or 99 for full-width beam / guillotine)
+  lane: number; // -1, 0, 1 (or 99 for full-width beam / guillotine / fallen_log)
   mesh: THREE.Group;
   activePart?: THREE.Object3D;
   fireLight?: THREE.PointLight;
@@ -88,6 +90,35 @@ interface GhostEntity {
   baseY: number;
   phase: number;
   speed: number;
+}
+
+interface WispEntity {
+  mesh: THREE.Group;
+  light?: THREE.PointLight;
+  baseX: number;
+  baseY: number;
+  baseZ: number;
+  phase: number;
+  speed: number;
+}
+
+type FireballMode = 'lane_low' | 'lane_high' | 'cross' | 'drop';
+
+interface LiveFireball {
+  mesh: THREE.Group;
+  core: THREE.Mesh;
+  smokePoints: THREE.Points;
+  warningRing?: THREE.Mesh;
+  mode: FireballMode;
+  lane: number;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  speed: number;
+  flying: boolean;
+  hit: boolean;
 }
 
 const LANE_WIDTH = 2.6;
@@ -136,6 +167,7 @@ export class DragonShadow3DEngine {
   private hemiLight!: THREE.HemisphereLight;
   private lightningLight!: THREE.PointLight;
   private lightningBolt!: THREE.Line;
+  private lightningBranch!: THREE.Line;
   private weatherPoints!: THREE.Points;
   private emberPoints!: THREE.Points;
 
@@ -148,6 +180,10 @@ export class DragonShadow3DEngine {
   private obstacles: ObstacleEntity[] = [];
   private coins: CoinEntity[] = [];
   private ghosts: GhostEntity[] = [];
+  private rearGhosts: GhostEntity[] = [];
+  private wisps: WispEntity[] = [];
+  private liveFireballs: LiveFireball[] = [];
+  private fireballTimer = 2.0;
   private finishGate: THREE.Group | null = null;
   private finishZ = -480;
 
@@ -184,6 +220,7 @@ export class DragonShadow3DEngine {
   private playerVy = 0;
   private jumpsUsed = 0;
   private slideTimer = 0;
+  private readonly slideDuration = 0.62;
   private stumbleTimer = 0;
   private laneVel = 0;
   private coyoteTimer = 0;
@@ -204,9 +241,10 @@ export class DragonShadow3DEngine {
   private runGoldCoins = 0;
   private runCursedCoins = 0;
   private nearMissCount = 0;
+  private runScore = 0;
   private deathReason = '';
 
-  private lightningTimer = 4.2;
+  private lightningTimer = 3.2;
   private lightningFlash = 0;
   private elapsed = 0;
   private lastHudPush = 0;
@@ -214,13 +252,18 @@ export class DragonShadow3DEngine {
   private frameId = 0;
   private disposed = false;
 
-  // Touch / Swipe tracking
+  // Pure Touch / Swipe tracking (instant Temple Run 2 / Subway Surfers trigger)
   private swipeStartX = 0;
   private swipeStartY = 0;
   private swipeActive = false;
+  private swipeTriggered = false;
+  private lastTouchAt = 0;
 
   // Bound event listeners
   private onResizeBound: () => void;
+  private onTouchStartBound: (e: TouchEvent) => void;
+  private onTouchMoveBound: (e: TouchEvent) => void;
+  private onTouchEndBound: () => void;
   private onPointerDownBound: (e: PointerEvent) => void;
   private onPointerUpBound: (e: PointerEvent) => void;
 
@@ -240,7 +283,7 @@ export class DragonShadow3DEngine {
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.setClearColor(0x05070d, 1);
+    this.renderer.setClearColor(0x010205, 1);
 
     const w = Math.max(320, container.clientWidth || window.innerWidth);
     const h = Math.max(240, container.clientHeight || window.innerHeight);
@@ -252,18 +295,18 @@ export class DragonShadow3DEngine {
     container.innerHTML = '';
     container.appendChild(this.renderer.domElement);
 
-    // Scene & Pitch-Dark Storm Sky (#05070D)
+    // Scene & Pitch-Black Haunted Fog swallowing the temple road ahead
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x05070d);
-    this.fog = new THREE.FogExp2(0x05070d, 0.0145);
+    this.scene.background = new THREE.Color(0x010205);
+    this.fog = new THREE.FogExp2(0x010205, 0.0255);
     this.scene.fog = this.fog;
 
-    // RoomEnvironment PMREM for authentic brushed metal/armor & blade specular reflections
+    // RoomEnvironment PMREM for subtle brushed metal/blade & coin highlights
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
     this.envTex = envTarget.texture;
     this.scene.environment = this.envTex;
-    this.scene.environmentIntensity = 0.42;
+    this.scene.environmentIntensity = 0.28;
     pmrem.dispose();
 
     // True 3D Over-the-Shoulder Behind-the-Back Chase Camera (Temple Run 2 style)
@@ -287,20 +330,10 @@ export class DragonShadow3DEngine {
       this.renderer.compile(this.scene, this.camera);
     }
 
-    this.onResizeBound = () => this.resize();
-    this.onPointerDownBound = (e: PointerEvent) => {
-      this.swipeActive = true;
-      this.swipeStartX = e.clientX;
-      this.swipeStartY = e.clientY;
-    };
-    this.onPointerUpBound = (e: PointerEvent) => {
-      if (!this.swipeActive) return;
-      this.swipeActive = false;
-      const dx = e.clientX - this.swipeStartX;
-      const dy = e.clientY - this.swipeStartY;
+    const fireSwipe = (dx: number, dy: number) => {
       const absX = Math.abs(dx);
       const absY = Math.abs(dy);
-      if (Math.max(absX, absY) < 28) return;
+      if (Math.max(absX, absY) < 24) return false;
       if (absX > absY) {
         if (dx < 0) this.triggerLaneShift(-1);
         else this.triggerLaneShift(1);
@@ -308,21 +341,66 @@ export class DragonShadow3DEngine {
         if (dy < 0) this.triggerJump();
         else this.triggerSlide();
       }
+      return true;
+    };
+
+    this.onResizeBound = () => this.resize();
+    this.onTouchStartBound = (e: TouchEvent) => {
+      if (e.touches.length === 0) return;
+      this.lastTouchAt = performance.now();
+      this.swipeActive = true;
+      this.swipeTriggered = false;
+      this.swipeStartX = e.touches[0].clientX;
+      this.swipeStartY = e.touches[0].clientY;
+    };
+    this.onTouchMoveBound = (e: TouchEvent) => {
+      if (!this.swipeActive || e.touches.length === 0) return;
+      if (this.phase === 'playing') e.preventDefault();
+      if (this.swipeTriggered) return;
+      const dx = e.touches[0].clientX - this.swipeStartX;
+      const dy = e.touches[0].clientY - this.swipeStartY;
+      if (fireSwipe(dx, dy)) {
+        this.swipeTriggered = true;
+      }
+    };
+    this.onTouchEndBound = () => {
+      this.lastTouchAt = performance.now();
+      this.swipeActive = false;
+      this.swipeTriggered = false;
+    };
+    this.onPointerDownBound = (e: PointerEvent) => {
+      if (e.pointerType === 'touch' || performance.now() - this.lastTouchAt < 400) return;
+      this.swipeActive = true;
+      this.swipeTriggered = false;
+      this.swipeStartX = e.clientX;
+      this.swipeStartY = e.clientY;
+    };
+    this.onPointerUpBound = (e: PointerEvent) => {
+      if (e.pointerType === 'touch' || !this.swipeActive) return;
+      this.swipeActive = false;
+      if (!this.swipeTriggered) {
+        fireSwipe(e.clientX - this.swipeStartX, e.clientY - this.swipeStartY);
+      }
     };
 
     window.addEventListener('resize', this.onResizeBound);
+    this.renderer.domElement.addEventListener('touchstart', this.onTouchStartBound, { passive: true });
+    this.renderer.domElement.addEventListener('touchmove', this.onTouchMoveBound, { passive: false });
+    window.addEventListener('touchend', this.onTouchEndBound, { passive: true });
+    window.addEventListener('touchcancel', this.onTouchEndBound, { passive: true });
     this.renderer.domElement.addEventListener('pointerdown', this.onPointerDownBound);
     window.addEventListener('pointerup', this.onPointerUpBound);
   }
 
   private initMaterials(): void {
     this.stoneMat = new THREE.MeshStandardMaterial({
+      color: 0x5c606e,
       map: this.textures.stoneColor,
       bumpMap: this.textures.stoneBump,
-      bumpScale: 0.08,
+      bumpScale: 0.1,
       roughnessMap: this.textures.stoneRoughness,
-      roughness: 0.72,
-      metalness: 0.14,
+      roughness: 0.78,
+      metalness: 0.16,
     });
 
     this.cliffMat = new THREE.MeshStandardMaterial({
@@ -395,12 +473,12 @@ export class DragonShadow3DEngine {
     );
     this.scene.add(this.skyDome);
 
-    // Cool moonlight / stormy sky + dark warm mountain ground hemisphere fill
-    this.hemiLight = new THREE.HemisphereLight(0x4b6b9e, 0x261212, 1.05);
+    // Eerie dim moonlight & abyssal shadow fill so lanterns, ghost wisps, and fire dominate
+    this.hemiLight = new THREE.HemisphereLight(0x283655, 0x120608, 0.56);
     this.scene.add(this.hemiLight);
 
     // Primary cold moonlight directional key casting shadows
-    this.moonLight = new THREE.DirectionalLight(0x9fbce8, 2.05);
+    this.moonLight = new THREE.DirectionalLight(0x708bb8, 1.32);
     this.moonLight.position.set(16, 28, 14);
     this.moonLight.castShadow = !this.isSoftwareGl;
     this.moonLight.shadow.mapSize.set(1024, 1024);
@@ -414,25 +492,37 @@ export class DragonShadow3DEngine {
     this.moonLight.shadow.normalBias = 0.02;
     this.scene.add(this.moonLight);
 
-    // Thunder lightning flash light high in the stormy sky
-    this.lightningLight = new THREE.PointLight(0xdbeafe, 0, 220, 1.0);
-    this.lightningLight.position.set(-12, 42, -85);
+    // Thunder lightning flash light high in the pitch-black storm clouds (white-violet electric flash)
+    this.lightningLight = new THREE.PointLight(0xd8b4fe, 0, 260, 0.9);
+    this.lightningLight.position.set(-12, 42, -82);
     this.scene.add(this.lightningLight);
 
-    // Jagged 3D lightning bolt mesh hidden until storm strike
+    // Jagged white-violet main lightning bolt + forked side branch hidden until storm strike
     const boltPts = [
-      new THREE.Vector3(0, 58, -115),
-      new THREE.Vector3(-4, 44, -114),
-      new THREE.Vector3(2, 33, -114),
-      new THREE.Vector3(-5, 22, -113),
-      new THREE.Vector3(1, 10, -112),
+      new THREE.Vector3(0, 62, -112),
+      new THREE.Vector3(-4.5, 48, -111),
+      new THREE.Vector3(2.8, 36, -111),
+      new THREE.Vector3(-5.8, 23, -110),
+      new THREE.Vector3(1.5, 9, -109),
     ];
     const boltGeo = new THREE.BufferGeometry().setFromPoints(boltPts);
     this.lightningBolt = new THREE.Line(
       boltGeo,
-      new THREE.LineBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0, fog: false })
+      new THREE.LineBasicMaterial({ color: 0xf5f3ff, transparent: true, opacity: 0, fog: false })
     );
     this.scene.add(this.lightningBolt);
+
+    const branchPts = [
+      new THREE.Vector3(2.8, 36, -111),
+      new THREE.Vector3(8.5, 29, -110),
+      new THREE.Vector3(6.2, 21, -110),
+      new THREE.Vector3(11.4, 14, -109),
+    ];
+    this.lightningBranch = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(branchPts),
+      new THREE.LineBasicMaterial({ color: 0xc4b5fd, transparent: true, opacity: 0, fog: false })
+    );
+    this.scene.add(this.lightningBranch);
   }
 
   private initWeatherAndEmbers(): void {
@@ -504,12 +594,36 @@ export class DragonShadow3DEngine {
     this.warriorShadow.position.set(0, 0.03, 0);
     this.scene.add(this.warriorShadow);
 
-    // Massive carved-stone magma-cracked Chinese Dragon (HIDDEN until stumble!)
+    // Compact carved-stone magma-cracked Chinese Dragon (48-52% of runner's height, HIDDEN until stumble!)
     this.dragon = createChineseDragonRig(this.textures);
-    this.dragon.root.position.set(0, 4.2, 16.8);
+    this.dragon.root.scale.setScalar(0.32);
+    this.dragon.root.position.set(-2.2, 2.0, 16.8);
     this.dragon.root.visible = false;
     this.dragonZ = 16.8;
     this.scene.add(this.dragon.root);
+
+    // Haunting translucent spirits trailing BEHIND the runner in the dark mist (flanking left & right)
+    this.rearGhosts.forEach((rg) => this.scene.remove(rg.mesh));
+    this.rearGhosts = [];
+    const rearConfigs = [
+      { x: -3.9, y: 2.8, z: 3.6, phase: 0.4, speed: 1.3 },
+      { x: 4.1, y: 3.1, z: 4.4, phase: 2.2, speed: 1.15 },
+      { x: -4.9, y: 3.9, z: 6.2, phase: 4.1, speed: 0.95 },
+      { x: 5.0, y: 3.6, z: 6.6, phase: 5.4, speed: 1.05 },
+    ];
+    rearConfigs.forEach((cfg) => {
+      const mesh = createGhostSpirit();
+      mesh.scale.setScalar(0.88);
+      mesh.position.set(cfg.x, cfg.y, cfg.z);
+      this.scene.add(mesh);
+      this.rearGhosts.push({
+        mesh,
+        baseX: cfg.x,
+        baseY: cfg.y,
+        phase: cfg.phase,
+        speed: cfg.speed,
+      });
+    });
   }
 
   public setCharacter(characterId: DragonCharacterId): void {
@@ -521,18 +635,36 @@ export class DragonShadow3DEngine {
     this.shieldReady = DRAGON_CHARACTERS[characterId].hasShieldPulse;
   }
 
+  private clearLiveFireballs(): void {
+    for (const fb of this.liveFireballs) {
+      this.scene.remove(fb.mesh);
+      if (fb.warningRing) {
+        this.scene.remove(fb.warningRing);
+        fb.warningRing.geometry?.dispose();
+        (fb.warningRing.material as THREE.Material)?.dispose();
+      }
+    }
+    this.liveFireballs = [];
+  }
+
   private clearCourse(): void {
     while (this.worldGroup.children.length > 0) {
       this.worldGroup.remove(this.worldGroup.children[0]);
     }
+    this.clearLiveFireballs();
     this.segments = [];
     this.obstacles = [];
     this.coins = [];
     this.ghosts = [];
+    this.wisps = [];
     this.finishGate = null;
   }
 
-  private buildPagodaGate(zLocal: number, lanternList: THREE.Object3D[]): THREE.Group {
+  private buildPagodaGate(
+    zLocal: number,
+    lanternList: THREE.Object3D[],
+    lanternLights?: THREE.PointLight[]
+  ): THREE.Group {
     const gate = new THREE.Group();
     gate.position.z = zLocal;
 
@@ -592,10 +724,11 @@ export class DragonShadow3DEngine {
     roof.position.set(0, 7.1, -0.55);
     gate.add(roof);
 
-    // Subtle warm crimson lantern pool lighting the gate arch
-    const gateLight = new THREE.PointLight(0xff3322, 6.2, 16, 1.6);
+    // Flickering warm crimson lantern pool lighting the dark haunted gate arch
+    const gateLight = new THREE.PointLight(0xff2c12, 7.2, 18, 1.5);
     gateLight.position.set(0, 4.9, 0);
     gate.add(gateLight);
+    if (lanternLights) lanternLights.push(gateLight);
 
     return gate;
   }
@@ -670,6 +803,7 @@ export class DragonShadow3DEngine {
       segGroup.position.z = zStart;
 
       const lanterns: THREE.Object3D[] = [];
+      const lanternLights: THREE.PointLight[] = [];
       const waterfallMats: THREE.MeshBasicMaterial[] = [];
 
       const isSafeStart = i < 2;
@@ -768,12 +902,12 @@ export class DragonShadow3DEngine {
         }
       });
 
-      // Eerie roaming translucent ghosts drifting among the trees & temple ruins!
-      if (!isSafeStart && i % 2 === 1 && rand() > 0.35) {
+      // Eerie roaming translucent ghosts drifting among the trees & over the haunted bridge!
+      if (!isSafeStart && rand() > 0.36) {
         const side = rand() > 0.5 ? 1 : -1;
         const ghost = createGhostSpirit();
-        const baseX = side * (ROAD_WIDTH / 2 + 2.4 + rand() * 4.5);
-        const baseY = 2.6 + rand() * 2.8;
+        const baseX = side * (ROAD_WIDTH / 2 + 1.6 + rand() * 3.8);
+        const baseY = 2.4 + rand() * 2.6;
         ghost.position.set(baseX, baseY, zMid + (rand() - 0.5) * 6);
         segGroup.add(ghost);
         this.ghosts.push({
@@ -785,9 +919,48 @@ export class DragonShadow3DEngine {
         });
       }
 
-      // Ancient ruined pagoda gate with swaying blood-red Chinese lanterns
+      // Eerie glowing spectral ghost wisps hovering over the pitch-black road edge
+      if (!isSafeStart && i % 2 === 0) {
+        const wispCount = 2 + (rand() > 0.5 ? 1 : 0);
+        for (let w = 0; w < wispCount; w++) {
+          const wColor = w % 2 === 0 ? 0x38bdf8 : 0xa855f7;
+          const wg = new THREE.Group();
+          const wCore = new THREE.Mesh(
+            new THREE.SphereGeometry(0.18, 10, 10),
+            new THREE.MeshBasicMaterial({ color: wColor, transparent: true, opacity: 0.92 })
+          );
+          wg.add(wCore);
+          const wHalo = new THREE.Mesh(
+            new THREE.SphereGeometry(0.46, 10, 10),
+            new THREE.MeshBasicMaterial({
+              color: wColor,
+              transparent: true,
+              opacity: 0.28,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+            })
+          );
+          wg.add(wHalo);
+          const side = rand() > 0.5 ? 1 : -1;
+          const wx = side * (ROAD_WIDTH / 2 - 0.4 + rand() * 4.2);
+          const wy = 1.6 + rand() * 3.4;
+          const wz = -rand() * SEG_LEN;
+          wg.position.set(wx, wy, wz);
+          segGroup.add(wg);
+          this.wisps.push({
+            mesh: wg,
+            baseX: wx,
+            baseY: wy,
+            baseZ: wz,
+            phase: rand() * Math.PI * 2,
+            speed: 1.4 + rand() * 1.4,
+          });
+        }
+      }
+
+      // Ancient ruined pagoda gate with swaying, flickering blood-red Chinese lanterns
       if (i % 3 === 1 && !turnDir) {
-        segGroup.add(this.buildPagodaGate(zMid, lanterns));
+        segGroup.add(this.buildPagodaGate(zMid, lanterns, lanternLights));
       }
 
       // Sharp 90° Temple Run 2 Corner Junction / T-Junction with glowing directional rune sign!
@@ -841,18 +1014,20 @@ export class DragonShadow3DEngine {
       if (!isSafeStart && !isFinishApproach && !isGap && !turnDir && rand() < trapChance) {
         const trapRoll = rand();
         const obsZ = zStart + zMid;
-        if (trapRoll < 0.19) {
+        if (trapRoll < 0.16) {
           this.spawnGuillotine(segGroup, obsZ, zMid, difficulty, rand);
-        } else if (trapRoll < 0.36) {
+        } else if (trapRoll < 0.30) {
           this.spawnRazorBeam(segGroup, obsZ, zMid);
-        } else if (trapRoll < 0.54) {
+        } else if (trapRoll < 0.44) {
+          this.spawnFallenLog(segGroup, obsZ, zMid);
+        } else if (trapRoll < 0.60) {
           const lane = Math.floor(rand() * 3) - 1;
           this.spawnFireGeyser(segGroup, obsZ, zMid, lane);
           const cursedLane = lane === 0 ? (rand() > 0.5 ? 1 : -1) : -lane;
           this.spawnCoin(cursedLane * LANE_WIDTH, 1.35, obsZ, true);
-        } else if (trapRoll < 0.72) {
+        } else if (trapRoll < 0.74) {
           this.spawnFireStatue(segGroup, obsZ, zMid, rand);
-        } else if (trapRoll < 0.87) {
+        } else if (trapRoll < 0.88) {
           const lane = Math.floor(rand() * 3) - 1;
           this.spawnFireball(segGroup, obsZ, zMid, lane, difficulty);
         } else {
@@ -879,6 +1054,7 @@ export class DragonShadow3DEngine {
         fireGlow,
         turnDir,
         lanterns,
+        lanternLights,
         waterfallMats,
       });
     }
@@ -990,6 +1166,51 @@ export class DragonShadow3DEngine {
       lane: 99,
       mesh: g,
       activePart: bar,
+    });
+  }
+
+  private spawnFallenLog(segGroup: THREE.Group, worldZ: number, localZ: number): void {
+    const g = new THREE.Group();
+    g.position.set(0, 0, localZ);
+
+    // Mossy stone anchor forks supporting a heavy gnarled tree trunk overhead (roll underneath!)
+    [-ROAD_WIDTH / 2 - 0.1, ROAD_WIDTH / 2 + 0.1].forEach((px) => {
+      const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 3.6, 7), this.cliffMat);
+      fork.position.set(px, 1.8, 0);
+      g.add(fork);
+    });
+
+    const logMat = new THREE.MeshStandardMaterial({
+      color: 0x3b2618,
+      roughness: 0.94,
+      metalness: 0.04,
+      emissive: 0x1a0b05,
+      emissiveIntensity: 0.25,
+    });
+    const log = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.56, 0.64, ROAD_WIDTH + 1.8, 10),
+      logMat
+    );
+    log.rotation.z = Math.PI / 2;
+    log.position.y = 2.02;
+    log.castShadow = true;
+    g.add(log);
+
+    // Eerie glowing ember fungus strips marking the underside clearance height
+    const strip = new THREE.Mesh(
+      new THREE.BoxGeometry(ROAD_WIDTH - 0.8, 0.08, 0.14),
+      new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.85 })
+    );
+    strip.position.set(0, 1.48, 0.56);
+    g.add(strip);
+
+    segGroup.add(g);
+    this.obstacles.push({
+      kind: 'fallen_log',
+      z: worldZ,
+      lane: 99,
+      mesh: g,
+      activePart: log,
     });
   }
 
@@ -1230,10 +1451,12 @@ export class DragonShadow3DEngine {
     this.dragonFireBurst = 0;
     this.dragonLungeOffset = 0;
     this.dragonZ = 16.8;
-    this.dragon.root.position.set(0, 4.2, 16.8);
+    this.dragon.root.position.set(-2.2, 2.0, 16.8);
     this.dragon.root.visible = false;
     this.heartbeatTimer = 0;
     this.fallingDefeat = false;
+    this.fireballTimer = 1.9;
+    this.clearLiveFireballs();
     this.shakeIntensity = 0;
     this.turnYawWhip = 0;
     this.turnRollWhip = 0;
@@ -1241,6 +1464,7 @@ export class DragonShadow3DEngine {
     this.runGoldCoins = 0;
     this.runCursedCoins = 0;
     this.nearMissCount = 0;
+    this.runScore = 0;
     this.deathReason = '';
     this.phase = 'playing';
 
@@ -1291,8 +1515,8 @@ export class DragonShadow3DEngine {
 
   public triggerSlide(): void {
     if (this.phase !== 'playing') return;
-    this.slideTimer = 0.68;
-    if (this.playerY > 0.2) this.playerVy = -26; // fast slam drop to slide immediately
+    this.slideTimer = this.slideDuration;
+    if (this.playerY > 0.2) this.playerVy = -26; // fast slam drop to tuck-and-roll immediately
     dragonAudio.playSlide();
   }
 
@@ -1359,7 +1583,7 @@ export class DragonShadow3DEngine {
       dragonAudio.playFallingScream();
       dragonAudio.playDefeat();
     }
-    this.cb.onLevelFail(this.level, this.runGoldCoins, this.runCursedCoins);
+    this.cb.onLevelFail(this.level, this.runGoldCoins, this.runCursedCoins, this.runScore);
     this.pushHud(true);
   }
 
@@ -1367,34 +1591,50 @@ export class DragonShadow3DEngine {
     if (this.phase === 'victory') return;
     this.phase = 'victory';
     dragonAudio.playVictoryGong();
-    this.cb.onLevelWin(this.level, this.runGoldCoins, this.runCursedCoins);
+    this.cb.onLevelWin(this.level, this.runGoldCoins, this.runCursedCoins, this.runScore);
     this.pushHud(true);
   }
 
   private update(dt: number): void {
     this.elapsed += dt;
 
-    // Storm Lightning Flashes (always alive even on lobby screen!)
+    // Frequent Jagged White-Violet Lightning Flashes & Loud Deep Rolling Thunder!
     this.lightningTimer -= dt;
     if (this.lightningTimer <= 0) {
-      this.lightningTimer = 3.8 + Math.random() * 6.5;
+      this.lightningTimer = 2.0 + Math.random() * 3.2;
       this.lightningFlash = 1.0;
-      const bx = (Math.random() - 0.5) * 42;
+      const bx = (Math.random() - 0.5) * 44;
       this.lightningBolt.position.x = bx;
+      this.lightningBranch.position.x = bx;
       this.lightningLight.position.x = bx;
       if (this.phase === 'playing') dragonAudio.playThunderCrack();
     }
-    this.lightningFlash = Math.max(0, this.lightningFlash - dt * 2.8);
-    this.lightningLight.intensity = this.lightningFlash * 28;
+    this.lightningFlash = Math.max(0, this.lightningFlash - dt * 2.35);
+    this.lightningLight.intensity = this.lightningFlash * 58;
+    this.hemiLight.intensity = 0.52 + this.lightningFlash * 2.1;
     (this.lightningBolt.material as THREE.LineBasicMaterial).opacity =
-      this.lightningFlash > 0.35 ? this.lightningFlash : 0;
+      this.lightningFlash > 0.2 ? this.lightningFlash : 0;
+    (this.lightningBranch.material as THREE.LineBasicMaterial).opacity =
+      this.lightningFlash > 0.32 ? this.lightningFlash * 0.92 : 0;
 
-    // Animate scrolling waterfalls, swaying blood-red Chinese lanterns & roaming translucent ghosts
+    // Rolling pitch-black storm clouds drifting slowly overhead
+    this.textures.skyDomeTex.offset.x += dt * 0.01;
+
+    // Animate scrolling waterfalls, swaying & flickering lanterns, ghosts & eerie spectral wisps!
     this.textures.waterfallTex.offset.y -= dt * 1.35;
     for (const seg of this.segments) {
       if (seg.lanterns) {
         seg.lanterns.forEach((l, idx) => {
-          l.rotation.z = Math.sin(this.elapsed * 2.8 + idx * 1.7 + seg.zStart) * 0.22;
+          l.rotation.z = Math.sin(this.elapsed * 3.1 + idx * 1.7 + seg.zStart) * 0.26;
+        });
+      }
+      if (seg.lanternLights) {
+        seg.lanternLights.forEach((pt, idx) => {
+          const flicker =
+            0.55 +
+            Math.sin(this.elapsed * 19 + idx * 3.1 + seg.zStart) * 0.22 +
+            Math.cos(this.elapsed * 31 + seg.zStart) * 0.16;
+          pt.intensity = Math.max(1.8, 7.6 * flicker);
         });
       }
     }
@@ -1402,6 +1642,17 @@ export class DragonShadow3DEngine {
       g.mesh.position.x = g.baseX + Math.sin(this.elapsed * g.speed + g.phase) * 1.65;
       g.mesh.position.y = g.baseY + Math.cos(this.elapsed * (g.speed * 0.85) + g.phase) * 0.95;
       g.mesh.rotation.y = Math.sin(this.elapsed * 0.9 + g.phase) * 0.35;
+    }
+    for (const rg of this.rearGhosts) {
+      rg.mesh.position.x = rg.baseX + Math.sin(this.elapsed * rg.speed + rg.phase) * 0.95;
+      rg.mesh.position.y = rg.baseY + Math.cos(this.elapsed * (rg.speed * 0.9) + rg.phase) * 0.55;
+      rg.mesh.rotation.y = Math.sin(this.elapsed * 0.8 + rg.phase) * 0.25;
+    }
+    for (const w of this.wisps) {
+      w.mesh.position.x = w.baseX + Math.sin(this.elapsed * w.speed + w.phase) * 1.3;
+      w.mesh.position.y = w.baseY + Math.cos(this.elapsed * (w.speed * 1.1) + w.phase) * 0.72;
+      const pulse = 0.82 + Math.sin(this.elapsed * 4.5 + w.phase) * 0.28;
+      w.mesh.scale.setScalar(pulse);
     }
 
     // Update driving rain / mountain blizzard & embers
@@ -1426,10 +1677,13 @@ export class DragonShadow3DEngine {
     }
     ePos.needsUpdate = true;
 
-    // Smooth atmospheric Dual-Realm fog transition (#05070D storm night <-> haunted obsidian-violet Shadow Realm)
-    const targetFogColor = this.realm === 'shadow' ? 0x160726 : 0x05070d;
+    // Smooth pitch-black haunted fog (#010205 <-> obsidian-violet Shadow Realm, cracked by lightning!)
+    const targetFogColor = this.realm === 'shadow' ? 0x10041e : 0x010205;
     _tmpColor.setHex(targetFogColor);
-    this.fog.color.lerp(_tmpColor, 1 - Math.exp(-6 * dt));
+    if (this.lightningFlash > 0.14) {
+      _tmpColor.lerp(new THREE.Color(0x282046), this.lightningFlash * 0.56);
+    }
+    this.fog.color.lerp(_tmpColor, 1 - Math.exp(-8 * dt));
     this.scene.background = this.fog.color;
 
     if (this.phase === 'playing') {
@@ -1562,6 +1816,7 @@ export class DragonShadow3DEngine {
       {
         grounded: this.playerY <= 0.06,
         sliding: this.slideTimer > 0,
+        slideProgress: this.slideTimer > 0 ? 1 - this.slideTimer / this.slideDuration : 0,
         laneVel: this.laneVel,
         speedRatio: Math.min(1.3, this.runSpeed / 30),
         stumbleTime: this.stumbleTimer,
@@ -1569,6 +1824,13 @@ export class DragonShadow3DEngine {
         shieldReady: this.shieldReady,
       },
       dt
+    );
+
+    this.runScore = Math.floor(
+      this.distanceTraveled * 12 +
+        this.runGoldCoins * 100 +
+        this.runCursedCoins * 250 +
+        this.nearMissCount * 150
     );
 
     this.updateDragonVisuals(dt, this.dragonThreat);
@@ -1643,7 +1905,14 @@ export class DragonShadow3DEngine {
         if (Math.abs(relZ) < 0.95 && !obs.hit) {
           if (this.slideTimer <= 0 && this.playerY < 2.2) {
             obs.hit = true;
-            this.handleStumble('Struck an overhead cursed razor gate — slide underneath!');
+            this.handleStumble('Struck an overhead cursed razor gate — swipe down to roll!');
+          }
+        }
+      } else if (obs.kind === 'fallen_log' && obs.activePart) {
+        if (Math.abs(relZ) < 1.0 && !obs.hit) {
+          if (this.slideTimer <= 0 && this.playerY < 2.25) {
+            obs.hit = true;
+            this.handleStumble('Slammed into a fallen cursed log — swipe down to roll under!');
           }
         }
       } else if (obs.kind === 'geyser' && obs.activePart) {
@@ -1732,16 +2001,215 @@ export class DragonShadow3DEngine {
       }
     }
 
+    // Continuous Multi-Directional Blazing Fireballs (straight lanes, diagonal cross-bridge, dropping meteors from above!)
+    this.fireballTimer -= dt;
+    if (this.fireballTimer <= 0 && this.distanceTraveled < this.levelDistance - 42) {
+      const diff = Math.min(1, (this.level - 1) / 99);
+      this.fireballTimer = 2.0 - diff * 0.85 + Math.random() * 1.15;
+      this.spawnLiveIncomingFireball(diff);
+    }
+
+    for (let i = this.liveFireballs.length - 1; i >= 0; i--) {
+      const fb = this.liveFireballs[i];
+      fb.x += fb.vx * dt;
+      fb.y += fb.vy * dt;
+      fb.z += fb.speed * dt;
+
+      if (fb.mode === 'drop') {
+        if (fb.y <= 0.92) {
+          fb.y = 0.92;
+          fb.vy = 0;
+          if (fb.warningRing) fb.warningRing.visible = false;
+        } else if (fb.warningRing) {
+          fb.warningRing.position.set(fb.x, 0.05, fb.z);
+          const s = 0.72 + Math.sin(this.elapsed * 22) * 0.25;
+          fb.warningRing.scale.setScalar(s);
+        }
+      }
+
+      fb.mesh.position.set(fb.x, fb.y, fb.z);
+      fb.core.rotation.x += dt * 10.5;
+      fb.core.rotation.y += dt * 5.2;
+
+      const sPos = fb.smokePoints.geometry.attributes.position as THREE.BufferAttribute;
+      for (let p = 0; p < sPos.count; p++) {
+        let pz = sPos.getZ(p) - dt * 6.8;
+        if (pz < -4.2) pz = -0.3;
+        sPos.setZ(p, pz);
+      }
+      sPos.needsUpdate = true;
+
+      if (!fb.hit && Math.abs(fb.z) < 1.32) {
+        const xMatch = Math.abs(this.playerX - fb.x) < 1.32;
+        const hitLow =
+          (fb.mode === 'lane_low' || fb.mode === 'cross' || fb.mode === 'drop') &&
+          fb.y < 1.9 &&
+          this.playerY < 1.72;
+        const hitHigh = fb.mode === 'lane_high' && this.slideTimer <= 0 && this.playerY < 2.8;
+        if (xMatch && (hitLow || hitHigh) && this.realm !== 'shadow') {
+          fb.hit = true;
+          dragonAudio.playFireBlast();
+          const msg =
+            fb.mode === 'lane_high'
+              ? 'Struck by a flying fireball — swipe down to roll underneath!'
+              : fb.mode === 'cross'
+              ? 'Swept by a diagonal fireball rolling across the bridge!'
+              : fb.mode === 'drop'
+              ? 'Blasted by a meteor fireball plunging from the storm sky!'
+              : 'Hit by a blazing rolling fireball — jump or swipe lanes!';
+          this.handleStumble(msg);
+        }
+      }
+
+      if (fb.z > 15 || Math.abs(fb.x) > 12) {
+        this.scene.remove(fb.mesh);
+        fb.mesh.traverse((obj) => {
+          const m = obj as THREE.Mesh | THREE.Points;
+          if ((m as THREE.Mesh).isMesh || (m as THREE.Points).isPoints) {
+            m.geometry?.dispose();
+            if (Array.isArray(m.material)) m.material.forEach((mat) => mat.dispose());
+            else m.material?.dispose();
+          }
+        });
+        if (fb.warningRing) {
+          this.scene.remove(fb.warningRing);
+          fb.warningRing.geometry?.dispose();
+          (fb.warningRing.material as THREE.Material)?.dispose();
+        }
+        this.liveFireballs.splice(i, 1);
+      }
+    }
+
     // Finish Shrine Victory Check
     if (this.distanceTraveled >= this.levelDistance - 2) {
       this.triggerVictory();
     }
   }
 
+  private spawnLiveIncomingFireball(difficulty: number): void {
+    const lane = Math.floor(Math.random() * 3) - 1;
+    const roll = Math.random();
+    let mode: FireballMode = 'lane_low';
+    if (roll > 0.72) mode = 'drop';
+    else if (roll > 0.48) mode = 'cross';
+    else if (roll > 0.24) mode = 'lane_high';
+
+    const flying = mode === 'lane_high';
+    let x = lane * LANE_WIDTH;
+    let y = flying ? 2.2 : 1.0;
+    let z = -64;
+    let vx = 0;
+    let vy = 0;
+    let speed = 24 + difficulty * 14 + (flying ? 3 : 0);
+
+    if (mode === 'cross') {
+      const fromLeft = Math.random() > 0.5;
+      x = fromLeft ? -ROAD_WIDTH * 0.65 : ROAD_WIDTH * 0.65;
+      vx = fromLeft ? 5.2 + difficulty * 2.5 : -(5.2 + difficulty * 2.5);
+      y = 1.05;
+      z = -46;
+      speed = 20 + difficulty * 10;
+    } else if (mode === 'drop') {
+      x = lane * LANE_WIDTH;
+      y = 15.5;
+      z = -42;
+      vy = -12.5 - difficulty * 4;
+      speed = 21 + difficulty * 8;
+    }
+
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+
+    const coreColor = mode === 'drop' ? 0xfacc15 : mode === 'cross' ? 0xfb923c : 0xff7a12;
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(mode === 'drop' ? 0.94 : 0.86, 14, 12),
+      new THREE.MeshStandardMaterial({
+        color: coreColor,
+        emissive: 0xff2e00,
+        emissiveIntensity: 2.6,
+        roughness: 0.28,
+        metalness: 0.14,
+      })
+    );
+    g.add(core);
+
+    const aura = new THREE.Mesh(
+      new THREE.SphereGeometry(1.22, 12, 10),
+      new THREE.MeshBasicMaterial({
+        color: 0xff8a18,
+        transparent: true,
+        opacity: 0.48,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    g.add(aura);
+
+    // Smoking ember trail streaming behind the fireball
+    const count = 18;
+    const sp = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      sp[i * 3] = (Math.random() - 0.5) * 0.85;
+      sp[i * 3 + 1] = mode === 'drop' ? Math.random() * 2.8 : (Math.random() - 0.5) * 0.7;
+      sp[i * 3 + 2] = mode === 'drop' ? (Math.random() - 0.5) * 0.8 : -0.3 - Math.random() * 3.8;
+    }
+    const sGeo = new THREE.BufferGeometry();
+    sGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+    const smokePoints = new THREE.Points(
+      sGeo,
+      new THREE.PointsMaterial({
+        map: this.textures.emberGlow,
+        size: 0.72,
+        transparent: true,
+        opacity: 0.82,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    g.add(smokePoints);
+
+    const light = new THREE.PointLight(0xff4e12, 14, 18, 1.4);
+    g.add(light);
+
+    let warningRing: THREE.Mesh | undefined;
+    if (mode === 'drop') {
+      warningRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.7, 1.18, 22),
+        new THREE.MeshBasicMaterial({
+          color: 0xff3b00,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.78,
+        })
+      );
+      warningRing.rotation.x = -Math.PI / 2;
+      warningRing.position.set(x, 0.05, z);
+      this.scene.add(warningRing);
+    }
+
+    this.scene.add(g);
+    this.liveFireballs.push({
+      mesh: g,
+      core,
+      smokePoints,
+      warningRing,
+      mode,
+      lane,
+      x,
+      y,
+      z,
+      vx,
+      vy,
+      speed,
+      flying,
+      hit: false,
+    });
+  }
+
   private updateDragonVisuals(dt: number, threat: number): void {
     const activeChase = threat > 0 || (this.phase === 'gameover' && !this.fallingDefeat);
-    const targetZ = activeChase ? 5.4 - Math.max(this.dragonLungeOffset, threat * 2.1) : 16.8;
-    this.dragonZ = THREE.MathUtils.damp(this.dragonZ, targetZ, activeChase ? 5.8 : 2.1, dt);
+    const targetZ = activeChase ? 4.35 - Math.min(1.4, this.dragonLungeOffset * 0.45) : 16.8;
+    this.dragonZ = THREE.MathUtils.damp(this.dragonZ, targetZ, activeChase ? 6.0 : 2.1, dt);
     this.dragonLungeOffset = THREE.MathUtils.damp(this.dragonLungeOffset, threat * 2.1, 5, dt);
     this.dragonFireBurst = Math.max(0, this.dragonFireBurst - dt * 1.15);
 
@@ -1751,15 +2219,17 @@ export class DragonShadow3DEngine {
     }
     this.dragon.root.visible = true;
 
-    const weaveX = Math.sin(this.elapsed * 2.1) * (threat > 0 ? 0.75 : 2.15) + this.playerX * 0.65;
-    const weaveY = 4.45 + Math.cos(this.elapsed * 3.1) * 0.5 - threat * 0.9;
+    // Hover compact stone dragon (48-52% runner height) slightly to the rear-side so runner stays 100% visible!
+    const sideOffset = this.playerX >= 0 ? -2.25 : 2.25;
+    const weaveX = this.playerX + sideOffset + Math.sin(this.elapsed * 2.6) * 0.28;
+    const weaveY = 1.95 + Math.cos(this.elapsed * 3.4) * 0.24;
 
     this.dragon.root.position.x = THREE.MathUtils.damp(this.dragon.root.position.x, weaveX, 6, dt);
     this.dragon.root.position.y = THREE.MathUtils.damp(this.dragon.root.position.y, weaveY, 6, dt);
     this.dragon.root.position.z = this.dragonZ;
 
-    // Dragon head (-Z snout) locks fiercely onto the running warrior's back!
-    _tmpVec.set(this.playerX, this.playerY + 1.25, -1.6);
+    // Dragon head (-Z snout) snaps fiercely toward the runner from the rear-side flank
+    _tmpVec.set(this.playerX, this.playerY + 1.15, -0.5);
     this.dragon.headGroup.lookAt(_tmpVec);
     this.dragon.headGroup.rotateY(Math.PI);
 
@@ -1767,7 +2237,7 @@ export class DragonShadow3DEngine {
     const roarOpen = Math.max(0.18 + Math.sin(this.elapsed * 5.2) * 0.08, this.dragonFireBurst * 0.45);
     this.dragon.lowerJaw.rotation.x = roarOpen;
 
-    // Undulating serpentine body arching dramatically over the camera chase view
+    // Undulating serpentine body trailing beside/behind camera
     this.dragon.segments.forEach((seg, idx) => {
       seg.position.x = Math.sin(this.elapsed * 5.2 - idx * 0.56) * (0.45 + idx * 0.14);
       seg.position.y = 0.45 + idx * 0.28 + Math.cos(this.elapsed * 4.2 - idx * 0.48) * 0.42;
@@ -1777,12 +2247,12 @@ export class DragonShadow3DEngine {
     this.dragon.leftClaw.rotation.x = Math.sin(this.elapsed * 4.4) * 0.3;
     this.dragon.rightClaw.rotation.x = Math.cos(this.elapsed * 4.4) * 0.3;
 
-    // Scorching fire breath cone & point light illuminating runner's back & road!
-    const fireAlpha = THREE.MathUtils.clamp(this.dragonFireBurst * 0.65, 0, 0.85);
+    // Compact fire breath accent that frames the chase WITHOUT obscuring the human runner!
+    const fireAlpha = THREE.MathUtils.clamp(this.dragonFireBurst * 0.48, 0, 0.62);
     (this.dragon.fireCone.material as THREE.MeshBasicMaterial).opacity = fireAlpha;
-    this.dragon.fireCone.scale.setScalar(0.85 + fireAlpha * 0.55 + Math.sin(this.elapsed * 26) * 0.08);
-    this.dragon.fireLight.intensity = fireAlpha * 28;
-    this.dragon.eyeLight.intensity = threat > 0 ? 15 : 8.5;
+    this.dragon.fireCone.scale.setScalar(0.68 + fireAlpha * 0.38 + Math.sin(this.elapsed * 26) * 0.06);
+    this.dragon.fireLight.intensity = fireAlpha * 18;
+    this.dragon.eyeLight.intensity = threat > 0 ? 11 : 6;
 
     const fPos = this.dragon.fireParticles.geometry.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < fPos.count; i++) {
@@ -1807,6 +2277,7 @@ export class DragonShadow3DEngine {
       progress: Math.min(1, Math.max(0, this.distanceTraveled / Math.max(1, this.levelDistance))),
       runGoldCoins: this.runGoldCoins,
       runCursedCoins: this.runCursedCoins,
+      runScore: this.runScore,
       targetGoldCoins: 10 + Math.floor(this.level * 0.5),
       shieldReady: this.shieldReady,
       shiftCooldownRatio: Math.min(1, this.shiftCooldown / 2.6),
@@ -1831,6 +2302,10 @@ export class DragonShadow3DEngine {
     window.clearTimeout(this.frameId);
 
     window.removeEventListener('resize', this.onResizeBound);
+    this.renderer.domElement.removeEventListener('touchstart', this.onTouchStartBound);
+    this.renderer.domElement.removeEventListener('touchmove', this.onTouchMoveBound);
+    window.removeEventListener('touchend', this.onTouchEndBound);
+    window.removeEventListener('touchcancel', this.onTouchEndBound);
     this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDownBound);
     window.removeEventListener('pointerup', this.onPointerUpBound);
 
